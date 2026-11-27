@@ -1,8 +1,7 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.util.IFoodDataAccessor;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
@@ -13,7 +12,6 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyArg;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-
 
 @Mixin(FoodData.class)
 public class FoodDataMixin implements IFoodDataAccessor {
@@ -70,14 +68,11 @@ public class FoodDataMixin implements IFoodDataAccessor {
         if (player.level().isClientSide())
             return;
 
-        Race race = DataUtils.getVariables(player).map(vars -> RaceRegistry.get(vars.getRace())).orElse(null);
-        if (race == null || race.passives() == null)
-            return;
-
-        if (race.passives().noHungerDrain()) {
+        Race.Passives passives = RacePassives.of(player);
+        if (passives.noHungerDrain()) {
             this.exhaustionLevel = 0.0f;
         }
-        creraces$regenerationMultiplier = (float) race.passives().regenerationMultiplier().evaluate(player);
+        creraces$regenerationMultiplier = (float) passives.regenerationMultiplier().evaluate(player);
     }
 
     /** A regeneration_multiplier of 0 or less skips natural regeneration and the hunger it costs. */

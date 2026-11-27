@@ -4,13 +4,11 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Static registry for all loaded quests.
- * Populated by QuestManager during resource reload.
- */
+/** Every loaded quest, filled by QuestManager on each data reload. */
 public class QuestRegistry {
     private static final Map<ResourceLocation, Quest> QUESTS = new ConcurrentHashMap<>();
 
@@ -28,5 +26,13 @@ public class QuestRegistry {
 
     public static void clear() {
         QUESTS.clear();
+    }
+
+    /** Swaps in a new set of quests without emptying the registry first; see RaceRegistry.replaceAll. */
+    public static void replaceAll(Collection<Quest> quests) {
+        Map<ResourceLocation, Quest> byId = new HashMap<>();
+        quests.forEach(quest -> byId.put(quest.id(), quest));
+        QUESTS.putAll(byId);
+        QUESTS.keySet().retainAll(byId.keySet());
     }
 }

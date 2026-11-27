@@ -25,6 +25,7 @@ final class RaceMenuArt {
             "textures/screens/atlas/arrow_right.png");
     static final ResourceLocation MALE_ICON = ResourceLocation.fromNamespaceAndPath("creraces", "textures/screens/m.png");
     static final ResourceLocation FEMALE_ICON = ResourceLocation.fromNamespaceAndPath("creraces", "textures/screens/f.png");
+    static final ResourceLocation BOTH_ICON = ResourceLocation.fromNamespaceAndPath("creraces", "textures/screens/mf.png");
 
     private static final ResourceLocation SELECTION_BG = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/screens/selection_bg.png");

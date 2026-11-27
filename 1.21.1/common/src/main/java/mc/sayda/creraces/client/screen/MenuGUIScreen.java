@@ -3,12 +3,11 @@ package mc.sayda.creraces.client.screen;
 import com.mojang.blaze3d.systems.RenderSystem;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.client.CreRacesClient;
 import mc.sayda.creraces.client.ModKeyMappings;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.GState;
 import mc.sayda.creraces.network.BoundaryHandler;
-import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.util.WikiUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
@@ -27,10 +26,6 @@ import java.util.function.Supplier;
 public class MenuGUIScreen extends Screen {
     private static final ResourceLocation WELCOME_LOGO = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/screens/welcome_logo.png");
-
-    // The player's gState values.
-    private static final int MASCULINE = 0;
-    private static final int FEMININE = 1;
 
     // Easter egg: typing this anywhere on the screen opens BadAppleScreen.
     private static final String BADAPPLE_TRIGGER = "badapple";
@@ -89,35 +84,32 @@ public class MenuGUIScreen extends Screen {
     }
 
     private void addGenderToggle(IPlayerVariables vars) {
-        Race currentRace = RaceRegistry.get(vars.getRace());
-        // Races that are always one gender lock the toggle.
-        boolean forced = currentRace != null && currentRace.getGState() != GState.BOTH;
-        Component tooltip = Component.translatable(forced
-                ? "gui.creraces.menu_gui.tooltip_gender_locked"
-                : "gui.creraces.menu_gui.tooltip_gender");
-
         Component label = Component.translatable("gui.creraces.menu_gui.button_mf");
-        Button toggle = Button.builder(label, button -> {
-            if (this.minecraft != null && this.minecraft.player != null) {
-                int nextState = vars.getGState() == MASCULINE ? FEMININE : MASCULINE;
-                vars.setGState(nextState);
-                BoundaryHandler.sendGStateUpdate(nextState);
-            }
-        }).bounds(this.leftPos - 70, this.topPos + 16, 40, 20).tooltip(Tooltip.create(tooltip)).build();
-        toggle.active = !forced;
-        this.addRenderableWidget(toggle);
+        Component tooltip = Component.translatable("gui.creraces.menu_gui.tooltip_gender");
+        this.addRenderableWidget(Button.builder(label, button -> cycleGState(vars))
+                .bounds(this.leftPos - 70, this.topPos + 16, 40, 20).tooltip(Tooltip.create(tooltip)).build());
     }
 
-    /** The gState to show: the player's own, unless their race is always one gender. */
-    private static int displayedGState(IPlayerVariables vars) {
-        Race race = RaceRegistry.get(vars.getRace());
-        if (race != null && race.getGState() == GState.FEMALE) {
-            return FEMININE;
+    /** Automatic, then Masculine, then Feminine, and round again. Leaving Automatic asks first. */
+    private void cycleGState(IPlayerVariables vars) {
+        if (this.minecraft == null || this.minecraft.player == null) {
+            return;
         }
-        if (race != null && race.getGState() == GState.MALE) {
-            return MASCULINE;
+        int next = switch (vars.getGState()) {
+            case GState.AUTOMATIC -> GState.MASCULINE;
+            case GState.MASCULINE -> GState.FEMININE;
+            default -> GState.AUTOMATIC;
+        };
+        if (vars.getGState() == GState.AUTOMATIC) {
+            this.minecraft.setScreen(new GStateWarningScreen(this, () -> pickGState(vars, next)));
+        } else {
+            pickGState(vars, next);
         }
-        return vars.getGState();
+    }
+
+    private static void pickGState(IPlayerVariables vars, int choice) {
+        vars.setGState(choice);
+        BoundaryHandler.sendGStateUpdate(choice);
     }
 
     private boolean isGStateShown() {
@@ -156,12 +148,12 @@ public class MenuGUIScreen extends Screen {
 
         if (isGStateShown()) {
             DataUtils.getVariables(this.minecraft.player).ifPresent(vars -> {
-                int gState = displayedGState(vars);
-                if (gState == MASCULINE) {
-                    graphics.blit(RaceMenuArt.MALE_ICON, this.leftPos - 97, this.topPos - 20, 0, 0, 16, 16, 16, 16);
-                } else if (gState == FEMININE) {
-                    graphics.blit(RaceMenuArt.FEMALE_ICON, this.leftPos - 97, this.topPos - 20, 0, 0, 16, 16, 16, 16);
-                }
+                ResourceLocation icon = switch (vars.getGState()) {
+                    case GState.MASCULINE -> RaceMenuArt.MALE_ICON;
+                    case GState.FEMININE -> RaceMenuArt.FEMALE_ICON;
+                    default -> RaceMenuArt.BOTH_ICON;
+                };
+                graphics.blit(icon, this.leftPos - 97, this.topPos - 20, 0, 0, 16, 16, 16, 16);
             });
         }
 
@@ -184,11 +176,14 @@ public class MenuGUIScreen extends Screen {
                     -79, -11, -1, false);
 
             DataUtils.getVariables(this.minecraft.player).ifPresent(vars -> {
-                Component state = displayedGState(vars) == FEMININE
-                        ? Component.translatable("gui.creraces.menu_gui.gstate_feminine")
-                                .withStyle(ChatFormatting.LIGHT_PURPLE)
-                        : Component.translatable("gui.creraces.menu_gui.gstate_masculine")
-                                .withStyle(ChatFormatting.BLUE);
+                Component state = switch (vars.getGState()) {
+                    case GState.MASCULINE -> Component.translatable("gui.creraces.menu_gui.gstate_masculine")
+                            .withStyle(ChatFormatting.BLUE);
+                    case GState.FEMININE -> Component.translatable("gui.creraces.menu_gui.gstate_feminine")
+                            .withStyle(ChatFormatting.LIGHT_PURPLE);
+                    default -> Component.translatable("gui.creraces.menu_gui.gstate_automatic")
+                            .withStyle(ChatFormatting.GRAY);
+                };
                 graphics.drawString(this.font, state, -73, 2, -1, false);
             });
         }
@@ -197,6 +192,12 @@ public class MenuGUIScreen extends Screen {
     private void drawKeybindHint(GuiGraphics graphics, int y, String key, Object... keyNames) {
         Component hint = Component.translatable(key, keyNames);
         graphics.drawString(this.font, hint, 20, y, 0xb0b0b0);
+    }
+
+    // Esc opens the pause menu instead while the player still has to pick a race.
+    @Override
+    public void onClose() {
+        CreRacesClient.closeRaceMenu(this.minecraft);
     }
 
     // Drawn at the top of render() instead, so Screen.render() does not blur over the panel.

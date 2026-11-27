@@ -1,6 +1,7 @@
 package mc.sayda.creraces.client.screen;
 
 import com.mojang.blaze3d.systems.RenderSystem;
+import mc.sayda.creraces.client.CreRacesClient;
 import mc.sayda.creraces.race.Race;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.screens.Screen;
@@ -91,6 +92,12 @@ public class SubRaceScreen extends Screen {
             }
         }
         return null;
+    }
+
+    // Esc opens the pause menu instead while the player still has to pick a race.
+    @Override
+    public void onClose() {
+        CreRacesClient.closeRaceMenu(this.minecraft);
     }
 
     @Override

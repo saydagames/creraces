@@ -1,8 +1,7 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.ScreenEffectRenderer;
 import net.minecraft.tags.FluidTags;
@@ -28,19 +27,12 @@ public class LiquidOverlayMixin {
         if (player == null)
             return;
 
-        DataUtils.getVariables(player).ifPresent(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null)
-                return;
-            Race.Passives passives = race.passives() != null ? race.passives() : Race.Passives.DEFAULT;
-
-            boolean inWater = player.isEyeInFluid(FluidTags.WATER);
-            boolean inLava = player.isEyeInFluid(FluidTags.LAVA);
-
-            if ((inWater && (passives.waterVision() || passives.unaffectedByWater())) ||
-                    (inLava && (passives.lavaVision() || passives.unaffectedByLava()))) {
-                ci.cancel();
-            }
-        });
+        Race.Passives passives = RacePassives.of(player);
+        boolean inWater = player.isEyeInFluid(FluidTags.WATER);
+        boolean inLava = player.isEyeInFluid(FluidTags.LAVA);
+        if ((inWater && (passives.waterVision() || passives.unaffectedByWater()))
+                || (inLava && (passives.lavaVision() || passives.unaffectedByLava()))) {
+            ci.cancel();
+        }
     }
 }

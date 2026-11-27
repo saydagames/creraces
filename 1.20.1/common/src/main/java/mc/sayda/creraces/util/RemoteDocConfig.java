@@ -4,9 +4,7 @@ import com.google.gson.JsonObject;
 
 import javax.annotation.Nonnull;
 
-/**
- * Configuration for fetching remote documentation.
- */
+/** Where and how to fetch a remote documentation page. */
 public class RemoteDocConfig {
     private final String source;
     private final String selector;

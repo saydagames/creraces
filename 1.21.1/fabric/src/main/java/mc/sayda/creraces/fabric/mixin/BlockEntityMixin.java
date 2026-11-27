@@ -16,7 +16,7 @@ import org.spongepowered.asm.mixin.injection.Redirect;
  * correctly reports a type whose validBlocks does include it. 1.20.1 had no such check at
  * construction time, so this never surfaced there. NeoForge's own vanilla patches already fix
  * this upstream (their isValidBlockState() calls getType() directly, confirmed by decompiling
- * their patched jar) so this mixin's target doesn't exist there and it must NOT be common (it
+ * their patched jar) so this mixin's target doesn't exist there and it must not be common (it
  * fails to apply and crashes bootstrap on NeoForge, "required" mixins being fatal on failure).
  * Plain Fabric uses the unpatched vanilla jar and genuinely has the bug, so it lives here only.
  */

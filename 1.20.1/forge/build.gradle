@@ -18,6 +18,13 @@ loom {
         mixinConfig "creraces-forge.mixins.json"
     }
     runs {
+        // A second dev client with its own name and folder, to join a dev server beside the first.
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
+        }
         // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
         server {
             runDir "run-server"
@@ -51,7 +58,9 @@ dependencies {
     // Twilight Lib - Direct File Dependency
     modImplementation files("${rootProject.projectDir.parentFile}/twilight-lib/1.20.1/forge/build/libs/twilight_lib-1.20.1-forge-${rootProject.twilight_lib_version}.jar")
     modImplementation "curse.maven:pehkui-319596:5393101"
+    // Forge 1.20.1 doesn't ship MixinExtras, so the jar carries its own.
     forgeRuntimeLibrary "io.github.llamalad7:mixinextras-common:0.5.3"
+    include "io.github.llamalad7:mixinextras-forge:0.5.3"
     modRuntimeOnly "mezz.jei:jei-1.20.1-forge:15.2.0.27"
 }
 

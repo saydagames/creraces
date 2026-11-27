@@ -92,7 +92,7 @@ public class FairySourceRecipe implements Recipe<SingleRecipeInput> {
     @Override @Nonnull public RecipeSerializer<?> getSerializer() { return ModRecipes.FAIRY_SOURCE_SERIALIZER.get(); }
     @Override @Nonnull public RecipeType<?> getType()             { return ModRecipes.FAIRY_SOURCE_TYPE.get(); }
 
-    // ── Serializer ────────────────────────────────────────────────────────────
+    // Serializer
 
     public static class Serializer implements RecipeSerializer<FairySourceRecipe> {
         @Override @Nonnull public MapCodec<FairySourceRecipe> codec() { return CODEC; }

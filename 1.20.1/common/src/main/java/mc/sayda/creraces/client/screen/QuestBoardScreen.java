@@ -1,10 +1,10 @@
 package mc.sayda.creraces.client.screen;
 
-import mc.sayda.creraces.block.entity.QuestBoardBlockEntity;
 import mc.sayda.creraces.network.AbandonQuestPacket;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.network.TakeQuestPacket;
 import mc.sayda.creraces.quest.Quest;
+import mc.sayda.creraces.quest.QuestBoardOffers;
 import mc.sayda.creraces.quest.QuestRegistry;
 import mc.sayda.creraces.world.inventory.QuestBoardMenu;
 import net.minecraft.client.gui.GuiGraphics;
@@ -30,8 +30,8 @@ public class QuestBoardScreen extends AbstractContainerScreen<QuestBoardMenu> {
     private static final int CARD_GAP_Y = 6;
     private static final int CARD_PAD = 4;
     private static final int HEADER_H = 20;
-    private static final int COLUMNS = QuestBoardBlockEntity.PER_TIER;
-    private static final int TIERS = QuestBoardBlockEntity.TIERS;
+    private static final int COLUMNS = QuestBoardOffers.PER_TIER;
+    private static final int TIERS = QuestBoardOffers.TIERS;
     private static final int NAV_BTN_W = 36;
     private static final int NAV_BTN_H = 16;
     private static final int NAV_BTN_GAP = 4;

@@ -1,8 +1,7 @@
 package mc.sayda.creraces.engine;
 
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.tags.FluidTags;
@@ -23,7 +22,8 @@ import java.util.function.IntUnaryOperator;
 /**
  * Air for races that don't breathe like a human. A race breathes open air unless
  * creraces:can_breathe_on_land is false, and also water with can_breathe_underwater or
- * can_breathe_in_water, or lava with can_breathe_in_lava. For such a race these rules replace vanilla's outright: every loader changes
+ * can_breathe_in_water, or lava with can_breathe_in_lava. For such a race these rules replace
+ * vanilla's outright: every loader changes
  * air through setAirSupply during baseTick, so LivingEntityMixin has that ignored for the player and
  * runs the rules once baseTick is done. They run on both sides, so the client's air bar matches.
  */
@@ -159,10 +159,7 @@ public final class Breathing {
         if (!(entity instanceof Player player)) {
             return null;
         }
-        return DataUtils.getVariables(player)
-                .map(vars -> RaceRegistry.get(vars.getRace()))
-                .map(Race::passives)
-                .filter(Race.Passives::hasCustomBreathing)
-                .orElse(null);
+        Race.Passives passives = RacePassives.of(player);
+        return passives.hasCustomBreathing() ? passives : null;
     }
 }

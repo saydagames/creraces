@@ -1,124 +1,48 @@
-# ---------- .gitignore ----------
+# Gradle and build output
+.gradle/
+.architectury-transformer/
+build/
+bin/
+out/
+
+# Dev runs
+run/
+run-*/
+logs/
+crash-reports/
+hs_err_pid*
+
+# IDEs
+.idea/
+*.iml
+.vscode/
+.settings/
+.classpath
+.project
+.factorypath
 
 # OS
 .DS_Store
 Thumbs.db
-
-# IDEs (IntelliJ, Eclipse, VS Code)
-/.idea/
-/*.iml
-/*.ipr
-/*.iws
-/.vscode/
-
-# Build outputs
-/build/
-/out/
-/bin/
-/target/
-/run/
-/run-data/
-
-# Gradle caches and local config
-.gradle/
-gradle-local.properties
-
-# Project metadata (Eclipse)
-/.classpath
-/.project
-/.settings/
-
-# Logs and temporary files
-*.log
-hs_err_pid*
-*.tmp
-*.swp
-*.class
-
-# Minecraft / Forge MDK local caches and run folders
-*.lock
-*.cache
-run/
-run-server/
-run-data/
-build/
-out/
-
-# Miscellaneous
-.idea_modules/
-coverage/
-tmp/
-.cache/
-*.bak
-*.bak2
-*.orig
-.env
-
-# IDE workspace folders
-.claude/
-
-# Windows shortcuts & legacy
-*.lnk
-NUL
-/.legacy/
-
-# Assistants & Local Tools
-.gemini/
-.history/
-
-# Additional Minecraft Junk
-crash-reports/
-usercache.json
-usernamecache.json
-stats/
-advancements/
-backups/
-screenshots/
-logs/
-!/src/**/logs/
-replay_mod_recordings/
-.mixin.out/
-.mixin.out
-
-# Additional IDE & System
-.factorypath
-*.code-workspace
-*.launch
-.nb-gradle
-.vscode-test/
 desktop.ini
-$RECYCLE.BIN/
-System Volume Information/
-*.patch
-*.diff
 
-# Java & Local Config
-local.properties
-.apt_generated/
-*.jar
-!gradle-wrapper.jar
+# Game tests stay local
+*/fabric/src/gametest/
+*/forge/src/gametest/
+*/neoforge/src/gametest/
 
-# Umbrella Ignores
-!README.md
+# Local tools, references, notes and art sources
+.claude/
+.legacy/
+.minecraft/
+.misc/
+*.lnk
 *.md
-
 *.txt
-!LICENSE.txt
-!CREDITS.txt
-!/common/src/main/resources/META-INF/licenses/*.txt
-*.ps1
-/1.20.1/common/bin
-/1.20.1/forge/bin
-/1.20.1/fabric/bin
+!common/src/main/resources/META-INF/licenses/*.txt
 *.py
-/.minecraft
-/.attributes
-/TestPack
-/1.21.1/common/bin
-/1.21.1/neoforge/bin
-/1.21.1/fabric/bin
-/.misc/
-/1.21.1/fabric/src/gametest
-/1.20.1/fabric/src/gametest
-/1.20.1/forge/src/gametest
-/1.21.1/neoforge/src/gametest
+*.ps1
+
+# Jars, except the Gradle wrapper
+*.jar
+!gradle/wrapper/gradle-wrapper.jar

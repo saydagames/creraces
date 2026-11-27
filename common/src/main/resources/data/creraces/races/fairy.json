@@ -150,6 +150,7 @@
         "creraces:winter_fairy": { "fairy_color": "#FFFFFF" }
     },
     "cosmetics": [{ "type": "creraces:addon", "addon": "{wing_style}", "tint": "{fairy_color}" }],
+    "sparkle": [{ "type": "creraces:ambient_particles", "particle": "creraces:fairy_sparkle", "tint": "{fairy_color}" }],
     "creraces:wiki_page": "Fairy",
     "creraces:splash_x": -22,
     "creraces:splash_y": -12,

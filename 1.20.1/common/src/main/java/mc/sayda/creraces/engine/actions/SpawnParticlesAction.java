@@ -305,14 +305,25 @@ public class SpawnParticlesAction implements ActionRegistry.RaceAction {
         return new Vec3((rgb >> 16 & 0xFF) / 255.0, (rgb >> 8 & 0xFF) / 255.0, (rgb & 0xFF) / 255.0);
     }
 
+    /** The particle type a "particle" field names. */
+    private static ParticleType<?> particleType(JsonObject json) {
+        String particleId = GsonHelper.getAsString(json, "particle");
+        ResourceLocation particleLoc = ResourceLocation.tryParse(particleId);
+        if (particleLoc == null || !BuiltInRegistries.PARTICLE_TYPE.containsKey(particleLoc)) {
+            throw new IllegalArgumentException("unknown particle '" + particleId + "'");
+        }
+        return BuiltInRegistries.PARTICLE_TYPE.get(particleLoc);
+    }
+
+    /** The particle a "particle" field names, with the "block" or "item" its type needs. */
+    public static ParticleOptions particleFromJson(JsonObject json) {
+        ParticleType<?> type = particleType(json);
+        return parseParticle(json, type);
+    }
+
     public static void register() {
         ActionRegistry.register(CreRaces.id("spawn_particles"), json -> {
-            String particleId = GsonHelper.getAsString(json, "particle");
-            ResourceLocation particleLoc = ResourceLocation.tryParse(particleId);
-            if (particleLoc == null || !BuiltInRegistries.PARTICLE_TYPE.containsKey(particleLoc)) {
-                throw new IllegalArgumentException("unknown particle '" + particleId + "'");
-            }
-            ParticleType<?> type = BuiltInRegistries.PARTICLE_TYPE.get(particleLoc);
+            ParticleType<?> type = particleType(json);
             ScalingValue count = ScalingValue.fromJson(json, "count", 10.0);
             String shape = GsonHelper.getAsString(json, "shape", "");
             ScalingValue spread = ScalingValue.fromJson(json, "spread", 0.0);

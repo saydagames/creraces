@@ -8,29 +8,40 @@ import mc.sayda.creraces.client.ClientAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** S2C: every quest definition, as JSON, so the client can mirror the server's QuestRegistry. */
+/** S2C: every quest definition, as JSON, so the client can mirror the server's QuestRegistry. Sent in parts, see JsonDefinitions. */
 public class SyncQuestsPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_quests");
 
-    private final Map<ResourceLocation, String> questData;
+    private final JsonDefinitions.Part part;
 
-    public SyncQuestsPacket(Map<ResourceLocation, String> questData) {
-        this.questData = questData;
+    /** Every definition, as the server holds them; {@link #parts} is what goes on the wire. */
+    public SyncQuestsPacket(Map<ResourceLocation, String> definitions) {
+        this.part = new JsonDefinitions.Part(definitions, true, true);
+    }
+
+    private SyncQuestsPacket(JsonDefinitions.Part part) {
+        this.part = part;
     }
 
     public SyncQuestsPacket(FriendlyByteBuf buf) {
-        this.questData = JsonDefinitions.read(buf);
+        this.part = JsonDefinitions.Part.read(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
-        JsonDefinitions.write(buf, questData);
+        this.part.write(buf);
+    }
+
+    List<SyncQuestsPacket> parts() {
+        return JsonDefinitions.split(this.part.definitions()).stream().map(SyncQuestsPacket::new).toList();
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         var context = contextSupplier.get();
-        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClientAccess.handleQuestSync(this.questData)));
+        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClientAccess.handleQuestSync(
+                this.part.definitions(), this.part.first(), this.part.last())));
     }
 }

@@ -60,7 +60,7 @@ abstract class EventTrait implements TraitRegistry.RaceTrait {
             return false;
         }
         return event.call(() -> {
-            if (cooldown != null && DataUtils.getVariables(player).map(vars -> vars.getCooldown(id) > 0).orElse(false)) {
+            if (onCooldown(player)) {
                 return false;
             }
             if (condition != null && !condition.evaluate(player, target, null, pos)) {
@@ -76,6 +76,16 @@ abstract class EventTrait implements TraitRegistry.RaceTrait {
             }
             return completed;
         });
+    }
+
+    /** Whether fire would run the actions now, without running them. Targets aren't checked. */
+    protected boolean couldFire(Player player, EventContext event) {
+        return event.call(() -> !onCooldown(player)
+                && (condition == null || condition.evaluate(player, null, null, null)));
+    }
+
+    private boolean onCooldown(Player player) {
+        return cooldown != null && DataUtils.getVariables(player).map(vars -> vars.getCooldown(id) > 0).orElse(false);
     }
 
     protected boolean hasActions() {

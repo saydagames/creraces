@@ -18,12 +18,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mermaid armor materials.
- *
- * ArmorMaterial stopped being an interface in 1.21 and became a registered record, so the old
- * MermaidArmorMaterial enum is now three registry entries instead. Durability is no longer part
- * of the material either - it comes from Item.Properties.durability() at the item, using the
- * same per-slot base values vanilla uses times the old per-material multiplier.
+ * Mermaid armor materials, one registry entry per colour: since 1.21 an ArmorMaterial is a
+ * registered record. Durability isn't part of the material any more; each piece sets it through
+ * Item.Properties.durability(), as vanilla's per-slot base times the material's multiplier.
  */
 public class ModArmorMaterials {
 

@@ -1,223 +1,165 @@
 package mc.sayda.creraces.client.render;
 
-import com.mojang.blaze3d.platform.GlStateManager;
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import com.mojang.math.Axis;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import com.mojang.math.Axis;
-import org.joml.Matrix4f;
-import org.lwjgl.opengl.GL11;
 
 import java.util.Map;
 import java.util.UUID;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Client-side renderer for the tether capability.
- * Draws an undulating Guardian-style beam between connected entities.
+ * Draws tethers: an undulating guardian-style beam from a caster to each entity they are linked to.
+ * LevelRendererMixin calls {@link #render} right after entities, into the world's own buffers, so
+ * terrain hides a tether the way it hides anything else.
  */
-public class TetherRenderer {
+@SuppressWarnings("null")
+public final class TetherRenderer {
+    /** A tether that isn't refreshed for this long is dropped; the server resends each one every 20 ticks. */
+    private static final int TIMEOUT_TICKS = 50;
 
-    // caster -> (target -> data)
-    private static final Map<UUID, Map<UUID, TetherRenderData>> ACTIVE_TETHERS = new ConcurrentHashMap<>();
+    private record Tether(ResourceLocation texture, float width, boolean effects, long refreshedAt) {
+    }
 
+    /** Caster -> (target -> tether). */
+    private static final Map<UUID, Map<UUID, Tether>> ACTIVE_TETHERS = new ConcurrentHashMap<>();
+
+    private TetherRenderer() {
+    }
+
+    /** Forgets every tether, for when the player leaves the world. */
     public static void clear() {
         ACTIVE_TETHERS.clear();
     }
 
     public static void handleSync(UUID casterId, UUID targetId, boolean active, String texture, float width, boolean effects) {
         if (active) {
+            ClientLevel level = Minecraft.getInstance().level;
+            long now = level != null ? level.getGameTime() : 0;
             ACTIVE_TETHERS.computeIfAbsent(casterId, k -> new ConcurrentHashMap<>())
-                    .put(targetId, new TetherRenderData(new ResourceLocation(texture), width, effects));
+                    .put(targetId, new Tether(new ResourceLocation(texture), width, effects, now));
         } else {
-            Map<UUID, TetherRenderData> tethers = ACTIVE_TETHERS.get(casterId);
+            Map<UUID, Tether> tethers = ACTIVE_TETHERS.get(casterId);
             if (tethers != null) {
                 tethers.remove(targetId);
-                if (tethers.isEmpty()) {
-                    ACTIVE_TETHERS.remove(casterId);
-                }
             }
         }
     }
 
-    /** Called from LevelRendererMixin at the TAIL of renderLevel; {@code gameTime} is the level's tick count. */
-    public static void render(PoseStack poseStack, Matrix4f projectionMatrix,
-            float partialTick, long gameTime, Minecraft mc) {
-        if (ACTIVE_TETHERS.isEmpty() || mc.level == null)
+    /**
+     * @param poseStack its pose is what entities are drawn with at this point of the frame
+     */
+    public static void render(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick,
+            ClientLevel level) {
+        if (ACTIVE_TETHERS.isEmpty()) {
             return;
+        }
+        long gameTime = level.getGameTime();
+        // A tether whose end never arrived, as when its caster left view range first, times out.
+        ACTIVE_TETHERS.values().forEach(tethers -> tethers.values().removeIf(tether -> {
+            long age = gameTime - tether.refreshedAt();
+            return age < 0 || age > TIMEOUT_TICKS;
+        }));
+        ACTIVE_TETHERS.values().removeIf(Map::isEmpty);
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-
-        Matrix4f cameraRotation = new Matrix4f(poseStack.last().pose());
-        Matrix4f savedProj = new Matrix4f(RenderSystem.getProjectionMatrix());
-        RenderSystem.setProjectionMatrix(projectionMatrix, null);
-
-        PoseStack mvs = RenderSystem.getModelViewStack();
-        mvs.pushPose();
-        mvs.last().pose().set(cameraRotation);
-        RenderSystem.applyModelViewMatrix();
-
-        try {
-            // Drop tethers whose caster or target is gone or dead
-            ACTIVE_TETHERS.entrySet().removeIf(casterEntry -> {
-                Entity caster = mc.level.getPlayerByUUID(Objects.requireNonNull(casterEntry.getKey()));
-                if (caster == null || !caster.isAlive()) {
-                    return true;
-                }
-
-                casterEntry.getValue().entrySet().removeIf(targetEntry -> {
-                    Entity target = getClientEntityByUUID(mc.level, targetEntry.getKey());
-                    return target == null || !target.isAlive();
-                });
-
-                return casterEntry.getValue().isEmpty();
-            });
-
-            for (Map.Entry<UUID, Map<UUID, TetherRenderData>> casterEntry : ACTIVE_TETHERS.entrySet()) {
-                Entity caster = mc.level.getPlayerByUUID(casterEntry.getKey());
-                if (caster == null)
-                    continue;
-
-                for (Map.Entry<UUID, TetherRenderData> targetEntry : casterEntry.getValue().entrySet()) {
-                    Entity target = getClientEntityByUUID(mc.level, targetEntry.getKey());
-                    if (target == null)
-                        continue;
-
-                    renderTether(caster, target, targetEntry.getValue(), cam, partialTick, gameTime, mc);
+        Vec3 cam = camera.getPosition();
+        for (Map.Entry<UUID, Map<UUID, Tether>> casterEntry : ACTIVE_TETHERS.entrySet()) {
+            Entity caster = level.getPlayerByUUID(casterEntry.getKey());
+            if (caster == null || !caster.isAlive()) {
+                continue;
+            }
+            for (Map.Entry<UUID, Tether> targetEntry : casterEntry.getValue().entrySet()) {
+                Entity target = entityByUuid(level, targetEntry.getKey());
+                if (target != null && target.isAlive()) {
+                    drawTether(poseStack, buffers, cam, caster, target, targetEntry.getValue(), partialTick, gameTime);
                 }
             }
-        } finally {
-            mvs.popPose();
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.setProjectionMatrix(savedProj, null);
         }
     }
 
-    private static Entity getClientEntityByUUID(ClientLevel level, UUID uuid) {
-        for (Entity e : level.entitiesForRendering()) {
-            if (e.getUUID().equals(uuid))
-                return e;
+    private static Entity entityByUuid(ClientLevel level, UUID uuid) {
+        for (Entity entity : level.entitiesForRendering()) {
+            if (entity.getUUID().equals(uuid)) {
+                return entity;
+            }
         }
         return null;
     }
 
-    private static void renderTether(Entity caster, Entity target, TetherRenderData data, Vec3 cam,
-            float partialTick, long gameTime, Minecraft mc) {
-
+    private static void drawTether(PoseStack poseStack, MultiBufferSource buffers, Vec3 cam, Entity caster,
+            Entity target, Tether tether, float partialTick, long gameTime) {
         Vec3 start = caster.getPosition(partialTick).add(0, caster.getBbHeight() * 0.5, 0);
-        Vec3 end   = target.getPosition(partialTick).add(0, target.getBbHeight() * 0.5, 0);
+        Vec3 end = target.getPosition(partialTick).add(0, target.getBbHeight() * 0.5, 0);
+        Vec3 direction = end.subtract(start);
+        float length = (float) direction.length() + 1.0F;
+        direction = direction.normalize();
 
-        Vec3 dir = end.subtract(start);
-        float beamLen = (float) dir.length() + 1.0f;
-        Vec3 dirNorm = dir.normalize();
+        // Angles that turn local +Y onto the tether, as vanilla's guardian beam does.
+        float pitch = (float) Math.acos(Mth.clamp((float) direction.y, -1.0F, 1.0F));
+        float yaw = (float) Math.atan2(direction.z, direction.x);
 
-        // Angles that turn local +Y onto the beam direction, as vanilla's guardian beam does
-        float pitch = (float) Math.acos(Mth.clamp((float) dirNorm.y, -1.0f, 1.0f));
-        float yaw = (float) Math.atan2(dirNorm.z, dirNorm.x);
-
-        // Guardian-beam timing on an unwrapped clock: wrapping the tick count would make the spin jump,
+        // Guardian beam timing on an unwrapped clock: wrapping the tick count would make the spin jump,
         // as its period is not a whole number of ticks. Doubles keep large game times precise.
-        double animTime = gameTime + (double) partialTick;
-        float scroll = (float) (animTime * 0.5 % 1.0);
-        float spin = (float) (animTime * 0.05 * -1.5 % (Math.PI * 2)); // cross-section rotation angle
+        double time = gameTime + (double) partialTick;
+        float scroll = (float) (time * 0.5 % 1.0);
+        float spin = (float) (time * 0.05 * -1.5 % (Math.PI * 2));
+        float innerRadius = tether.width() * 0.2F;
+        float outerRadius = tether.width() * 0.282F;
+        float vStart = -1.0F + scroll;
+        float vEnd = length * 2.5F + vStart;
 
-        float innerR = data.width * 0.2f;
-        float outerR = data.width * 0.282f;
+        poseStack.pushPose();
+        poseStack.translate(start.x - cam.x, start.y - cam.y, start.z - cam.z);
+        poseStack.mulPose(Axis.YP.rotationDegrees((Mth.HALF_PI - yaw) * Mth.RAD_TO_DEG));
+        poseStack.mulPose(Axis.XP.rotationDegrees(pitch * Mth.RAD_TO_DEG));
+        PoseStack.Pose pose = poseStack.last();
+        VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(tether.texture()));
 
-        // Inner beam cross-section corners (4 points evenly around the circle)
-        float af = Mth.cos(spin + (float) Math.PI)       * innerR;
-        float ag = Mth.sin(spin + (float) Math.PI)       * innerR;
-        float ah = Mth.cos(spin)                          * innerR;
-        float ai = Mth.sin(spin)                          * innerR;
-        float aj = Mth.cos(spin + (float) Math.PI / 2f)  * innerR;
-        float ak = Mth.sin(spin + (float) Math.PI / 2f)  * innerR;
-        float al = Mth.cos(spin + (float) Math.PI * 1.5f)* innerR;
-        float am = Mth.sin(spin + (float) Math.PI * 1.5f)* innerR;
-
-        // V scroll: vanilla uses -1+scroll as base and scales by 2.5 per world-unit
-        float vq = -1.0f + scroll;
-        float vr = beamLen * 2.5f + vq;
-
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
-        RenderSystem.setShaderTexture(0, data.texture);
-        // setShaderTexture only records the ID; bind explicitly so _texParameter
-        // actually modifies the tether texture object, not whatever GL had bound last.
-        int glId = mc.getTextureManager().getTexture(data.texture).getId();
-        GlStateManager._bindTexture(glId);
-        GlStateManager._texParameter(GL11.GL_TEXTURE_2D, GL11.GL_TEXTURE_WRAP_T, GL11.GL_REPEAT);
-
-        // Push per-beam transform so local Y aligns with the beam axis.
-        // Vertices are emitted in local beam space (Y=0 → caster, Y=beamLen → target).
-        PoseStack mvs = RenderSystem.getModelViewStack();
-        mvs.pushPose();
-        mvs.translate(start.x - cam.x, start.y - cam.y, start.z - cam.z);
-        mvs.mulPose(Axis.YP.rotationDegrees((((float) Math.PI / 2f) - yaw) * (180f / (float) Math.PI)));
-        mvs.mulPose(Axis.XP.rotationDegrees(pitch * (180f / (float) Math.PI)));
-        RenderSystem.applyModelViewMatrix();
-
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-
-        // Two crossing quads, the same X-shaped geometry as vanilla's guardian beam, using U 0.0 to 0.5
-        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-        buf.vertex(af, beamLen, ag).color(1f, 1f, 1f, 1f).uv(0.4999f, vr).endVertex();
-        buf.vertex(af, 0f,      ag).color(1f, 1f, 1f, 1f).uv(0.4999f, vq).endVertex();
-        buf.vertex(ah, 0f,      ai).color(1f, 1f, 1f, 1f).uv(0.0f,    vq).endVertex();
-        buf.vertex(ah, beamLen, ai).color(1f, 1f, 1f, 1f).uv(0.0f,    vr).endVertex();
-        buf.vertex(aj, beamLen, ak).color(1f, 1f, 1f, 1f).uv(0.4999f, vr).endVertex();
-        buf.vertex(aj, 0f,      ak).color(1f, 1f, 1f, 1f).uv(0.4999f, vq).endVertex();
-        buf.vertex(al, 0f,      am).color(1f, 1f, 1f, 1f).uv(0.0f,    vq).endVertex();
-        buf.vertex(al, beamLen, am).color(1f, 1f, 1f, 1f).uv(0.0f,    vr).endVertex();
-        tess.end();
-
-        // Effects cap: a rotating diamond at the beam tip, using the right half of the texture (U 0.5 to 1.0)
-        if (data.effects) {
-            float ex = Mth.cos(spin + 2.3561945f)            * outerR;
-            float ey = Mth.sin(spin + 2.3561945f)            * outerR;
-            float ez = Mth.cos(spin + (float) Math.PI / 4f)  * outerR;
-            float ew = Mth.sin(spin + (float) Math.PI / 4f)  * outerR;
-            float ea = Mth.cos(spin + 3.926991f)              * outerR;
-            float eb = Mth.sin(spin + 3.926991f)              * outerR;
-            float ec = Mth.cos(spin + 5.4977875f)             * outerR;
-            float ed = Mth.sin(spin + 5.4977875f)             * outerR;
-            float as = (gameTime % 2 == 0) ? 0.0f : 0.5f;
-
-            buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-            buf.vertex(ex, beamLen, ey).color(1f, 1f, 1f, 1f).uv(0.5f, as + 0.5f).endVertex();
-            buf.vertex(ez, beamLen, ew).color(1f, 1f, 1f, 1f).uv(1.0f, as + 0.5f).endVertex();
-            buf.vertex(ec, beamLen, ed).color(1f, 1f, 1f, 1f).uv(1.0f, as).endVertex();
-            buf.vertex(ea, beamLen, eb).color(1f, 1f, 1f, 1f).uv(0.5f, as).endVertex();
-            tess.end();
+        // Two crossing quads along the tether, the left half of the texture on each.
+        for (int quad = 0; quad < 2; quad++) {
+            float angle = spin + quad * Mth.HALF_PI;
+            float nearX = Mth.cos(angle + Mth.PI) * innerRadius;
+            float nearZ = Mth.sin(angle + Mth.PI) * innerRadius;
+            float farX = Mth.cos(angle) * innerRadius;
+            float farZ = Mth.sin(angle) * innerRadius;
+            vertex(consumer, pose, nearX, length, nearZ, 0.4999F, vEnd);
+            vertex(consumer, pose, nearX, 0.0F, nearZ, 0.4999F, vStart);
+            vertex(consumer, pose, farX, 0.0F, farZ, 0.0F, vStart);
+            vertex(consumer, pose, farX, length, farZ, 0.0F, vEnd);
         }
 
-        mvs.popPose();
-        RenderSystem.applyModelViewMatrix();
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        // "effects": a spinning diamond at the target's end, flickering between the two right-hand frames.
+        if (tether.effects()) {
+            float frame = gameTime % 2 == 0 ? 0.0F : 0.5F;
+            float[] u = { 0.5F, 1.0F, 1.0F, 0.5F };
+            float[] v = { frame + 0.5F, frame + 0.5F, frame, frame };
+            float[] corner = { 0.75F, 0.25F, 1.75F, 1.25F };
+            for (int i = 0; i < 4; i++) {
+                float angle = spin + corner[i] * Mth.PI;
+                vertex(consumer, pose, Mth.cos(angle) * outerRadius, length, Mth.sin(angle) * outerRadius, u[i], v[i]);
+            }
+        }
+        poseStack.popPose();
     }
 
-    private static class TetherRenderData {
-        public final ResourceLocation texture;
-        public final float width;
-        public final boolean effects;
-
-        public TetherRenderData(ResourceLocation texture, float width, boolean effects) {
-            this.texture = texture;
-            this.width = width;
-            this.effects = effects;
-        }
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z, float u, float v) {
+        consumer.vertex(pose.pose(), x, y, z)
+                .color(255, 255, 255, 255)
+                .uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT)
+                .normal(pose.normal(), 0.0F, 1.0F, 0.0F)
+                .endVertex();
     }
 }

@@ -1,0 +1,31 @@
+{
+  "ability": "creraces:unmask",
+  "level": 1,
+  "pattern": [
+    {
+      "q": 0,
+      "r": 0,
+      "essence": "dark"
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "essence": "dark"
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "essence": "water"
+    },
+    {
+      "q": 1,
+      "r": -1,
+      "essence": "void"
+    },
+    {
+      "q": -1,
+      "r": 1,
+      "essence": "soul"
+    }
+  ]
+}

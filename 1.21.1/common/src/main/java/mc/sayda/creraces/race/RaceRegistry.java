@@ -5,14 +5,12 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Static registry for all loaded races.
- * Populated by RaceManager during resource reload.
- */
+/** Every loaded race, filled by RaceManager on each data reload. */
 public class RaceRegistry {
     private static final Map<ResourceLocation, Race> RACES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RemoteDocConfig> REMOTE_DOCS = new ConcurrentHashMap<>();
@@ -35,8 +33,23 @@ public class RaceRegistry {
 
     public static void clear() {
         RACES.clear();
+        clearRemoteDocs();
+    }
+
+    public static void clearRemoteDocs() {
         REMOTE_DOCS.clear();
         REMOTE_PASSIVES.clear();
+    }
+
+    /**
+     * Swaps in a new set of races without emptying the registry first. In singleplayer the client
+     * reads it while the server reloads, and must never find it empty.
+     */
+    public static void replaceAll(Collection<Race> races) {
+        Map<ResourceLocation, Race> byId = new HashMap<>();
+        races.forEach(race -> byId.put(race.id(), race));
+        RACES.putAll(byId);
+        RACES.keySet().retainAll(byId.keySet());
     }
 
     public static void registerRemoteDoc(ResourceLocation id, RemoteDocConfig config) {

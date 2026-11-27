@@ -13,7 +13,7 @@ import java.util.Map;
  * with Classic's IsRace scheme, so this table is a direct lookup, not a heuristic.
  *
  * Classic values with no rewrite equivalent (Dragonborn 3.1-3.4, Day/Night Fairy 5.1/5.2,
- * Axolotl 6.6, Elementalist 7, Golem 8, Pixie/Nixie 14.1/14.2, Slime 19, Goblin 20) are simply
+ * Axolotl 6.6, Elementalist 7, Golem 8, Pixie/Nixie 14.1/14.2, Goblin 20) are simply
  * absent from this map, callers should treat a missing lookup as "no migration for this player,
  * let them pick a race normally" rather than an error.
  */
@@ -45,6 +45,7 @@ public final class LegacyRaceMap {
         TABLE.put(15.0, "troll");
         TABLE.put(16.0, "orc");
         TABLE.put(17.0, "kitsune");
+        TABLE.put(19.0, "slime");
     }
 
     private LegacyRaceMap() {}

@@ -9,6 +9,7 @@ import mc.sayda.creraces.engine.CloneManager;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.registry.ModMobEffects;
 import mc.sayda.creraces.network.BoundaryHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
@@ -19,15 +20,18 @@ import net.minecraft.world.phys.HitResult;
 
 import java.util.Objects;
 
-/**
- * Handles the casting flow for abilities on the server.
- */
+/** Casting an ability on the server: checks, costs, cooldowns and running its actions. */
 public class AbilityIncidents {
     private static final double DEFAULT_PICK_RANGE = 5.0;
 
     public static void tryCast(ServerPlayer player, AbilitySlot slot) {
         Objects.requireNonNull(player, "Player cannot be null for ability casting.");
         Objects.requireNonNull(slot, "AbilitySlot cannot be null for ability casting.");
+
+        // The dead, spectators and the stunned cast nothing, whatever their client sends.
+        if (!player.isAlive() || player.isSpectator() || player.hasEffect(ModMobEffects.STUNNED)) {
+            return;
+        }
 
         DataUtils.getVariables(player).ifPresent(vars -> {
             ResourceLocation abilityId = vars.getAbilityInSlot(slot);

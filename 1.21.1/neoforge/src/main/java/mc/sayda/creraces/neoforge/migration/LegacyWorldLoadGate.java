@@ -6,7 +6,7 @@ import net.minecraft.client.Minecraft;
 import java.nio.file.Path;
 
 /**
- * Gates singleplayer world loading, client-side, BEFORE WorldOpenFlows ever opens the level, see
+ * Gates singleplayer world loading, client-side, before WorldOpenFlows ever opens the level, see
  * WorldOpenFlowsMixin. This is the singleplayer counterpart to LegacyMigrationHooks' dedicated
  * server console prompt, and deliberately does not block any thread: the integrated server does
  * not exist yet at this point, so there is nothing to race or hang.

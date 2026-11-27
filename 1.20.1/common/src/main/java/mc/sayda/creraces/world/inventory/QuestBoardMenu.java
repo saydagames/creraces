@@ -1,7 +1,7 @@
 package mc.sayda.creraces.world.inventory;
 
-import mc.sayda.creraces.block.entity.QuestBoardBlockEntity;
 import mc.sayda.creraces.quest.Quest;
+import mc.sayda.creraces.quest.QuestBoardOffers;
 import mc.sayda.creraces.quest.QuestRegistry;
 import mc.sayda.creraces.registry.ModMenuTypes;
 import net.minecraft.core.BlockPos;
@@ -18,7 +18,7 @@ import java.util.List;
 
 /**
  * A slot-less picker UI for the Quest Board's 10 offered quests. "Taken" state is derived
- * per-viewing-player (see QuestBoardBlockEntity.computeTaken) and pushed fresh whenever it
+ * per-viewing-player (see QuestBoardOffers.computeTaken) and pushed fresh whenever it
  * changes via QuestBoardStateSyncPacket, rather than requiring a full menu reopen.
  */
 public class QuestBoardMenu extends AbstractContainerMenu {
@@ -38,8 +38,8 @@ public class QuestBoardMenu extends AbstractContainerMenu {
     }
 
     public QuestBoardMenu(int syncId, Inventory playerInv, FriendlyByteBuf buf) {
-        this(syncId, playerInv, buf.readBlockPos(), readQuestIds(buf), new boolean[QuestBoardBlockEntity.SLOT_COUNT],
-                new boolean[QuestBoardBlockEntity.SLOT_COUNT]);
+        this(syncId, playerInv, buf.readBlockPos(), readQuestIds(buf), new boolean[QuestBoardOffers.SLOT_COUNT],
+                new boolean[QuestBoardOffers.SLOT_COUNT]);
     }
 
     private static List<ResourceLocation> readQuestIds(FriendlyByteBuf buf) {

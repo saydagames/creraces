@@ -8,29 +8,40 @@ import mc.sayda.creraces.client.ClientAccess;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 
+import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** S2C: every race definition, as JSON, so the client can mirror the server's RaceRegistry. */
+/** S2C: every race definition, as JSON, so the client can mirror the server's RaceRegistry. Sent in parts, see JsonDefinitions. */
 public class SyncRacesPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_races");
 
-    private final Map<ResourceLocation, String> raceData;
+    private final JsonDefinitions.Part part;
 
-    public SyncRacesPacket(Map<ResourceLocation, String> raceData) {
-        this.raceData = raceData;
+    /** Every definition, as the server holds them; {@link #parts} is what goes on the wire. */
+    public SyncRacesPacket(Map<ResourceLocation, String> definitions) {
+        this.part = new JsonDefinitions.Part(definitions, true, true);
+    }
+
+    private SyncRacesPacket(JsonDefinitions.Part part) {
+        this.part = part;
     }
 
     public SyncRacesPacket(FriendlyByteBuf buf) {
-        this.raceData = JsonDefinitions.read(buf);
+        this.part = JsonDefinitions.Part.read(buf);
     }
 
     public void encode(FriendlyByteBuf buf) {
-        JsonDefinitions.write(buf, raceData);
+        this.part.write(buf);
+    }
+
+    List<SyncRacesPacket> parts() {
+        return JsonDefinitions.split(this.part.definitions()).stream().map(SyncRacesPacket::new).toList();
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         var context = contextSupplier.get();
-        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClientAccess.handleRaceSync(this.raceData)));
+        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClientAccess.handleRaceSync(
+                this.part.definitions(), this.part.first(), this.part.last())));
     }
 }

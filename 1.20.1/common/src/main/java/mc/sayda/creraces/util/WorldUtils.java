@@ -11,9 +11,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nonnull;
 
-/**
- * Utility methods for world manipulation and common gameplay mechanics.
- */
+/** World helpers: carving a doorway through blocks, and whether rain reaches an entity. */
 public class WorldUtils {
 
     /**
@@ -27,7 +25,7 @@ public class WorldUtils {
      * always destroyed at the end.
      *
      * <p>
-     * Default Dryad values (3×3×2) reproduce the legacy 3×3 hole.
+     * Default Dryad values (3x3x2) reproduce the legacy 3x3 hole.
      */
     @SuppressWarnings("null")
     public static void removeDoor(LevelAccessor world, @Nonnull BlockPos origin,
@@ -50,16 +48,16 @@ public class WorldUtils {
                     BlockPos pos;
                     Direction.Axis axis = panelFacing.getAxis();
                     if (axis == Direction.Axis.X) {
-                        // Panel faces X → width spreads on Z, height on Y
+                        // Panel faces X -> width spreads on Z, height on Y
                         pos = layerOrigin.offset(0, h, w);
                     } else if (axis == Direction.Axis.Z) {
-                        // Panel faces Z → width spreads on X, height on Y
+                        // Panel faces Z -> width spreads on X, height on Y
                         pos = layerOrigin.offset(w, h, 0);
                     } else {
-                        // Panel faces Y → width spreads on X, height on Z
+                        // Panel faces Y -> width spreads on X, height on Z
                         pos = layerOrigin.offset(w, 0, h);
                     }
-                    // Clear ALL blocks in the aperture unconditionally, the door volume
+                    // Clear all blocks in the aperture unconditionally, the door volume
                     // must be fully open regardless of what material the wall is made of.
                     // The door_block itself is handled below so skip the origin here.
                     if (!pos.equals(origin) && !world.getBlockState(pos).isAir()) {

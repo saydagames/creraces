@@ -33,7 +33,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Troll Pillar - a stationary entity summoned by the Troll's Troll Pillar ability.
+ * The pillar the Troll's Troll Pillar ability summons.
  * <ul>
  * <li>Immune to most damage types (fire, arrows, potions, fall, explosion, etc.).</li>
  * <li>Immobile (movement speed = 0).</li>

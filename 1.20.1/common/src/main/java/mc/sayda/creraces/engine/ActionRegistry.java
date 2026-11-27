@@ -7,8 +7,6 @@ import dev.architectury.utils.EnvExecutor;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.client.render.AnimationHandler;
-import mc.sayda.creraces.client.render.BeamRenderer;
-import mc.sayda.creraces.client.render.TetherRenderer;
 import mc.sayda.creraces.engine.actions.AOEAction;
 import mc.sayda.creraces.engine.actions.ApplyEffectAction;
 import mc.sayda.creraces.engine.actions.ApplyVelocityAction;
@@ -22,6 +20,7 @@ import mc.sayda.creraces.engine.actions.ChannelAction;
 import mc.sayda.creraces.engine.actions.ClaimTerritoryAction;
 import mc.sayda.creraces.engine.actions.ClearCooldownsAction;
 import mc.sayda.creraces.engine.actions.CommandAction;
+import mc.sayda.creraces.engine.actions.CommandBodyAction;
 import mc.sayda.creraces.engine.actions.ConditionalAction;
 import mc.sayda.creraces.engine.actions.ConsumeItemAction;
 import mc.sayda.creraces.engine.actions.DamageAction;
@@ -37,6 +36,7 @@ import mc.sayda.creraces.engine.actions.HealAction;
 import mc.sayda.creraces.engine.actions.InteractBlockAction;
 import mc.sayda.creraces.engine.actions.ItemAnimationAction;
 import mc.sayda.creraces.engine.actions.LaunchProjectileAction;
+import mc.sayda.creraces.engine.actions.MergeBodiesAction;
 import mc.sayda.creraces.engine.actions.MessageAction;
 import mc.sayda.creraces.engine.actions.ModifyEntityDataAction;
 import mc.sayda.creraces.engine.actions.ModifyValueAction;
@@ -47,6 +47,7 @@ import mc.sayda.creraces.engine.actions.PlaySoundAction;
 import mc.sayda.creraces.engine.actions.PocketEntryAction;
 import mc.sayda.creraces.engine.actions.RaycastAction;
 import mc.sayda.creraces.engine.actions.RecallProjectilesAction;
+import mc.sayda.creraces.engine.actions.RefreshStatsAction;
 import mc.sayda.creraces.engine.actions.RemoveEffectAction;
 import mc.sayda.creraces.engine.actions.RemoveEntityAction;
 import mc.sayda.creraces.engine.actions.RemoveModifierAction;
@@ -56,10 +57,12 @@ import mc.sayda.creraces.engine.actions.SetOnFireAction;
 import mc.sayda.creraces.engine.actions.SleepAction;
 import mc.sayda.creraces.engine.actions.SmeltItemAction;
 import mc.sayda.creraces.engine.actions.SpawnParticlesAction;
+import mc.sayda.creraces.engine.actions.SplitBodyAction;
 import mc.sayda.creraces.engine.actions.StealItemAction;
 import mc.sayda.creraces.engine.actions.StopSoundAction;
 import mc.sayda.creraces.engine.actions.SummonEntityAction;
 import mc.sayda.creraces.engine.actions.SummonClonesAction;
+import mc.sayda.creraces.engine.actions.SwapBodyAction;
 import mc.sayda.creraces.engine.actions.TeleportAction;
 import mc.sayda.creraces.engine.actions.TemplateAction;
 import mc.sayda.creraces.engine.actions.TetherAction;
@@ -101,19 +104,22 @@ public class ActionRegistry {
      * Actions that only make sense on the real player: their resources, slots, inventory, body and
      * screen. A clone repeating an ability skips them (see CastSource), and the chain carries on.
      */
-    private static final Set<ResourceLocation> PLAYER_ONLY = Stream.of("bind", "unbind", "change_size", "channel",
-            "claim_territory", "clear_cooldowns", "command", "consume_item", "dash", "drop_item", "durability",
-            "enchant", "enter_pocket", "expand_pocket", "give_item", "interact_block", "item_animation", "message",
-            "modify_value", "morph", "open_gui", "place_block", "recall_projectiles", "set_customization",
-            "set_flag", "sleep", "smelt_item", "steal_item", "stop_sound", "summon_clones", "teleport", "tether",
-            "toggle_state", "unclaim_territory", "update_block").map(CreRaces::id).collect(Collectors.toSet());
+    private static final Set<ResourceLocation> PLAYER_ONLY = Stream.of("bind", "unbind", "change_size",
+            "channel", "claim_territory", "clear_cooldowns", "command", "command_body", "consume_item",
+            "dash", "drop_item", "durability", "enchant", "enter_pocket", "expand_pocket", "give_item",
+            "interact_block", "item_animation", "merge_bodies", "message", "modify_value", "morph",
+            "open_gui", "place_block", "recall_projectiles", "refresh_stats", "set_customization", "set_flag",
+            "sleep", "smelt_item", "split_body", "steal_item", "stop_sound", "summon_clones", "swap_body",
+            "teleport", "tether", "toggle_state", "unclaim_territory", "update_block")
+            .map(CreRaces::id).collect(Collectors.toSet());
 
     /** Stands in for an action that could not be parsed; failing keeps the rest of its chain from running. */
     private static final RaceAction INVALID_ACTION = (player, target, slot, interactPos) -> false;
 
     /**
      * Drops a player's transient action state (beams, tethers, channels) and resets the client-side
-     * renderers. Runs on logout (on both sides) and on death.
+     * renderers. Runs on logout (on both sides) and on death. Drawn beams and tethers are left
+     * alone: the server stops them, and the client forgets them when leaving the world.
      */
     public static void cleanup(Player player) {
         if (player == null)
@@ -123,11 +129,14 @@ public class ActionRegistry {
         TetherAction.clearTethersFor(player);
         ChannelingManager.clear(player);
 
-        EnvExecutor.runInEnv(Env.CLIENT, () -> () -> {
-            AnimationHandler.clear();
-            BeamRenderer.clear();
-            TetherRenderer.clear();
-        });
+        EnvExecutor.runInEnv(Env.CLIENT, () -> () -> AnimationHandler.clear());
+    }
+
+    /** Drops every player's beams, tethers and channels when the server stops, so none reach the next world opened. */
+    public static void clearAll() {
+        BeamAction.clearAll();
+        TetherAction.clearAll();
+        ChannelingManager.clearAll();
     }
 
     public static void register(ResourceLocation id, ActionFactory factory) {
@@ -293,5 +302,10 @@ public class ActionRegistry {
         RemoveModifierAction.register();
         TemplateAction.register();
         SummonClonesAction.register();
+        SplitBodyAction.register();
+        MergeBodiesAction.register();
+        SwapBodyAction.register();
+        CommandBodyAction.register();
+        RefreshStatsAction.register();
     }
 }

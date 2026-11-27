@@ -79,7 +79,7 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
     }
 
     public static void syncFromServer(Map<ResourceLocation, JsonElement> data) {
-        RaceRegistry.clear();
+        RaceRegistry.clearRemoteDocs();
 
         Map<ResourceLocation, JsonObject> resolvedData = new HashMap<>();
         data.forEach((id, element) -> {
@@ -93,17 +93,17 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
             }
         });
 
-        int count = 0;
+        List<Race> races = new ArrayList<>();
         for (Map.Entry<ResourceLocation, JsonObject> entry : resolvedData.entrySet()) {
             try {
-                RaceRegistry.register(parseRace(entry.getKey(), entry.getValue()));
-                count++;
+                races.add(parseRace(entry.getKey(), entry.getValue()));
             } catch (Exception e) {
                 CreRaces.LOGGER.error("Failed to load race {}: ", entry.getKey(), e);
             }
         }
+        RaceRegistry.replaceAll(races);
 
-        CreRaces.LOGGER.info("Loaded {} races.", count);
+        CreRaces.LOGGER.info("Loaded {} races.", races.size());
     }
 
     private static Race parseRace(ResourceLocation id, JsonObject json) {
@@ -182,7 +182,6 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
                 .traits(traits)
                 .overlayBars(OverlayBar.listFromJson(json))
                 .isSpirit(GsonHelper.getAsBoolean(json, "creraces:is_spirit", false))
-                .isTiny(GsonHelper.getAsBoolean(json, "creraces:is_tiny", false))
                 .isAquatic(GsonHelper.getAsBoolean(json, "creraces:is_aquatic", false))
                 .isUndead(GsonHelper.getAsBoolean(json, "creraces:is_undead", false))
                 .selectable(GsonHelper.getAsBoolean(json, "creraces:selectable", true))
@@ -468,7 +467,19 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
         return result;
     }
 
-    private static Race.Passives parsePassives(JsonObject p) {
+    /** Every key parsePassives reads, so a creraces:passives trait can tell a passive from a typo. */
+    public static final Set<String> PASSIVE_KEYS = Set.of(
+            "creraces:can_breathe_underwater", "creraces:can_breathe_in_water", "creraces:can_breathe_in_lava",
+            "creraces:can_breathe_on_land", "creraces:burns_in_sunlight", "creraces:immune_to_damage",
+            "creraces:negate_effects", "creraces:water_vision", "creraces:lava_vision",
+            "creraces:liquid_speed_multiplier", "creraces:unaffected_by_water", "creraces:unaffected_by_lava",
+            "creraces:cannot_sprint", "creraces:bouncy", "creraces:regeneration_multiplier", "creraces:immune_to_knockback",
+            "creraces:no_hunger", "creraces:no_hunger_drain", "creraces:fixed_hunger",
+            "creraces:blocked_food_types", "creraces:allowed_food_types", "creraces:can_eat_when_full",
+            "creraces:hated_by_entities", "creraces:respected_by_entities", "creraces:defended_by_entities",
+            "creraces:spawn_on_death", "creraces:can_command_socials", "creraces:is_tiny");
+
+    public static Race.Passives parsePassives(JsonObject p) {
         // burns_in_sunlight: true means once a second; a number is the interval in ticks.
         int sunlightBurnInterval = parseInterval(p, "creraces:burns_in_sunlight", 20, -1);
         // can_breathe_on_land: false suffocates on a 1-tick interval; a number is the interval in ticks.
@@ -503,6 +514,8 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
                 GsonHelper.getAsBoolean(p, "creraces:unaffected_by_water", false),
                 GsonHelper.getAsBoolean(p, "creraces:unaffected_by_lava", false),
                 GsonHelper.getAsBoolean(p, "creraces:cannot_sprint", false),
+                // bouncy: the least fall in blocks that bounces; -1 never bounces.
+                GsonHelper.getAsDouble(p, "creraces:bouncy", -1),
 
                 // Health & Regeneration: 0 stops natural regeneration
                 ScalingValue.fromJson(p, "creraces:regeneration_multiplier", 1.0),
@@ -525,7 +538,8 @@ public class RaceManager extends SimplePreparableReloadListener<Map<ResourceLoca
 
                 // Special Mechanics
                 spawnOnDeath,
-                GsonHelper.getAsBoolean(p, "creraces:can_command_socials", false));
+                GsonHelper.getAsBoolean(p, "creraces:can_command_socials", false),
+                GsonHelper.getAsBoolean(p, "creraces:is_tiny", false));
     }
 
     /** Reads a boolean-or-number interval field; -1 means disabled. */

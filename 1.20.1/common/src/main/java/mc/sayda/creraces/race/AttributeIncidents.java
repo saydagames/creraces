@@ -56,6 +56,33 @@ public class AttributeIncidents {
         });
     }
 
+    /**
+     * What the player's race traits alone make of an attribute: its base value with each
+     * attribute_modifier trait for it whose condition holds, combined in vanilla's order. Gear and
+     * effects don't count.
+     */
+    public static double raceValue(ServerPlayer player, Attribute attribute) {
+        AttributeInstance instance = player.getAttribute(attribute);
+        double base = instance != null ? instance.getBaseValue() : attribute.getDefaultValue();
+        double add = 0;
+        double multiplyBase = 0;
+        double multiplyTotal = 1;
+        for (RaceTrait trait : TraitDispatch.forPlayer(player)) {
+            if (!(trait instanceof AttributeModifierTrait amt) || amt.getAttribute() != attribute
+                    || amt.getCondition() != null && !amt.getCondition().evaluate(player, null, null, null))
+                continue;
+            double amount = amt.getValue().evaluate(player);
+            if (ModAttributes.isPercentAttribute(attribute))
+                amount /= 100.0;
+            switch (amt.getOperation()) {
+                case ADDITION -> add += amount;
+                case MULTIPLY_BASE -> multiplyBase += amount;
+                case MULTIPLY_TOTAL -> multiplyTotal *= 1 + amount;
+            }
+        }
+        return attribute.sanitizeValue((base + add) * (1 + multiplyBase) * multiplyTotal);
+    }
+
     /** Racial AD multiplies vanilla attack damage, scaled by RACIAL_AD_MULTIPLIER. */
     private static void applyRacialAttackDamage(ServerPlayer player, IPlayerVariables vars) {
         AttributeInstance attackDamage = player.getAttribute(Attributes.ATTACK_DAMAGE);

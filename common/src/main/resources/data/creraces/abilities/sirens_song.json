@@ -1,0 +1,77 @@
+{
+    "creraces:name": "ability.creraces.sirens_song.name",
+    "creraces:description": "ability.creraces.sirens_song.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/music_disc_11.png",
+    "creraces:cooldown": 600,
+    "creraces:cost": 60,
+    "creraces:condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 },
+    "creraces:condition_fail_message": "msg.creraces.siren.needs_guise",
+    "creraces:race": ["creraces:siren"],
+    "creraces:actions": [
+        {
+            "type": "creraces:conditional",
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    { "type": "creraces:time", "min": 13000, "max": 23000 },
+                    { "type": "creraces:weather", "weather": "rain" }
+                ]
+            },
+            "if_true": [{ "type": "creraces:modify_value", "state": "siren_song_reach", "value": 12 }],
+            "if_false": [{ "type": "creraces:modify_value", "state": "siren_song_reach", "value": 8 }]
+        },
+        {
+            "type": "creraces:aoe",
+            "radius": "state:siren_song_reach",
+            "targets": ["enemies"],
+            "condition": { "type": "creraces:entity_type", "entity_type": "minecraft:player" },
+            "actions": [
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "creraces:charmed",
+                    "duration": 60,
+                    "amplifier": 0
+                }
+            ]
+        },
+        {
+            "type": "creraces:aoe",
+            "radius": "state:siren_song_reach",
+            "targets": ["enemies"],
+            "condition": {
+                "type": "creraces:not",
+                "condition": { "type": "creraces:entity_type", "entity_type": "minecraft:player" }
+            },
+            "actions": [
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "creraces:charmed",
+                    "duration": 100,
+                    "amplifier": 0
+                }
+            ]
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:block.conduit.ambient",
+            "volume": 1.5,
+            "pitch": 1.4
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:entity.allay.ambient_without_item",
+            "volume": 1,
+            "pitch": 0.6
+        },
+        {
+            "type": "creraces:spawn_particles",
+            "particle": "minecraft:note",
+            "count": 24,
+            "shape": "circle",
+            "radius": 2,
+            "position": { "from": "self", "y": 1.5 }
+        }
+    ],
+    "creraces:wiki_page": "Ability:Sirens_Song"
+}

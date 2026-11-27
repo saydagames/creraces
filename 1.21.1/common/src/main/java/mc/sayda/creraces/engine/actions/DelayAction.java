@@ -59,10 +59,16 @@ public class DelayAction implements ActionRegistry.RaceAction {
         BlockPos pos = interactPos != null ? interactPos.immutable() : null;
         EventContext event = EventContext.current();
         CastSource.Replay replay = CastSource.current();
+        boolean castAlive = player.isAlive();
 
         Scheduler.delay(delay, () -> {
             ServerPlayer delayedPlayer = server.getPlayerList().getPlayer(playerId);
             if (delayedPlayer == null || replay != null && replay.source().isRemoved()) {
+                return;
+            }
+            // What a living player set in motion ends with their death. A delay started by a death
+            // (on_death) still runs, on the respawned player if they are back by then.
+            if (castAlive && (delayedPlayer != player || !delayedPlayer.isAlive())) {
                 return;
             }
             LivingEntity delayedTarget = null;

@@ -8,7 +8,7 @@
     "creraces:actions": [
         {
             "type": "creraces:beam",
-            "radius": 15,
+            "radius": 3,
             "color": "#CCFFFFFF",
             "duration": 100,
             "drain_rate": 2,

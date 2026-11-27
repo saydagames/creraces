@@ -4,6 +4,7 @@ import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.engine.TraitRegistry.RaceTrait;
 import mc.sayda.creraces.engine.traits.AquaticMovementTrait;
 import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.RaceRegistry;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -41,21 +42,9 @@ public class AquaticMovementHandler {
     /** Whether the entity ignores all physics of the given fluid. Mixins treat this as the source of truth. */
     public static boolean isUnaffected(LivingEntity entity, TagKey<Fluid> tag) {
         if (entity instanceof Player player) {
-            var vars = DataUtils.getVariables(player).orElse(null);
-            if (vars != null) {
-                Race race = RaceRegistry.get(vars.getRace());
-                if (race != null) {
-                    var passives = race.passives();
-                    if (passives != null) {
-                        if (tag.equals(FluidTags.WATER) && passives.unaffectedByWater()) {
-                            return true;
-                        }
-                        if (tag.equals(FluidTags.LAVA) && passives.unaffectedByLava()) {
-                            return true;
-                        }
-                    }
-                }
-            }
+            Race.Passives passives = RacePassives.of(player);
+            return tag.equals(FluidTags.WATER) && passives.unaffectedByWater()
+                    || tag.equals(FluidTags.LAVA) && passives.unaffectedByLava();
         }
         return false;
     }

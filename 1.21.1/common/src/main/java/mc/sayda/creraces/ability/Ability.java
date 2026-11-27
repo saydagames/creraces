@@ -8,10 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/**
- * Represents a race ability.
- * Defined via JSON in data/creraces/abilities/
- */
+/** An ability, loaded from data/creraces/abilities/. */
 public class Ability {
     private final ResourceLocation id;
     private final Component name;

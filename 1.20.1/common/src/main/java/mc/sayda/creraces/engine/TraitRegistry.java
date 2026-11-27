@@ -4,11 +4,14 @@ import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.Ability;
 import mc.sayda.creraces.engine.traits.AddonTrait;
+import mc.sayda.creraces.engine.traits.TintTrait;
 import mc.sayda.creraces.engine.traits.AquaticMovementTrait;
+import mc.sayda.creraces.engine.traits.AmbientParticlesTrait;
 import mc.sayda.creraces.engine.traits.AttributeModifierTrait;
 import mc.sayda.creraces.engine.traits.BlockInteractionTrait;
 import mc.sayda.creraces.engine.traits.BlockPlaceTrait;
 import mc.sayda.creraces.engine.traits.DamageMultiplierTrait;
+import mc.sayda.creraces.engine.traits.EntityInteractionTrait;
 import mc.sayda.creraces.engine.traits.FlightTrait;
 import mc.sayda.creraces.engine.traits.FoodMultiplierTrait;
 import mc.sayda.creraces.engine.traits.ItemInteractionTrait;
@@ -23,6 +26,7 @@ import mc.sayda.creraces.engine.traits.OnLandTrait;
 import mc.sayda.creraces.engine.traits.OnRespawnTrait;
 import mc.sayda.creraces.engine.traits.OnSelectTrait;
 import mc.sayda.creraces.engine.traits.OnTickTrait;
+import mc.sayda.creraces.engine.traits.PassivesTrait;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.damagesource.DamageSource;
@@ -81,6 +85,10 @@ public class TraitRegistry {
         }
 
         default boolean onBlockInteraction(Player player, BlockPos pos, BlockState state) {
+            return false;
+        }
+
+        default boolean onEntityInteraction(Player player, LivingEntity target) {
             return false;
         }
 
@@ -145,9 +153,12 @@ public class TraitRegistry {
 
     public static void init() {
         AddonTrait.register();
+        TintTrait.register();
         FlightTrait.register();
         DamageMultiplierTrait.register();
+        PassivesTrait.register();
         BlockInteractionTrait.register();
+        EntityInteractionTrait.register();
         BlockPlaceTrait.register();
         AquaticMovementTrait.register();
         OnTickTrait.register();
@@ -164,5 +175,6 @@ public class TraitRegistry {
         OnAbilityUseTrait.register();
         AttributeModifierTrait.register();
         KeepEffectTrait.register();
+        AmbientParticlesTrait.register();
     }
 }

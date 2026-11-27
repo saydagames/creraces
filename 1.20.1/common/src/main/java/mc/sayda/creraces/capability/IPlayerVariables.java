@@ -11,9 +11,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/**
- * Interface for player-specific variables in CreRaces.
- */
+/** Everything CreRaces keeps on a player: race, resources, states, cooldowns, abilities and flags. */
 public interface IPlayerVariables extends ISerializableData {
     ResourceLocation getRace();
 
@@ -120,6 +118,9 @@ public interface IPlayerVariables extends ISerializableData {
 
     /** Addons this mod put on the player, which a race refresh takes off again. */
     Set<String> getRacialAddons();
+
+    /** Ids of the creraces:passives traits whose condition held at the last check; see RacePassives. */
+    Set<String> getGrantedPassives();
 
     void setCustomization(String key, String value);
 

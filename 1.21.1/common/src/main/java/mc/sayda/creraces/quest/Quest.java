@@ -14,10 +14,7 @@ import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
 
-/**
- * Represents a JSON-defined quest offered by the Quest Board.
- * Defined via JSON in data/creraces/quests/
- */
+/** A quest the Quest Board offers, loaded from data/creraces/quests/. */
 public class Quest {
     private final ResourceLocation id;
     private final int tier;

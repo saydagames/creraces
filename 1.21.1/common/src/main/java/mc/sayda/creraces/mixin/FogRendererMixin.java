@@ -1,8 +1,7 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.client.Camera;
 import net.minecraft.client.renderer.FogRenderer;
 import net.minecraft.world.entity.player.Player;
@@ -28,17 +27,11 @@ public class FogRendererMixin {
         if (!(camera.getEntity() instanceof Player player))
             return;
 
-        DataUtils.getVariables(player).ifPresent(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null)
-                return;
-            Race.Passives passives = race.passives() != null ? race.passives() : Race.Passives.DEFAULT;
-
-            FogType fogType = camera.getFluidInCamera();
-            if ((fogType == FogType.WATER && (passives.waterVision() || passives.unaffectedByWater()))
-                    || (fogType == FogType.LAVA && (passives.lavaVision() || passives.unaffectedByLava()))) {
-                ci.cancel();
-            }
-        });
+        Race.Passives passives = RacePassives.of(player);
+        FogType fogType = camera.getFluidInCamera();
+        if ((fogType == FogType.WATER && (passives.waterVision() || passives.unaffectedByWater()))
+                || (fogType == FogType.LAVA && (passives.lavaVision() || passives.unaffectedByLava()))) {
+            ci.cancel();
+        }
     }
 }

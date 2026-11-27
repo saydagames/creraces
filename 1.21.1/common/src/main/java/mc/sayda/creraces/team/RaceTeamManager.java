@@ -11,6 +11,7 @@ import mc.sayda.creraces.util.CombatUtils;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
+import net.minecraft.nbt.StringTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
@@ -24,9 +25,7 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Manages race teams and party logic on the server.
- */
+/** Race teams on the server: creating and leaving them, invites, ranks and friendly fire. */
 @SuppressWarnings("null")
 public class RaceTeamManager {
     private static final Map<UUID, RaceTeam> TEAMS = new ConcurrentHashMap<>();
@@ -473,11 +472,20 @@ public class RaceTeamManager {
     private static Data CURRENT_DATA;
 
     private static class Data extends SavedData {
+        // Teams change through many paths, so every world save writes them instead of each path marking this dirty.
+        @Override
+        public boolean isDirty() {
+            return true;
+        }
+
         @Override
         public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
             ListTag teamsList = new ListTag();
             TEAMS.values().forEach(team -> teamsList.add(serializeTeam(team)));
             tag.put("teams", teamsList);
+            ListTag removals = new ListTag();
+            PENDING_REMOVALS.forEach(id -> removals.add(StringTag.valueOf(id.toString())));
+            tag.put("pendingRemovals", removals);
             return tag;
         }
     }
@@ -491,6 +499,10 @@ public class RaceTeamManager {
     }
 
     public static void load(MinecraftServer server) {
+        // A world without a team file loads nothing, and must not inherit the last world's teams.
+        TEAMS.clear();
+        PENDING_INVITES.clear();
+        PENDING_REMOVALS.clear();
         ServerLevel overworld = server.overworld();
         // No datafixer: this is mod data, not level.dat. NeoForge and Fabric API both accept null here.
         SavedData.Factory<Data> factory = new SavedData.Factory<>(
@@ -525,6 +537,13 @@ public class RaceTeamManager {
                 loadTeamEntry(server, (CompoundTag) t);
             } catch (Exception e) {
                 CreRaces.LOGGER.warn("RaceTeamManager: failed to load team entry: {}", e.getMessage());
+            }
+        }
+        for (Tag t : tag.getList("pendingRemovals", Tag.TAG_STRING)) {
+            try {
+                PENDING_REMOVALS.add(UUID.fromString(t.getAsString()));
+            } catch (IllegalArgumentException e) {
+                // Skip a malformed entry rather than losing the rest.
             }
         }
     }

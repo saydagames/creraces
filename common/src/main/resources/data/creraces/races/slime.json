@@ -1,0 +1,418 @@
+{
+    "creraces:name": "race.creraces.slime.name",
+    "creraces:index": 19,
+    "creraces:description": "race.creraces.slime.description",
+    "creraces:icon": "creraces:textures/screens/slime_icon.png",
+    "creraces:splash": "creraces:textures/screens/slime_splash.png",
+    "creraces:portrait": "creraces:textures/screens/slime_portrait.png",
+    "creraces:name_texture": "creraces:textures/screens/slime_text.png",
+    "creraces:difficulty": 2,
+    "creraces:gstate": "female",
+    "creraces:scale": { "base": { "base": 0, "scales_with": "state:mass", "factor": 1, "min": 0.25 } },
+    "creraces:starting_abilities": ["creraces:dash","creraces:divide", "creraces:mini_build"],
+    "creraces:customization": [
+        { "id": "slime_element", "type": "property", "hidden": true }
+    ],
+    "bounce": [
+        {
+            "id": "barefoot_bounce",
+            "type": "creraces:passives",
+            "creraces:bouncy": 1.05,
+            "condition": { "type": "creraces:not", "condition": { "type": "creraces:has_item", "slot": "feet" } }
+        }
+    ],
+    "mass": [
+        {
+            "id": "mass_health",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": { "base": -20, "scales_with": "state:mass", "factor": 24, "min": -14 }
+        },
+        {
+            "id": "tiny_at_smallest",
+            "type": "creraces:passives",
+            "creraces:is_tiny": true,
+            "condition": { "type": "creraces:compare", "value": "state:mass", "operator": "<=", "to": 0.25 }
+        },
+        {
+            "id": "mass_start",
+            "type": "creraces:on_select",
+            "actions": [
+                { "type": "creraces:modify_value", "state": "mass", "value": 1, "persistent": true },
+                { "type": "creraces:modify_value", "state": "affinity", "value": 0, "persistent": true },
+                { "type": "creraces:refresh_stats" },
+                { "type": "creraces:heal", "entity": "self", "amount": { "base": 0, "scales_with": "minecraft:generic.max_health", "factor": 1 } }
+            ]
+        },
+        {
+            "id": "mass_reform",
+            "type": "creraces:on_respawn",
+            "actions": [
+                { "type": "creraces:modify_value", "state": "mass", "value": 1, "persistent": true },
+                { "type": "creraces:refresh_stats" },
+                { "type": "creraces:heal", "entity": "self", "amount": { "base": 0, "scales_with": "minecraft:generic.max_health", "factor": 1 } }
+            ]
+        },
+        {
+            "id": "drink_essence",
+            "type": "creraces:item_interaction",
+            "item": "creraces:essence_bucket",
+            "consume": true,
+            "condition": { "type": "creraces:compare", "value": "state:mass", "operator": "<", "to": 2 },
+            "actions": [
+                { "type": "creraces:modify_value", "state": "mass", "operation": "add", "value": 0.25, "persistent": true },
+                { "type": "creraces:refresh_stats" },
+                { "type": "creraces:heal", "entity": "self", "amount": 6 },
+                { "type": "creraces:give_item", "item": "minecraft:bucket" },
+                { "type": "creraces:play_sound", "sound": "minecraft:entity.generic.drink", "volume": 1, "pitch": 0.8 }
+            ]
+        }
+    ],
+    "bodies": [
+        {
+            "id": "enter_body",
+            "type": "creraces:entity_interaction",
+            "targets": ["bodies"],
+            "condition": { "type": "creraces:not", "condition": { "type": "creraces:sneaking", "entity": "self" } },
+            "actions": [
+                { "type": "creraces:swap_body" },
+                { "type": "creraces:play_sound", "sound": "creraces:slime_rub", "volume": 1, "pitch": 1 }
+            ]
+        },
+        {
+            "id": "command_body",
+            "type": "creraces:entity_interaction",
+            "targets": ["bodies"],
+            "condition": { "type": "creraces:sneaking", "entity": "self" },
+            "actions": [
+                { "type": "creraces:command_body", "mode": "toggle" }
+            ]
+        }
+    ],
+    "attunement": [
+        { "id": "eat_fire", "type": "creraces:item_interaction", "item": "creraces:fire_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "fire" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_water", "type": "creraces:item_interaction", "item": "creraces:water_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "water" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_earth", "type": "creraces:item_interaction", "item": "creraces:earth_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "earth" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_air", "type": "creraces:item_interaction", "item": "creraces:air_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "air" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_light", "type": "creraces:item_interaction", "item": "creraces:light_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "light" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_dark", "type": "creraces:item_interaction", "item": "creraces:dark_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "dark" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_life", "type": "creraces:item_interaction", "item": "creraces:life_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "life" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_death", "type": "creraces:item_interaction", "item": "creraces:death_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "death" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_void", "type": "creraces:item_interaction", "item": "creraces:void_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "void" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_arcane", "type": "creraces:item_interaction", "item": "creraces:arcane_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "arcane" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_soul", "type": "creraces:item_interaction", "item": "creraces:soul_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "soul" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] },
+        { "id": "eat_time", "type": "creraces:item_interaction", "item": "creraces:time_essence_shard", "consume": true, "use_time": 32, "actions": [{ "type": "creraces:template", "template": "creraces:shift_affinity", "args": { "customization": "slime_element", "state": "affinity", "value": "time" } }, { "type": "creraces:modify_value", "resource": "food", "operation": "add", "value": 2 }, { "type": "creraces:modify_value", "resource": "saturation", "operation": "add", "value": 2 }, { "type": "creraces:play_sound", "sound": "minecraft:entity.player.burp", "volume": 0.5, "pitch": 0.95 }] }
+    ],
+    "look": [
+        { "id": "body_base", "type": "creraces:addon", "addon": "opaque_body", "tint": "#7EBF6E", "condition": { "type": "creraces:not", "condition": { "type": "creraces:customization", "customization": "slime_element" } } },
+        { "id": "body_fire", "type": "creraces:addon", "addon": "opaque_body", "tint": "#FF1A00", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["fire"] } },
+        { "id": "body_water", "type": "creraces:addon", "addon": "opaque_body", "tint": "#2255FF", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["water"] } },
+        { "id": "body_earth", "type": "creraces:addon", "addon": "opaque_body", "tint": "#AA7744", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["earth"] } },
+        { "id": "body_air", "type": "creraces:addon", "addon": "opaque_body", "tint": "#DDEEFF", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["air"] } },
+        { "id": "body_light", "type": "creraces:addon", "addon": "opaque_body", "tint": "#FFDD44", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["light"] } },
+        { "id": "body_dark", "type": "creraces:addon", "addon": "opaque_body", "tint": "#4D1A88", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["dark"] } },
+        { "id": "body_life", "type": "creraces:addon", "addon": "opaque_body", "tint": "#00CC66", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["life"] } },
+        { "id": "body_death", "type": "creraces:addon", "addon": "opaque_body", "tint": "#444444", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["death"] } },
+        { "id": "body_void", "type": "creraces:addon", "addon": "opaque_body", "tint": "#220033", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["void"] } },
+        { "id": "body_arcane", "type": "creraces:addon", "addon": "opaque_body", "tint": "#8822CC", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["arcane"] } },
+        { "id": "body_soul", "type": "creraces:addon", "addon": "opaque_body", "tint": "#00D4C8", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["soul"] } },
+        { "id": "body_time", "type": "creraces:addon", "addon": "opaque_body", "tint": "#E3C26B", "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["time"] } },
+        { "id": "chest_tint", "type": "creraces:tint", "addon": "chest", "tint": "addon:opaque_body" }
+    ],
+    "fire": [
+        {
+            "id": "fire_immunity",
+            "type": "creraces:passives",
+            "creraces:unaffected_by_lava": true,
+            "creraces:lava_vision": true,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["fire"] }
+        },
+        {
+            "id": "fire_quenched",
+            "type": "creraces:on_tick",
+            "interval": 20,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["fire"] },
+                    { "type": "creraces:or", "conditions": [{ "type": "creraces:in_water" }, { "type": "creraces:exposed_to_rain" }] }
+                ]
+            },
+            "actions": [{ "type": "creraces:damage", "entity": "self", "amount": 1, "damage_type": "minecraft:drown", "source": "none" }]
+        }
+    ],
+    "water": [
+        {
+            "id": "water_breathing",
+            "type": "creraces:passives",
+            "creraces:can_breathe_underwater": true,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["water"] }
+        },
+        {
+            "id": "water_grace",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:dolphins_grace",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["water"] },
+                    { "type": "creraces:in_water" }
+                ]
+            }
+        },
+        {
+            "id": "water_boils",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 2,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["water"] },
+                    { "type": "creraces:damage_type", "damage_type": "#minecraft:is_fire" }
+                ]
+            }
+        }
+    ],
+    "earth": [
+        {
+            "id": "earth_footing",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:resistance",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["earth"] },
+                    { "type": "creraces:on_ground" }
+                ]
+            }
+        },
+        {
+            "id": "earth_sinks",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:slowness",
+            "amplifier": 1,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["earth"] },
+                    { "type": "creraces:in_water" }
+                ]
+            }
+        }
+    ],
+    "air": [
+        {
+            "id": "air_speed",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:speed",
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["air"] }
+        },
+        {
+            "id": "air_drift",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:slow_falling",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["air"] },
+                    { "type": "creraces:sneaking" },
+                    { "type": "creraces:not", "condition": { "type": "creraces:on_ground" } }
+                ]
+            }
+        },
+        {
+            "id": "air_pierced",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 1.5,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["air"] },
+                    { "type": "creraces:damage_type", "damage_type": "#minecraft:is_projectile" }
+                ]
+            }
+        }
+    ],
+    "light": [
+        {
+            "id": "light_basking",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:regeneration",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["light"] },
+                    { "type": "creraces:in_sunlight" }
+                ]
+            }
+        },
+        {
+            "id": "light_dims",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:weakness",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["light"] },
+                    { "type": "creraces:time", "min": 13000, "max": 23000 }
+                ]
+            }
+        }
+    ],
+    "dark": [
+        {
+            "id": "dark_night",
+            "type": "creraces:keep_effect",
+            "effects": [
+                { "effect": "minecraft:night_vision" },
+                { "effect": "minecraft:strength" }
+            ],
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["dark"] },
+                    { "type": "creraces:time", "min": 13000, "max": 23000 }
+                ]
+            }
+        },
+        {
+            "id": "dark_sun",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:slowness",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["dark"] },
+                    { "type": "creraces:in_sunlight" }
+                ]
+            }
+        }
+    ],
+    "life": [
+        {
+            "id": "life_mending",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:regeneration",
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["life"] }
+        },
+        {
+            "id": "life_appetite",
+            "type": "creraces:food_multiplier",
+            "multiplier": 0.5,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["life"] }
+        }
+    ],
+    "death": [
+        {
+            "id": "death_resistance",
+            "type": "creraces:passives",
+            "creraces:negate_effects": ["minecraft:wither", "minecraft:poison"],
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["death"] }
+        },
+        {
+            "id": "death_frailty",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -4,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["death"] }
+        }
+    ],
+    "void": [
+        {
+            "id": "void_slip",
+            "type": "creraces:on_hurt",
+            "cooldown": 60,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["void"] },
+            "actions": [
+                {
+                    "type": "creraces:teleport",
+                    "entity": "self",
+                    "position": {
+                        "from": "self",
+                        "x": { "base": -6, "scales_with": "random", "factor": 12 },
+                        "z": { "base": -6, "scales_with": "random", "factor": 12 }
+                    },
+                    "safety": "up"
+                },
+                { "type": "creraces:play_sound", "sound": "minecraft:entity.enderman.teleport", "volume": 1, "pitch": 1 }
+            ]
+        },
+        {
+            "id": "void_dissolves",
+            "type": "creraces:on_tick",
+            "interval": 20,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["void"] },
+                    { "type": "creraces:or", "conditions": [{ "type": "creraces:in_water" }, { "type": "creraces:exposed_to_rain" }] }
+                ]
+            },
+            "actions": [{ "type": "creraces:damage", "entity": "self", "amount": 1, "damage_type": "minecraft:drown", "source": "none" }]
+        }
+    ],
+    "arcane": [
+        {
+            "id": "arcane_warding",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 0.5,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["arcane"] },
+                    { "type": "creraces:damage_type", "damage_type": "#minecraft:witch_resistant_to" }
+                ]
+            }
+        },
+        {
+            "id": "arcane_softness",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.attack_damage",
+            "value": -2,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["arcane"] }
+        }
+    ],
+    "soul": [
+        {
+            "id": "soul_harvest",
+            "type": "creraces:on_kill",
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["soul"] },
+            "actions": [{ "type": "creraces:apply_effect", "entity": "self", "effect": "minecraft:absorption", "duration": 200 }]
+        },
+        {
+            "id": "soul_sun",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:slowness",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:customization", "customization": "slime_element", "values": ["soul"] },
+                    { "type": "creraces:in_sunlight" }
+                ]
+            }
+        }
+    ],
+    "time": [
+        {
+            "id": "time_haste",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:haste",
+            "amplifier": 1,
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["time"] }
+        },
+        {
+            "id": "time_hunger",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:hunger",
+            "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["time"] }
+        }
+    ],
+    "creraces:wiki_page": "Slime",
+    "creraces:splash_x": -7,
+    "creraces:splash_y": -20,
+    "creraces:splash_w": 200,
+    "creraces:splash_h": 200,
+    "creraces:name_tex_x": 47,
+    "creraces:name_tex_w": 77,
+    "creraces:name_tex_h": 21
+}

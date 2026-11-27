@@ -8,9 +8,7 @@ import javax.annotation.Nonnull;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Utility to clean up wikitext artifacts like [[Page|Title]] and '''bold'''.
- */
+/** Cleans wikitext markup such as [[Page|Title]] and '''bold''' out of fetched docs. */
 public class WikitextUtil {
     private static final Pattern LINK_TITLED = Pattern.compile("\\[\\[[^|]+\\|([^\\]]+)\\]\\]");
     private static final Pattern LINK_SIMPLE = Pattern.compile("\\[\\[([^\\]]+)\\]\\]");
@@ -129,7 +127,6 @@ public class WikitextUtil {
                 // Flush previous text with previous style
                 flushBufferedText(root, currentText, currentStyle);
 
-                // Handle standard codes
                 switch (code) {
                     case '0' -> currentStyle = currentStyle.withColor(0x000000);
                     case '1' -> currentStyle = currentStyle.withColor(0x0000AA);

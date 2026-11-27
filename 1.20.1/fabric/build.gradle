@@ -40,6 +40,13 @@ loom {
             vmArg "-Dfabric-api.gametest"
             vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/gametest-report.xml"
         }
+        // A second dev client with its own name and folder, to join a dev server beside the first.
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
+        }
         // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
         server {
             runDir "run-server"
@@ -72,7 +79,9 @@ dependencies {
     modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:5.2.3"
     modImplementation "curse.maven:pehkui-319596:4684391"
     modImplementation "com.github.Virtuoel:KanosConfig:0.4.1"
+    // Fabric Loader only ships MixinExtras from 0.15 on, so the jar carries its own for older loaders.
     modRuntimeOnly "io.github.llamalad7:mixinextras-fabric:0.5.3"
+    include "io.github.llamalad7:mixinextras-fabric:0.5.3"
     modRuntimeOnly "mezz.jei:jei-1.20.1-fabric:15.2.0.27"
     modImplementation "curse.maven:terrablender-fabric-565956:6290449"
     // TerraBlender-Fabric jar-in-jars NightConfig (core+toml 3.6.7) for its own config file, but

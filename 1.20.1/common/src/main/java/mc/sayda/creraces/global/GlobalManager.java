@@ -14,8 +14,8 @@ import java.util.Map;
 import java.util.TreeMap;
 
 /**
- * Handles loading of global event handlers from JSON files in data/creraces/globals/.
- * Server-side only: unlike races/abilities/quests, nothing here needs client sync.
+ * Loads global event handlers from data/creraces/globals/. Server side only: unlike races,
+ * abilities and quests, the client never needs them.
  */
 public class GlobalManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "globals";

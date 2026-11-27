@@ -95,7 +95,7 @@ public class RaceOverlay {
             // Race Icon (29x29) within the 40x40 canvas
             graphics.blit(race.icon(), basePosX + 5, basePosY + 2, 0, 0, 29, 29, 29, 29);
 
-            // Resource Bar - legacy pos: 15, 49 (rendered before frame so frame draws on top)
+            // The resource bar sits under the frame, so it is drawn first.
             ResourceLocation resourceTex = UI_M;
             double currentRes = vars.getMana();
             double maxRes = player.getAttributeValue(ModAttributes.MAX_MANA);
@@ -258,9 +258,7 @@ public class RaceOverlay {
 
         if (abilityId != null && !abilityId.toString().equals("creraces:none")) {
             Ability ability = AbilityRegistry.get(abilityId);
-            if (ability != null) {
-                // Unified icon rendering: handles both item IDs and texture paths
-                AbilityIconRenderer.render(graphics, ability.icon(), x + 1, y + 1, 16);
+            if (ability != null) {                AbilityIconRenderer.render(graphics, ability.icon(), x + 1, y + 1, 16);
 
                 // Push Z so overlays render above 3D block icons
                 graphics.pose().pushPose();

@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Entity.updateFluidHeightAndDoFluidPushing(TagKey, double)'s return value IS wasTouchingWater, which
+ * Entity.updateFluidHeightAndDoFluidPushing(TagKey, double)'s return value is wasTouchingWater, which
  * backs isInWater()/isInWaterOrBubble()/etc, but Forge's fluid rewrite resolves FluidTags.WATER via
  * literal identity with ForgeMod.WATER_TYPE, so a modded FluidType never satisfies it regardless of
  * fluid tags (see FairySourceSplashMixin for the fuller writeup). Folding

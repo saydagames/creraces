@@ -1,13 +1,17 @@
 package mc.sayda.creraces.mixin;
 
 import com.llamalad7.mixinextras.injector.v2.WrapWithCondition;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import com.llamalad7.mixinextras.sugar.Share;
+import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.IncidentResolver;
 import mc.sayda.creraces.block.entity.MicroBlockEntity;
-import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.effect.ShieldEffect;
 import mc.sayda.creraces.effect.ThornsEffect;
 import mc.sayda.creraces.engine.AquaticMovementHandler;
+import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.Breathing;
 import mc.sayda.creraces.engine.ChannelingManager;
 import mc.sayda.creraces.engine.SpiritMobilityHandler;
@@ -27,6 +31,7 @@ import mc.sayda.creraces.util.ISleepSlotTracker;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.effect.CharmedEffect;
 import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.registry.ModAttributes;
 import net.minecraft.core.particles.SimpleParticleType;
@@ -35,9 +40,9 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
-import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -66,7 +71,6 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.Constant;
 import virtuoel.pehkui.api.ScaleTypes;
 
-import java.util.List;
 import javax.annotation.Nullable;
 
 @Mixin(LivingEntity.class)
@@ -144,8 +148,7 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     @Inject(method = "canBreatheUnderwater", at = @At("HEAD"), cancellable = true)
     private void creraces$canBreatheUnderwater(CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof Player player) {
-            Race race = DataUtils.getVariables(player).map(vars -> RaceRegistry.get(vars.getRace())).orElse(null);
-            if (race != null && race.passives() != null && race.passives().canBreatheUnderwater()) {
+            if (RacePassives.of(player).canBreatheUnderwater()) {
                 cir.setReturnValue(true);
             }
         }
@@ -190,6 +193,13 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     @Unique
     private boolean creraces$hitCrit;
 
+    @Shadow
+    protected float lastHurt;
+
+    // True while on_hit actions run for a hit on this entity. Damage they deal adds to that hit.
+    @Unique
+    private boolean creraces$addingToHit;
+
     @ModifyVariable(method = "hurt", at = @At("HEAD"), argsOnly = true)
     private float creraces$applyDamageModifiers(float amount, DamageSource source) {
         this.creraces$hitCrit = false;
@@ -206,40 +216,18 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
 
         // Race-wide damage immunities cancel the hit outright.
         if ((Object) this instanceof Player player) {
-            IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
-            if (vars != null) {
-                Race race = RaceRegistry.get(vars.getRace());
-                if (race != null) {
-                    Race.Passives passives = race.passives();
-                    if (passives != null) {
-                        List<String> immune = passives.immuneToDamageTypes();
-                        if (immune != null && !immune.isEmpty()) {
-                            String idStr = source.typeHolder().unwrapKey()
-                                    .map(k -> k.location().toString()).orElse("");
-                            String path = source.typeHolder().unwrapKey()
-                                    .map(k -> k.location().getPath()).orElse("");
-                            for (String blocked : immune) {
-                                if (blocked.equals(idStr) || blocked.equals(path))
-                                    return 0.0f;
-                            }
-                        }
-
-                        if (passives.unaffectedByLava()) {
-                            String dmgType = source.typeHolder().unwrapKey()
-                                    .map(k -> k.location().getPath()).orElse("");
-                            if (dmgType.equals("in_fire") || dmgType.equals("on_fire") ||
-                                    dmgType.equals("lava") || dmgType.equals("hot_floor"))
-                                return 0.0f;
-                        }
-                        if (passives.unaffectedByWater()) {
-                            String dmgType = source.typeHolder().unwrapKey()
-                                    .map(k -> k.location().getPath()).orElse("");
-                            if (dmgType.equals("drown"))
-                                return 0.0f;
-                        }
-                    }
-                }
+            Race.Passives passives = RacePassives.of(player);
+            String idStr = source.typeHolder().unwrapKey().map(k -> k.location().toString()).orElse("");
+            String path = source.typeHolder().unwrapKey().map(k -> k.location().getPath()).orElse("");
+            for (String blocked : passives.immuneToDamageTypes()) {
+                if (blocked.equals(idStr) || blocked.equals(path))
+                    return 0.0f;
             }
+            if (passives.unaffectedByLava() && (path.equals("in_fire") || path.equals("on_fire")
+                    || path.equals("lava") || path.equals("hot_floor")))
+                return 0.0f;
+            if (passives.unaffectedByWater() && path.equals("drown"))
+                return 0.0f;
         }
 
         float currentAmount = CriticalStrikes.roll((LivingEntity) (Object) this, source, amount);
@@ -250,6 +238,17 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         }
 
         return currentAmount;
+    }
+
+    /**
+     * Vanilla only lets a hit during the hit cooldown deal what it has over the last hit. Counting the
+     * last hit as 0 makes damage from on_hit actions land in full, still without a second knockback.
+     */
+    @Inject(method = "hurt", at = @At("HEAD"))
+    private void creraces$addToHit(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+        if (this.creraces$addingToHit) {
+            this.lastHurt = 0.0F;
+        }
     }
 
     @Inject(method = "hurt", at = @At("HEAD"), cancellable = true)
@@ -301,7 +300,8 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
      */
     @Inject(method = "hurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V"))
-    private void creraces$onHitLanded(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
+    private void creraces$onHitLanded(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir,
+            @Share("hitLanded") LocalBooleanRef hitLanded) {
         // Vanilla's own zero-damage hits (snowballs, eggs) and hits a shield fully blocked keep their
         // knockback and aggro, but trigger none of these effects.
         if (amount <= 0 || this.level().isClientSide()) {
@@ -400,8 +400,29 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             }
         }
 
-        // The attacking player's on_hit traits, projectile hit actions and on_entity_hurt globals.
-        IncidentResolver.onHitLanded((LivingEntity) (Object) this, source, amount);
+        hitLanded.set(true);
+    }
+
+    /**
+     * The attacking player's on_hit traits, projectile hit actions and on_entity_hurt globals. They run
+     * once the hit is done, so damage they deal comes on top of it (see creraces$addToHit) and a kill
+     * they cause is handled by their own hit.
+     */
+    @Inject(method = "hurt", at = @At("RETURN"))
+    private void creraces$afterHitLanded(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir,
+            @Share("hitLanded") LocalBooleanRef hitLanded) {
+        if (!hitLanded.get()) {
+            return;
+        }
+        float hit = this.lastHurt;
+        boolean wasAdding = this.creraces$addingToHit;
+        this.creraces$addingToHit = true;
+        try {
+            IncidentResolver.onHitLanded((LivingEntity) (Object) this, source, amount);
+        } finally {
+            this.creraces$addingToHit = wasAdding;
+            this.lastHurt = hit;
+        }
     }
 
     // At RETURN so a hit stopped by invulnerability frames or a shield shows nothing.
@@ -436,19 +457,21 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         return !source.is(ModDamageTags.NO_KNOCKBACK);
     }
 
+    /** A player with a body that can take over moves into it instead of dying, where a totem would save them. */
+    @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
+    private void creraces$takeOverBody(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof ServerPlayer player && BodyManager.takeOverOnDeath(player, source)) {
+            cir.setReturnValue(true);
+        }
+    }
+
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void creraces$knockbackPassive(double strength, double x, double z, CallbackInfo ci) {
         if ((Object) this instanceof Player) {
             Player player = (Player) (Object) this;
-            DataUtils.getVariables(player).ifPresent(vars -> {
-                Race race = RaceRegistry.get(vars.getRace());
-                if (race != null) {
-                    Race.Passives passives = race.passives();
-                    if (passives != null && passives.immuneToKnockback()) {
-                        ci.cancel();
-                    }
-                }
-            });
+            if (RacePassives.of(player).immuneToKnockback()) {
+                ci.cancel();
+            }
         }
     }
 
@@ -634,26 +657,17 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         if (!((Object) this instanceof Player))
             return;
         Player player = (Player) (Object) this;
-        DataUtils.getVariables(player).ifPresent(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null || race.passives() == null)
+        ResourceLocation effectId = BuiltInRegistries.MOB_EFFECT.getKey(effectInstance.getEffect());
+        if (effectId == null)
+            return;
+        String idStr = effectId.toString();
+        String path = effectId.getPath();
+        for (String blocked : RacePassives.of(player).immuneToPotionEffects()) {
+            if (blocked.equals(idStr) || blocked.equals(path)) {
+                cir.setReturnValue(false);
                 return;
-            List<String> negated = race.passives().immuneToPotionEffects();
-            if (negated == null || negated.isEmpty())
-                return;
-
-            ResourceLocation effectId = BuiltInRegistries.MOB_EFFECT.getKey(effectInstance.getEffect());
-            if (effectId == null)
-                return;
-            String idStr = effectId.toString();
-            String path = effectId.getPath();
-            for (String blocked : negated) {
-                if (blocked.equals(idStr) || blocked.equals(path)) {
-                    cir.setReturnValue(false);
-                    return;
-                }
             }
-        });
+        }
     }
 
     @Inject(method = "getMobType", at = @At("HEAD"), cancellable = true)
@@ -676,14 +690,27 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     @ModifyConstant(method = "travel", constant = @Constant(floatValue = 0.02F))
     private float creraces$applyLiquidSpeedMultiplier(float constant) {
         if ((Object) this instanceof Player player) {
-            return DataUtils.getVariables(player).map(vars -> {
-                Race race = RaceRegistry.get(vars.getRace());
-                if (race != null && race.passives() != null) {
-                    return constant * (float) race.passives().liquidSpeedMultiplier().evaluate(player);
-                }
-                return constant;
-            }).orElse(constant);
+            return constant * (float) RacePassives.of(player).liquidSpeedMultiplier().evaluate(player);
         }
         return constant;
+    }
+
+    /**
+     * A victim killed by damage in #creraces:smelts_loot counts as burning while its loot table rolls,
+     * so the table cooks whatever it would cook for a death by fire, such as raw fish and meat.
+     */
+    @WrapOperation(method = "dropAllDeathLoot", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/LivingEntity;dropFromLootTable(Lnet/minecraft/world/damagesource/DamageSource;Z)V"))
+    private void creraces$smeltLoot(LivingEntity self, DamageSource source, boolean hitByPlayer, Operation<Void> original) {
+        if (!source.is(ModDamageTags.SMELTS_LOOT) || self.getRemainingFireTicks() > 0) {
+            original.call(self, source, hitByPlayer);
+            return;
+        }
+        self.setRemainingFireTicks(1);
+        try {
+            original.call(self, source, hitByPlayer);
+        } finally {
+            self.setRemainingFireTicks(0);
+        }
     }
 }

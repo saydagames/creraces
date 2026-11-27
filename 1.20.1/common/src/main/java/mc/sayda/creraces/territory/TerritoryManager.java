@@ -91,7 +91,7 @@ public class TerritoryManager extends SavedData {
     public ClaimData getClaimAt(ChunkPos pos)             { return claims.get(pos.toLong()); }
 
     /**
-     * Claims a (2*radius+1)² island centered on the given chunk for raceId.
+     * Claims a (2*radius+1)^2 island centered on the given chunk for raceId.
      * Only chunks that pass {@code include} are claimed; the rest are silently skipped.
      * Proceeds even when the center chunk is already owned by this race - only newly-unclaimed
      * chunks in the radius are added and returned in {@link ClaimResult#newClaims}.

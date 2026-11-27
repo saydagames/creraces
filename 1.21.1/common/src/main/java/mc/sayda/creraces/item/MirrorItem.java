@@ -12,10 +12,7 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nonnull;
 import java.util.Objects;
 
-/**
- * An item that opens the racial customization Mirror screen.
- * Does not consume the item on use.
- */
+/** Opens the Mirror customization screen, and isn't used up doing so. */
 public class MirrorItem extends Item {
     public MirrorItem(Properties properties) {
         super(properties);

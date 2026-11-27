@@ -103,7 +103,8 @@ public class GsonHelper {
                         String namespace = namespaceDir.getName();
                         File categoryDir = new File(namespaceDir, folder);
                         if (categoryDir.exists() && categoryDir.isDirectory()) {
-                            // Clear this namespace's entries first so dev-path deletions aren't masked by stale packaged files.
+                            // Clear this namespace's entries first so dev-path deletions aren't
+                            // masked by stale packaged files.
                             map.keySet().removeIf(id -> id.getNamespace().equals(namespace));
 
                             scanDevDirectory(categoryDir, namespace, "", map);

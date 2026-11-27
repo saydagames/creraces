@@ -59,13 +59,18 @@ public class ResourceTicker {
         tickChannelledAbility(player, vars, race);
         TetherAction.tickTethers(player);
 
+        if (player instanceof ServerPlayer serverPlayer && player.tickCount % 5 == 0) {
+            // A race scale that follows a state or resource keeps up with it.
+            RaceIncidents.rescaleIfChanged(serverPlayer, race);
+        }
+
         if (player instanceof ServerPlayer serverPlayer && player.tickCount % 20 == 0) {
             // Re-evaluated every second so conditional and scaling modifiers stay current.
             AttributeIncidents.eikiJudgment(serverPlayer);
 
-            // Delta sync only: the client predicts resources itself, and full syncs are sent
+            // Only what changed: the client predicts resources itself, and full syncs are sent
             // on join, respawn, cast and combat resource events.
-            BoundaryHandler.resyncVariables(player, player, false);
+            BoundaryHandler.syncOwnChanges(serverPlayer);
         }
 
         TraitDispatch.runVoid("ResourceTicker", player, trait -> trait.tick(player));
@@ -78,10 +83,7 @@ public class ResourceTicker {
         if (player.level().isClientSide())
             return;
 
-        Race.Passives passives = race.passives();
-        if (passives == null)
-            return;
-
+        Race.Passives passives = RacePassives.of(player);
         tickSunlightBurn(player, passives);
         applyHungerAndSprintPassives(player, passives);
     }

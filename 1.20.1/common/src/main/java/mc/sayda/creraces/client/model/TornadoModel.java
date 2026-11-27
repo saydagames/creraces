@@ -14,9 +14,7 @@ import net.minecraft.client.model.EntityModel;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
 
-/**
- * Tornado Model - ported from legacy Modelwind_wall2.
- */
+/** The tornado, ported from Classic's Modelwind_wall2. */
 @SuppressWarnings("null")
 public class TornadoModel<T extends Entity> extends EntityModel<T> {
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(

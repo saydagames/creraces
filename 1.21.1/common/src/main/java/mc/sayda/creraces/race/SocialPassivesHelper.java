@@ -1,6 +1,5 @@
 package mc.sayda.creraces.race;
 
-import mc.sayda.creraces.capability.IPlayerVariables;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
@@ -30,36 +29,21 @@ public class SocialPassivesHelper {
     }
 
     public static boolean isHatedBy(Player player, LivingEntity entity) {
-        Race.Passives passives = getPassives(player);
-        return passives != null && matchesAnyEntry(entity, passives.hatedByEntities());
+        return matchesAnyEntry(entity, RacePassives.of(player).hatedByEntities());
     }
 
     public static boolean isRespectedBy(Player player, LivingEntity entity) {
-        Race.Passives passives = getPassives(player);
-        return passives != null && matchesAnyEntry(entity, passives.respectedByEntities());
+        return matchesAnyEntry(entity, RacePassives.of(player).respectedByEntities());
     }
 
     public static boolean defendsRace(Player player, LivingEntity entity) {
-        Race.Passives passives = getPassives(player);
-        return passives != null && matchesAnyEntry(entity, passives.defendedByEntities());
+        return matchesAnyEntry(entity, RacePassives.of(player).defendedByEntities());
     }
 
     public static List<String> getDefenders(@Nullable Player player) {
         if (player == null)
             return List.of();
-        Race.Passives passives = getPassives(player);
-        return passives != null ? passives.defendedByEntities() : List.of();
-    }
-
-    @Nullable
-    private static Race.Passives getPassives(Player player) {
-        if (!(player instanceof IPlayerVariables vars))
-            return null;
-        ResourceLocation raceId = vars.getRace();
-        if (raceId == null)
-            return null;
-        Race race = RaceRegistry.get(raceId);
-        return race != null ? race.passives() : null;
+        return RacePassives.of(player).defendedByEntities();
     }
 
     /** True if any inclusion entry matches and no exclusion entry does. */

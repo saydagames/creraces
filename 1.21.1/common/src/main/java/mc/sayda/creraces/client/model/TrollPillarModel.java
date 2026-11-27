@@ -11,8 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
 /**
- * Client-side model for the Troll Pillar entity.
- * Ported from legacy ModelTrollPillar2 (Blockbench 4.2.5, 1.17-1.18 format).
+ * The Troll Pillar, ported from Classic's ModelTrollPillar2 (Blockbench 4.2.5, 1.17-1.18 format).
  * Texture: {@code creraces:textures/entities/black_stone_bricks.png}
  */
 public class TrollPillarModel<T extends Entity> extends EntityModel<T> {

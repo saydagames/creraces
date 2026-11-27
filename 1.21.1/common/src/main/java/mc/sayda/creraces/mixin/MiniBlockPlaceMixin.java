@@ -1,7 +1,6 @@
 package mc.sayda.creraces.mixin;
 
 import mc.sayda.creraces.block.entity.MicroBlockEntity;
-import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.config.CreRacesConfig;

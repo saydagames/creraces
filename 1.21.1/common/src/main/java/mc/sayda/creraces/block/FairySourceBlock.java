@@ -43,7 +43,7 @@ public class FairySourceBlock extends LiquidBlock {
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (level.isClientSide()) return;
 
-        // Recipe-driven item conversion (sugar → fairy dust, or any datapack-defined conversion)
+        // Recipe-driven item conversion (sugar -> fairy dust, or any datapack-defined conversion)
         // isRemoved() guard: entityInside fires once per overlapping fluid block per tick,
         // so a single item entity can be seen by source + flowing neighbours simultaneously.
         if (entity instanceof ItemEntity item && !item.isRemoved()) {

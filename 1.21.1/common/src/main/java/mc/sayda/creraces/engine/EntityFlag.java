@@ -22,6 +22,7 @@ public enum EntityFlag {
     MINI_BUILD("mini_build"),
     /** Also true for every spirit race, whatever the flag itself says. */
     SPIRIT("spirit"),
+    /** Also true for every tiny race and tiny grant, whatever the flag itself says. */
     TINY("tiny"),
     /** Read-only here: morphing goes through the morph action. */
     MORPHED("morphed");
@@ -46,6 +47,9 @@ public enum EntityFlag {
         }
         if (this == SPIRIT) {
             return RaceUtils.isSpirit(player);
+        }
+        if (this == TINY) {
+            return RaceUtils.isTiny(player);
         }
         return DataUtils.getVariables(player).map(this::read).orElse(false);
     }

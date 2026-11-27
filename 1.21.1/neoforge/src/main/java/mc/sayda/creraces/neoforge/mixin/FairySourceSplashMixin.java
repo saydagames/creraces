@@ -15,7 +15,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * FluidTags.WATER via literal identity with NeoForgeMod.WATER_TYPE, so a modded fluid with its own
  * FluidType never trips wasTouchingWater / the vanilla splash sound+particles / fire-clear, no matter
  * what fluid tags it carries. This replicates just that entry effect for Fairy Source specifically,
- * deliberately NOT the full isInWater() semantics WaterEquivalentFluidMixin grants Eterveil, since
+ * deliberately not the full isInWater() semantics WaterEquivalentFluidMixin grants Eterveil, since
  * fairy wings are meant to go soggy in real water and Fairy Source shouldn't trigger that.
  */
 @Mixin(Entity.class)

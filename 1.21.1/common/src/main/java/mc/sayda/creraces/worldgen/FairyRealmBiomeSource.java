@@ -14,11 +14,11 @@ import java.util.stream.Stream;
  * River/moat corridors are detected via {@link FairyRealmChunkGenerator#isWater} so the
  * biome assignment always agrees with where the chunk generator actually places water.
  *
- *   Island center         → center (fairy_tree)
- *   NE (x>=0, z<0)        → spring  (fairy_realm_spring, a cherry grove)
- *   SE (x>=0, z>=0)       → summer  (fairy_realm_summer, a forest)
- *   NW (x<0,  z<0)        → winter  (fairy_realm_winter, a snowy taiga)
- *   SW (x<0,  z>=0)       → autumn  (fairy_realm_autumn, a forest with orange leaves)
+ *   Island center         -> center (fairy_tree)
+ *   NE (x>=0, z<0)        -> spring  (fairy_realm_spring, a cherry grove)
+ *   SE (x>=0, z>=0)       -> summer  (fairy_realm_summer, a forest)
+ *   NW (x<0,  z<0)        -> winter  (fairy_realm_winter, a snowy taiga)
+ *   SW (x<0,  z>=0)       -> autumn  (fairy_realm_autumn, a forest with orange leaves)
  *
  * Water zones in the winter quadrant (NW) return frozen_river; elsewhere river.
  */

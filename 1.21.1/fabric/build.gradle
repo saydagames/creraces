@@ -21,6 +21,10 @@ loom {
     }
     accessWidenerPath = project(":1.21.1:common").file("src/main/resources/creraces.accesswidener")
     runs {
+        // Fabric gives the dev client a random name each launch. A fixed one keeps the same player between runs.
+        client {
+            programArgs "--username", "Dev"
+        }
         // Headless test server: fails the build if a test fails. See src/gametest.
         gametest {
             server()
@@ -29,6 +33,13 @@ loom {
             runDir "build/gametest"
             vmArg "-Dfabric-api.gametest"
             vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/gametest-report.xml"
+        }
+        // A second dev client with its own name and folder, to join a dev server beside the first.
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
         }
         // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
         server {

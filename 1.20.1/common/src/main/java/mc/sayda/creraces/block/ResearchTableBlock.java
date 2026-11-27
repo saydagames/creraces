@@ -56,21 +56,21 @@ public class ResearchTableBlock extends BaseEntityBlock {
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(1.1, 7, 1.1, 16, 8, 14.9)
         ));
-        // LEFT EAST (y=90): rotate NORTH 90° CW: (minX,minZ,maxX,maxZ) → (16-maxZ, minX, 16-minZ, maxX)
+        // LEFT EAST (y=90): rotate NORTH 90 degrees CW: (minX,minZ,maxX,maxZ) -> (16-maxZ, minX, 16-minZ, maxX)
         LEFT_SHAPES.put(Direction.EAST, Shapes.or(
             Block.box(13, 0, 1, 15, 14, 3),
             Block.box(1, 0, 1, 3, 14, 3),
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(1.1, 7, 1.1, 14.9, 8, 16)
         ));
-        // LEFT SOUTH (y=180): rotate NORTH 180°
+        // LEFT SOUTH (y=180): rotate NORTH 180 degrees
         LEFT_SHAPES.put(Direction.SOUTH, Shapes.or(
             Block.box(13, 0, 13, 15, 14, 15),
             Block.box(13, 0, 1, 15, 14, 3),
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(0, 7, 1.1, 14.9, 8, 14.9)
         ));
-        // LEFT WEST (y=270): rotate NORTH 270° CW
+        // LEFT WEST (y=270): rotate NORTH 270 degrees CW
         LEFT_SHAPES.put(Direction.WEST, Shapes.or(
             Block.box(1, 0, 13, 3, 14, 15),
             Block.box(13, 0, 13, 15, 14, 15),

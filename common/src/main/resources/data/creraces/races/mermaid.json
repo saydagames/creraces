@@ -13,7 +13,13 @@
     "creraces:can_breathe_on_land": false,
     "creraces:allowed_food_types": ["seafood"],
     "creraces:negate_effects": ["minecraft:poison", "creraces:boiling"],
-    "creraces:starting_abilities": ["creraces:tidal_wave", "creraces:spicy_whirlpool", "tidal_blessing", "hydro_barrier"],
+    "creraces:starting_abilities": [
+        "creraces:tidal_wave",
+        "creraces:spicy_whirlpool",
+        "tidal_blessing",
+        "hydro_barrier"
+    ],
+    "creraces:customization": [{ "id": "tail_color", "type": "tint", "default": "#40B8B0" }],
     "land_penalties": [
         {
             "id": "land_penalties",
@@ -37,7 +43,23 @@
             ]
         }
     ],
-    "cosmetics": [{ "type": "creraces:addon", "addon": "mermaid_tail" }],
+    "cosmetics": [{ "type": "creraces:addon", "addon": "mermaid_tail", "tint": "{tail_color}" }],
+    "kin_sense": [
+        {
+            "id": "mermaid_kin_sense",
+            "type": "creraces:on_tick",
+            "interval": 60,
+            "condition": {
+                "type": "creraces:has_entities",
+                "radius": 12,
+                "targets": ["players", "!self"],
+                "condition": { "type": "creraces:race", "races": ["creraces:siren"], "entity": "target" }
+            },
+            "actions": [
+                { "type": "creraces:message", "text": "msg.creraces.mermaid.senses_siren", "actionbar": true }
+            ]
+        }
+    ],
     "creraces:wiki_page": "Mermaid",
     "creraces:splash_x": 9,
     "creraces:splash_y": -20,

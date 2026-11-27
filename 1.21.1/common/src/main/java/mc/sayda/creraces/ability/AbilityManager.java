@@ -27,9 +27,7 @@ import java.util.Map;
 import java.util.HashMap;
 import java.util.Objects;
 
-/**
- * Handles loading of abilities from JSON files in data/creraces/abilities/
- */
+/** Loads abilities from data/creraces/abilities/. */
 public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "abilities";
     private static final Map<ResourceLocation, JsonElement> RAW_DATA = new HashMap<>();
@@ -55,19 +53,19 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
     }
 
     private static void internalApply(Map<ResourceLocation, JsonElement> data) {
-        AbilityRegistry.clear();
-        int count = 0;
+        AbilityRegistry.clearRemoteDocs();
+        List<Ability> abilities = new ArrayList<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             try {
-                AbilityRegistry.register(parseAbility(entry.getKey(), entry.getValue().getAsJsonObject()));
-                count++;
+                abilities.add(parseAbility(entry.getKey(), entry.getValue().getAsJsonObject()));
             } catch (Exception e) {
                 CreRaces.LOGGER.error("Failed to load ability {}: {}", entry.getKey(), e.getMessage());
             }
         }
+        AbilityRegistry.replaceAll(abilities);
 
-        CreRaces.LOGGER.info("Applied {} abilities.", count);
+        CreRaces.LOGGER.info("Applied {} abilities.", abilities.size());
     }
 
     private static Ability parseAbility(ResourceLocation id, JsonObject json) {

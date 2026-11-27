@@ -26,6 +26,7 @@ final class RaceMenuArt {
             "textures/screens/atlas/arrow_right.png");
     static final ResourceLocation MALE_ICON = new ResourceLocation("creraces", "textures/screens/m.png");
     static final ResourceLocation FEMALE_ICON = new ResourceLocation("creraces", "textures/screens/f.png");
+    static final ResourceLocation BOTH_ICON = new ResourceLocation("creraces", "textures/screens/mf.png");
 
     private static final ResourceLocation SELECTION_BG = new ResourceLocation("creraces",
             "textures/screens/selection_bg.png");

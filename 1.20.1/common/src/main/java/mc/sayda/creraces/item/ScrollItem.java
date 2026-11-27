@@ -67,8 +67,7 @@ public class ScrollItem extends Item {
             ResourceLocation abilityId, int scrollLevel) {
         List<ResourceLocation> allowed = ability.allowedRaces();
         if (!allowed.isEmpty()) {
-            ResourceLocation playerRaceId = vars.getRace();
-            boolean isAllowed = allowed.stream().anyMatch(rId -> RaceUtils.matchesRace(playerRaceId, rId));
+            boolean isAllowed = allowed.stream().anyMatch(rId -> RaceUtils.matchesRace(player, rId));
             if (!isAllowed) {
                 StringBuilder racesStr = new StringBuilder();
                 for (int i = 0; i < allowed.size(); i++) {
@@ -142,14 +141,11 @@ public class ScrollItem extends Item {
             return;
         }
 
-        ResourceLocation playerRaceId = localPlayer != null
-                ? DataUtils.getVariables(localPlayer).map(IPlayerVariables::getRace).orElse(null)
-                : null;
-
         MutableComponent raceList = Component.literal("(").withStyle(ChatFormatting.DARK_GRAY);
         for (int i = 0; i < allowed.size(); i++) {
             ResourceLocation rId = allowed.get(i);
-            ChatFormatting color = RaceUtils.matchesRace(playerRaceId, rId) ? ChatFormatting.GREEN : ChatFormatting.RED;
+            ChatFormatting color = localPlayer != null && RaceUtils.matchesRace(localPlayer, rId)
+                    ? ChatFormatting.GREEN : ChatFormatting.RED;
             raceList.append(Objects.requireNonNull(Component.literal(raceDisplayName(rId)).withStyle(color)));
             if (i < allowed.size() - 1) {
                 raceList.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));

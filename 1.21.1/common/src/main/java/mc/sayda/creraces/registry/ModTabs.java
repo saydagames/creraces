@@ -40,10 +40,8 @@ public class ModTabs {
                 builder.icon(() -> new ItemStack(ModItems.ABILITY_SCROLL.get()))
                     .title(Component.translatable("itemGroup.creraces.scrolls"))
                     .displayItems((parameters, output) -> {
-                        // Add default scroll
+                        // The blank scroll first, then one written scroll per ability.
                         output.accept(ModItems.ABILITY_SCROLL.get());
-
-                        // Add all specific scrolls
                         AbilityRegistry.getAll().forEach(ability -> {
                             output.accept(ScrollItem.create(ability.id()));
                         });

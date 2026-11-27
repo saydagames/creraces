@@ -9,9 +9,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
-/**
- * Utility for matching items against IDs or tags.
- */
+/** Matches items against ids or #tags. */
 public class ItemUtils {
     /**
      * Matches a stack against an item id ("minecraft:feather") or a #-prefixed item tag

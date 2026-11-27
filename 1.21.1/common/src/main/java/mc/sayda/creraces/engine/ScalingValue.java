@@ -240,7 +240,16 @@ public class ScalingValue {
                 return (s, p, t, sl, ip) -> resource.read(s);
             }
             case "state" -> {
-                return playerNumber(rest, IPlayerVariables::getPersistentState);
+                Evaluator real = playerNumber(rest, IPlayerVariables::getPersistentState);
+                ResourceLocation id = rest.equals("self") ? null : IdRef.parse(rest);
+                if (id == null) {
+                    return real;
+                }
+                // A body asking its owner's race about itself reads its own value here.
+                return (s, p, t, sl, ip) -> {
+                    Double carried = CarriedStates.get(s, id);
+                    return carried != null ? carried : real.evaluate(s, p, t, sl, ip);
+                };
             }
             case "flag" -> {
                 EntityFlag flag = EntityFlag.byId(rest);

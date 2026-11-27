@@ -4,7 +4,7 @@ import dev.architectury.networking.NetworkManager;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import mc.sayda.creraces.CreRaces;
-import mc.sayda.creraces.block.entity.QuestBoardBlockEntity;
+import mc.sayda.creraces.quest.QuestBoardOffers;
 import mc.sayda.creraces.world.inventory.QuestBoardMenu;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
@@ -60,8 +60,8 @@ public class QuestBoardStateSyncPacket {
         if (player.containerMenu instanceof QuestBoardMenu menu) {
             List<ResourceLocation> ids = new ArrayList<>();
             for (int i = 0; i < menu.getSlotCount(); i++) ids.add(menu.getQuestId(i));
-            boolean[] taken = QuestBoardBlockEntity.computeTaken(player, ids);
-            boolean[] locked = QuestBoardBlockEntity.computeLocked(player, ids);
+            boolean[] taken = QuestBoardOffers.computeTaken(player, ids);
+            boolean[] locked = QuestBoardOffers.computeLocked(player, ids);
             BoundaryHandler.sendQuestBoardSync(player, new QuestBoardStateSyncPacket(taken, locked));
         }
     }

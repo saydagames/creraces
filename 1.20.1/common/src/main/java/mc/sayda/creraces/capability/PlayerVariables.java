@@ -4,6 +4,7 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.Ability;
 import mc.sayda.creraces.ability.AbilityRegistry;
 import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.engine.GState;
 import mc.sayda.creraces.engine.ManagedModifier;
 import mc.sayda.creraces.race.RaceRegistry;
 import net.minecraft.nbt.CompoundTag;
@@ -22,9 +23,7 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Implementation of player-specific variables.
- */
+/** The stored form of IPlayerVariables: saved with the player and synced to clients. */
 public class PlayerVariables implements IPlayerVariables {
     private ResourceLocation race = RaceRegistry.NONE;
     private boolean hasChosenRace = false;
@@ -55,7 +54,7 @@ public class PlayerVariables implements IPlayerVariables {
     private ResourceLocation activeAbility = null;
     private int activeAbilityDuration = 0;
     private double activeAbilityDrain = 0.0;
-    private int gState = 0;
+    private int gState = GState.AUTOMATIC;
     private boolean hasPocket = false;
     private double pocketSize = 0.0;
     private int pocketIndex = 0;
@@ -81,6 +80,7 @@ public class PlayerVariables implements IPlayerVariables {
     private final Set<ResourceLocation> persistentStateIds = ConcurrentHashMap.newKeySet();
     /** Addons this mod put on, so a refresh takes off only those. See CosmeticIncidents. */
     private final Set<String> racialAddons = ConcurrentHashMap.newKeySet();
+    private final Set<String> grantedPassives = ConcurrentHashMap.newKeySet();
 
     // The client predicts these every tick, so delta syncs leave them out. Full syncs (join,
     // respawn, cast, combat resource events) still carry them.
@@ -339,7 +339,7 @@ public class PlayerVariables implements IPlayerVariables {
         this.ad = 0;
         this.ah = 0;
         this.cr = 0;
-        // Preservation: coins are NOT reset
+        // Preservation: coins are not reset
         this.mana = 0;
         this.rage = 0;
         this.energy = 0;
@@ -352,12 +352,13 @@ public class PlayerVariables implements IPlayerVariables {
         this.customizations.clear();
         this.abilityStates.clear();
         this.persistentStateIds.clear();
+        this.grantedPassives.clear();
         this.abilityLevels.clear();
         this.traitTimers.clear();
         this.morphed = false;
         this.teamId = null;
         this.teamName = "";
-        this.gState = 0;
+        this.gState = GState.AUTOMATIC;
         this.hasPocket = false;
         this.pocketX = 0;
         this.pocketY = 0;
@@ -432,6 +433,11 @@ public class PlayerVariables implements IPlayerVariables {
     @Override
     public Set<String> getRacialAddons() {
         return racialAddons;
+    }
+
+    @Override
+    public Set<String> getGrantedPassives() {
+        return grantedPassives;
     }
 
     @Override
@@ -833,6 +839,10 @@ public class PlayerVariables implements IPlayerVariables {
         racialAddons.forEach(id -> racialAddonList.add(StringTag.valueOf(id)));
         tag.put("racialAddons", racialAddonList);
 
+        ListTag grantedPassiveList = new ListTag();
+        grantedPassives.forEach(id -> grantedPassiveList.add(StringTag.valueOf(id)));
+        tag.put("grantedPassives", grantedPassiveList);
+
         CompoundTag levelsTag = new CompoundTag();
         abilityLevels.forEach((id, val) -> levelsTag.putInt(Objects.requireNonNull(id.toString()), val));
         tag.put("abilityLevels", levelsTag);
@@ -843,6 +853,8 @@ public class PlayerVariables implements IPlayerVariables {
 
         tag.putBoolean("morphed", morphed);
 
+        // Written even without a team, so a tag holding only what changed can say the team is gone.
+        tag.putBoolean("hasTeam", teamId != null);
         if (teamId != null) {
             tag.putUUID("teamId", teamId);
         }
@@ -877,13 +889,11 @@ public class PlayerVariables implements IPlayerVariables {
         tag.putInt("activeAbilityDuration", activeAbilityDuration);
         tag.putDouble("activeAbilityDrain", activeAbilityDrain);
 
-        if (!managedModifiers.isEmpty()) {
-            ListTag managedList = new ListTag();
-            for (ManagedModifier mod : managedModifiers.values()) {
-                managedList.add(mod.toNBT());
-            }
-            tag.put("managedModifiers", managedList);
+        ListTag managedList = new ListTag();
+        for (ManagedModifier mod : managedModifiers.values()) {
+            managedList.add(mod.toNBT());
         }
+        tag.put("managedModifiers", managedList);
 
         return tag;
     }
@@ -901,6 +911,7 @@ public class PlayerVariables implements IPlayerVariables {
         return tag;
     }
 
+    /** Reads what the tag holds and leaves the rest alone, so a sync can carry only what changed. */
     @Override
     @SuppressWarnings("null")
     public void deserialize(CompoundTag tag) {
@@ -964,15 +975,15 @@ public class PlayerVariables implements IPlayerVariables {
             }
         }
 
-        this.customizations.clear();
         if (tag.contains("customizations", Tag.TAG_COMPOUND)) {
+            this.customizations.clear();
             CompoundTag custTag = tag.getCompound("customizations");
             for (String key : custTag.getAllKeys()) {
                 this.customizations.put(key, Objects.requireNonNull(custTag.getString(key)));
             }
         }
-        this.abilityStates.clear();
         if (tag.contains("abilityStates", Tag.TAG_COMPOUND)) {
+            this.abilityStates.clear();
             CompoundTag statesTag = tag.getCompound("abilityStates");
             for (String key : statesTag.getAllKeys()) {
                 ResourceLocation id = ResourceLocation.tryParse(key);
@@ -988,6 +999,13 @@ public class PlayerVariables implements IPlayerVariables {
                 this.racialAddons.add(list.getString(i));
             }
         }
+        if (tag.contains("grantedPassives", Tag.TAG_LIST)) {
+            this.grantedPassives.clear();
+            ListTag list = tag.getList("grantedPassives", Tag.TAG_STRING);
+            for (int i = 0; i < list.size(); i++) {
+                this.grantedPassives.add(list.getString(i));
+            }
+        }
         if (tag.contains("persistentStateIds", Tag.TAG_LIST)) {
             this.persistentStateIds.clear();
             ListTag list = tag.getList("persistentStateIds", Tag.TAG_STRING);
@@ -998,8 +1016,8 @@ public class PlayerVariables implements IPlayerVariables {
             }
         }
 
-        this.traitTimers.clear();
         if (tag.contains("traitTimers", Tag.TAG_COMPOUND)) {
+            this.traitTimers.clear();
             CompoundTag traitTimersTag = tag.getCompound("traitTimers");
             for (String key : traitTimersTag.getAllKeys()) {
                 ResourceLocation id = ResourceLocation.tryParse(key);
@@ -1011,16 +1029,15 @@ public class PlayerVariables implements IPlayerVariables {
         if (tag.contains("morphed"))
             this.morphed = tag.getBoolean("morphed");
 
-        if (tag.contains("teamId")) {
+        if (tag.hasUUID("teamId")) {
             this.teamId = tag.getUUID("teamId");
-        } else {
+        }
+        if (tag.contains("hasTeam") && !tag.getBoolean("hasTeam")) {
             this.teamId = null;
         }
 
         if (tag.contains("teamName")) {
             this.teamName = Objects.requireNonNull(tag.getString("teamName"));
-        } else {
-            this.teamName = "";
         }
         if (tag.contains("gState"))
             this.gState = tag.getInt("gState");

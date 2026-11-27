@@ -7,11 +7,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 
-/**
- * Renderer for {@link TrollPillarEntity}.
- * Uses the Blockbench-exported {@link TrollPillarModel} with the black stone
- * brick texture.
- */
+/** Draws the {@link TrollPillarEntity} with its {@link TrollPillarModel} in black stone bricks. */
 public class TrollPillarRenderer extends MobRenderer<TrollPillarEntity, TrollPillarModel<TrollPillarEntity>> {
 
     private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("creraces",

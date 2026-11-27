@@ -3,7 +3,6 @@ package mc.sayda.creraces.engine.traits;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.util.GsonHelper;
-import net.minecraft.resources.ResourceLocation;
 
 /** Water movement settings read by AquaticMovementHandler. */
 public class AquaticMovementTrait implements TraitRegistry.RaceTrait {

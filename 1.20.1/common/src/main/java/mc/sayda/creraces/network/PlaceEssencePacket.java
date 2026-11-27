@@ -39,7 +39,11 @@ public class PlaceEssencePacket {
 
     public void handle(Supplier<NetworkManager.PacketContext> ctx) {
         ctx.get().queue(() -> {
-            if (ctx.get().getPlayer() instanceof ServerPlayer sp && sp.level().getBlockEntity(tablePos) instanceof ResearchTableBlockEntity be) {
+            if (!(ctx.get().getPlayer() instanceof ServerPlayer sp) || !hexPos.isOnGrid()) {
+                return;
+            }
+            ResearchTableBlockEntity be = ResearchTableRequests.table(sp, tablePos);
+            if (be != null) {
                 be.placeEssence(hexPos, essence);
                 BoundaryHandler.syncHexGrid(sp, be);
             }

@@ -30,7 +30,8 @@ public abstract class PlayerRespawnMixin {
                         for (int z = 0; z < 4; z++) {
                             if (micro.getSlot(x, y, z).getBlock() instanceof BedBlock bed) {
                                 BlockState bedState = micro.getSlot(x, y, z);
-                                // Mini beds have no native stand-up logic, so just return the adjusted bed position directly.
+                                // Mini beds have no native stand-up logic, so just return the
+                                // adjusted bed position directly.
                                 Optional<Vec3> optional = Optional
                                         .of(MicroBlockEntity.computeBedStandPosition(blockPos, bedState, x, y, z));
                                 cir.setReturnValue(optional);

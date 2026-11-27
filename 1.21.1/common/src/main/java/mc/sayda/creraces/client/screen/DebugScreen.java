@@ -7,6 +7,7 @@ import mc.sayda.creraces.engine.WorldState;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.util.RaceUtils;
 import mc.sayda.creraces.registry.ModAttributes;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
@@ -280,7 +281,8 @@ public class DebugScreen extends Screen {
             markEditable("flag", "isAquatic", String.valueOf(vars.isAquatic()));
             addFlagLine("    isSpirit: ", vars.isSpirit() || race.isSpirit());
             markEditable("flag", "isSpirit", String.valueOf(vars.isSpirit()));
-            addFlagLine("    isTiny: ", vars.isTiny() || race.isTiny());
+            Player self = Minecraft.getInstance().player;
+            addFlagLine("    isTiny: ", self != null ? RaceUtils.isTiny(self) : vars.isTiny() || race.isTiny());
             markEditable("flag", "isTiny", String.valueOf(vars.isTiny()));
         }
 

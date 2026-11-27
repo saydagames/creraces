@@ -5,6 +5,7 @@ import mc.sayda.creraces.client.particle.DamageCritParticle;
 import mc.sayda.creraces.client.particle.EssenceParticle;
 import mc.sayda.creraces.client.particle.MarkerParticle;
 import mc.sayda.creraces.client.particle.PoisonEmitterParticle;
+import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.registry.ModFluids;
@@ -57,5 +58,8 @@ public class CreRacesFabricClient implements ClientModInitializer {
         particles.register(ModParticles.VEIL_EMBER.get(), VeilEmberParticle.Provider::new);
         particles.register(ModParticles.VEIL_MIST.get(), VeilMistParticle.Provider::new);
         particles.register(ModParticles.ESSENCE_PARTICLE.get(), EssenceParticle.Provider::new);
+        particles.register(ModParticles.FAIRY_SPARKLE.get(), SpriteParticle.SPARKLE::provider);
+        particles.register(ModParticles.FEATHERSTORM.get(), SpriteParticle.FEATHER::provider);
+        particles.register(ModParticles.RAT_VENOM.get(), SpriteParticle.PUFF::provider);
     }
 }

@@ -1,5 +1,6 @@
 package mc.sayda.creraces.network;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.logging.LogUtils;
 import dev.architectury.networking.NetworkManager;
 import dev.architectury.utils.GameInstance;
@@ -9,6 +10,7 @@ import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.util.IPersistentDataAccessor;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
@@ -18,6 +20,9 @@ import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.player.Player;
 import org.slf4j.Logger;
 
+import java.util.ArrayList;
+import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
@@ -246,15 +251,15 @@ public class BoundaryHandler {
     }
 
     public static void syncRacesToPlayer(ServerPlayer player, SyncRacesPacket pkt) {
-        send(player, SyncRacesPacket.ID, pkt::encode);
+        pkt.parts().forEach(part -> send(player, SyncRacesPacket.ID, part::encode));
     }
 
     public static void syncAbilitiesToPlayer(ServerPlayer player, SyncAbilitiesPacket pkt) {
-        send(player, SyncAbilitiesPacket.ID, pkt::encode);
+        pkt.parts().forEach(part -> send(player, SyncAbilitiesPacket.ID, part::encode));
     }
 
     public static void syncQuestsToPlayer(ServerPlayer player, SyncQuestsPacket pkt) {
-        send(player, SyncQuestsPacket.ID, pkt::encode);
+        pkt.parts().forEach(part -> send(player, SyncQuestsPacket.ID, part::encode));
     }
 
     public static void sendIncidentToPlayer(Player player, SyncIncidentPacket pkt) {
@@ -317,23 +322,73 @@ public class BoundaryHandler {
 
     // Player variable sync
 
+    /** Only the owner's HUD and screens use these, so other players are never sent them. */
+    private static final String[] OWNER_ONLY_KEYS = {
+            "coins", "karma", "cooldowns", "unlockedAbilities", "abilityLevels", "traitTimers", "managedModifiers",
+            "hasPocket", "pocketSize", "pocketX", "pocketY", "pocketZ", "pocketSpawnX", "pocketSpawnY", "pocketSpawnZ",
+            "pocketIndex", "pocketInvitations", "returnX", "returnY", "returnZ", "returnDim" };
+
+    /** The periodic sync resends everything this often, in case the client's copy has drifted. */
+    private static final int FULL_REFRESH_TICKS = 200;
+
+    /** What each player's own client was last sent by {@link #syncOwnChanges}. Weak keys compare by identity. */
+    private static final Map<Player, CompoundTag> LAST_OWN_SYNC = new MapMaker().weakKeys().makeMap();
+
     /**
      * Resyncs a player's variables to one recipient. A full sync includes resources (joins,
-     * respawns, casts); periodic ticks skip them because the client predicts resources itself.
+     * respawns, casts). Anyone but the player themselves gets them without the owner-only keys.
      */
     public static void resyncVariables(Player target, Player recipient, boolean fullSync) {
         DataUtils.getVariables(target).ifPresent(vars -> {
-            CompoundTag tag = vars.serialize(fullSync);
-
-            if (target instanceof IPersistentDataAccessor accessor) {
-                CompoundTag persistentData = accessor.creraces$getPersistentData();
-                if (!persistentData.isEmpty()) {
-                    tag.put("creraces:persistent_data", Objects.requireNonNull(persistentData.copy()));
-                }
+            CompoundTag tag = withPersistentData(target, vars.serialize(fullSync));
+            if (target != recipient) {
+                removeOwnerOnly(tag);
             }
-
             sendIncidentToPlayer(recipient, new SyncIncidentPacket(target.getUUID(), tag));
         });
+    }
+
+    /**
+     * The once-a-second sync of a player's variables to their own client. It carries only what
+     * changed since the last one, and nothing when nothing did; the client keeps the rest as it is.
+     * Resources are left out because the client predicts them.
+     */
+    public static void syncOwnChanges(ServerPlayer player) {
+        DataUtils.getVariables(player).ifPresent(vars -> {
+            CompoundTag current = withPersistentData(player, vars.serialize(false));
+            CompoundTag last = LAST_OWN_SYNC.put(player, current);
+            if (last == null || player.tickCount % FULL_REFRESH_TICKS == 0) {
+                sendIncidentToPlayer(player, new SyncIncidentPacket(player.getUUID(), current));
+                return;
+            }
+
+            CompoundTag changed = new CompoundTag();
+            for (String key : current.getAllKeys()) {
+                Tag value = current.get(key);
+                if (value != null && !value.equals(last.get(key))) {
+                    changed.put(key, value);
+                }
+            }
+            if (!changed.isEmpty()) {
+                sendIncidentToPlayer(player, new SyncIncidentPacket(player.getUUID(), changed));
+            }
+        });
+    }
+
+    private static CompoundTag withPersistentData(Player player, CompoundTag tag) {
+        if (player instanceof IPersistentDataAccessor accessor) {
+            CompoundTag persistentData = accessor.creraces$getPersistentData();
+            if (!persistentData.isEmpty()) {
+                tag.put("creraces:persistent_data", Objects.requireNonNull(persistentData.copy()));
+            }
+        }
+        return tag;
+    }
+
+    private static void removeOwnerOnly(CompoundTag tag) {
+        for (String key : OWNER_ONLY_KEYS) {
+            tag.remove(key);
+        }
     }
 
     /** Full sync, the safe default for any explicit event. */
@@ -348,24 +403,37 @@ public class BoundaryHandler {
 
     public static void resyncForAllTrackers(Player player, boolean fullSync) {
         DataUtils.getVariables(player).ifPresent(vars -> {
-            var pkt = new SyncIncidentPacket(player.getUUID(), vars.serialize(fullSync));
-            sendToTrackers(player, SyncIncidentPacket.ID, pkt::encode);
+            CompoundTag own = vars.serialize(fullSync);
+            CompoundTag shared = own.copy();
+            removeOwnerOnly(shared);
+            for (ServerPlayer viewer : playersInSyncRange(player)) {
+                sendIncidentToPlayer(viewer, new SyncIncidentPacket(player.getUUID(), viewer == player ? own : shared));
+            }
         });
     }
 
     /** Sends to every player in the entity's dimension within the configured visual sync distance. */
     public static void sendToTrackers(Player entity, ResourceLocation id, Consumer<FriendlyByteBuf> encoder) {
+        for (ServerPlayer viewer : playersInSyncRange(entity)) {
+            send(viewer, id, encoder);
+        }
+    }
+
+    /** The players sendToTrackers reaches, the entity itself included when it is a server player. */
+    private static List<ServerPlayer> playersInSyncRange(Player entity) {
+        List<ServerPlayer> viewers = new ArrayList<>();
         if (!(entity.level() instanceof ServerLevel serverLevel))
-            return;
+            return viewers;
 
         int syncDist = CreRacesConfig.VISUAL_SYNC_DISTANCE.get();
         double syncDistSqr = syncDist * syncDist;
 
         for (ServerPlayer p : serverLevel.getServer().getPlayerList().getPlayers()) {
             if (p.level().dimension() == entity.level().dimension() && p.distanceToSqr(entity) < syncDistSqr) {
-                send(p, id, encoder);
+                viewers.add(p);
             }
         }
+        return viewers;
     }
 
     private static void sendToServer(ResourceLocation id, Consumer<FriendlyByteBuf> encoder) {

@@ -2,8 +2,7 @@ package mc.sayda.creraces.item;
 
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.entity.RemainsEntity;
-import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.SocialPassivesHelper;
 import mc.sayda.creraces.registry.ModItems;
 import mc.sayda.creraces.registry.ModParticles;
@@ -255,12 +254,7 @@ public class CommandingStaffItem extends Item {
     }
 
     private static boolean canCommandSocials(Player player) {
-        return DataUtils.getVariables(player)
-                .map(vars -> {
-                    Race race = RaceRegistry.get(vars.getRace());
-                    return race != null && race.passives() != null && race.passives().canCommandSocials();
-                })
-                .orElse(false);
+        return RacePassives.of(player).canCommandSocials();
     }
 
     private static Component modeComponent(String mode, Component fallback) {

@@ -50,7 +50,7 @@ public class CreRacesNeoForge {
      * FluidTypes that should get full vanilla-water semantics (isInWater(), swim splash, fall-reset,
      * fire-clear, see WaterEquivalentFluidMixin), beyond just the #minecraft:water fluid tag. The
      * fluid rewrite hardcodes that behavior to literal identity with NeoForgeMod.WATER_TYPE, so a
-     * modded FluidType has to opt in here explicitly. Fairy Source is deliberately NOT in this list,
+     * modded FluidType has to opt in here explicitly. Fairy Source is deliberately not in this list,
      * fairy wings are meant to go soggy in real water, and their own fluid shouldn't trigger that.
      */
     public static final List<DeferredHolder<FluidType, FluidType>> WATER_EQUIVALENT_FLUID_TYPES = new ArrayList<>();

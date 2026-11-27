@@ -32,6 +32,9 @@ public class TetherAction implements ActionRegistry.RaceAction {
     // Sent in the sync packet to tell the client to clear a tether visual.
     private static final ResourceLocation NO_TEXTURE = ResourceLocation.fromNamespaceAndPath("minecraft", "air");
 
+    /** A tether's visual is resent this often; the client drops one it hasn't heard about for 50 ticks. */
+    private static final int VISUAL_REFRESH_TICKS = 20;
+
     /** Caster UUID -> (target UUID -> tether). */
     private static final Map<UUID, Map<UUID, TetherData>> ACTIVE_TETHERS = new ConcurrentHashMap<>();
 
@@ -71,9 +74,10 @@ public class TetherAction implements ActionRegistry.RaceAction {
                 (int) duration.evaluate(player, target, slot, interactPos),
                 (float) range.evaluate(player, target, slot, interactPos),
                 (int) interval.evaluate(player, target, slot, interactPos),
-                actions, onCompleteActions, onBreakActions, target, slot, EventContext.current());
+                actions, onCompleteActions, onBreakActions, target, slot, EventContext.current(),
+                texture, (float) width.evaluate(player, target, slot, interactPos), effects);
         ACTIVE_TETHERS.computeIfAbsent(player.getUUID(), k -> new ConcurrentHashMap<>()).put(target.getUUID(), data);
-        sync(player, target.getUUID(), true, texture, (float) width.evaluate(player, target, slot, interactPos), effects);
+        sync(player, target.getUUID(), true, data.texture, data.width, data.effects);
         return true;
     }
 
@@ -109,6 +113,10 @@ public class TetherAction implements ActionRegistry.RaceAction {
             }
 
             data.ticksAlive++;
+            // Resent now and then for players who start watching the caster mid-tether.
+            if (data.ticksAlive % VISUAL_REFRESH_TICKS == 0) {
+                sync(caster, entry.getKey(), true, data.texture, data.width, data.effects);
+            }
             if (data.interval > 0 && data.ticksAlive % data.interval == 0) {
                 data.event.run(() -> ActionRegistry.runChain(data.actions, caster, linked, data.slot, null));
             }
@@ -124,9 +132,13 @@ public class TetherAction implements ActionRegistry.RaceAction {
         }
     }
 
-    /** Drops all of a caster's tethers and clears their visuals. */
+    public static void clearAll() {
+        ACTIVE_TETHERS.clear();
+    }
+
+    /** Drops all of a caster's tethers and clears their visuals. Server side only: in singleplayer the client shares this map. */
     public static void clearTethersFor(Player caster) {
-        if (caster == null) {
+        if (caster == null || caster.level().isClientSide()) {
             return;
         }
         Map<UUID, TetherData> tethers = ACTIVE_TETHERS.remove(caster.getUUID());
@@ -163,11 +175,15 @@ public class TetherAction implements ActionRegistry.RaceAction {
         final AbilitySlot slot;
         /** The event the tether started from, kept for the actions it runs later. */
         final EventContext event;
+        final ResourceLocation texture;
+        final float width;
+        final boolean effects;
         int ticksAlive = 0;
 
         TetherData(int durationTicks, float maxDistance, int interval, List<ActionRegistry.RaceAction> actions,
                 List<ActionRegistry.RaceAction> onCompleteActions, List<ActionRegistry.RaceAction> onBreakActions,
-                LivingEntity targetEntity, @Nullable AbilitySlot slot, EventContext event) {
+                LivingEntity targetEntity, @Nullable AbilitySlot slot, EventContext event,
+                ResourceLocation texture, float width, boolean effects) {
             this.durationTicks = durationTicks;
             this.maxDistance = maxDistance;
             this.interval = interval;
@@ -177,6 +193,9 @@ public class TetherAction implements ActionRegistry.RaceAction {
             this.targetEntity = targetEntity;
             this.slot = slot;
             this.event = event;
+            this.texture = texture;
+            this.width = width;
+            this.effects = effects;
         }
     }
 }

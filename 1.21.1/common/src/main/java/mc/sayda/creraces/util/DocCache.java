@@ -19,9 +19,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Handles disk-based caching of remote documentation.
- */
+/** Keeps fetched documentation on disk between sessions. */
 public class DocCache {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Map<ResourceLocation, String> CACHE = new ConcurrentHashMap<>();

@@ -10,9 +10,7 @@ import javax.annotation.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Utility class for interacting with player variable data.
- */
+/** Reaching a player's CreRaces variables, plus a few small checks and NBT helpers built on them. */
 public class DataUtils {
     private static final ResourceLocation MINI_BUILD_ABILITY = ResourceLocation.fromNamespaceAndPath("creraces", "mini_build");
 

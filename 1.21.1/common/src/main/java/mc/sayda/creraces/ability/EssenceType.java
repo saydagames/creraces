@@ -14,7 +14,8 @@ public enum EssenceType implements StringRepresentable {
     DEATH  ("death",  0x444444),
     VOID   ("void",   0x220033),
     ARCANE ("arcane", 0x8822CC),
-    SOUL   ("soul",   0x00D4C8);
+    SOUL   ("soul",   0x00D4C8),
+    TIME   ("time",   0xE3C26B);
 
     public static final Codec<EssenceType> CODEC = StringRepresentable.fromEnum(EssenceType::values);
 

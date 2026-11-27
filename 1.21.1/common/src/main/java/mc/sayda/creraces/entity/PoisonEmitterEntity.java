@@ -31,7 +31,7 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Poison Emitter - a stationary entity summoned by the Ratkin.
+ * The Ratkin's stationary poison emitter.
  * Pulses Ratvenom to enemies within the configured radius (5.5 blocks by default).
  * Stacks increase every 0.2 of the emitter's lifetime.
  */

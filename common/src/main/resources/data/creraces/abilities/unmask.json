@@ -1,0 +1,56 @@
+{
+    "creraces:name": "ability.creraces.unmask.name",
+    "creraces:description": "ability.creraces.unmask.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/ink_sac.png",
+    "creraces:cooldown": 400,
+    "creraces:cost": 40,
+    "creraces:condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 },
+    "creraces:condition_fail_message": "msg.creraces.siren.needs_guise",
+    "creraces:race": ["creraces:siren"],
+    "creraces:actions": [
+        { "type": "creraces:modify_value", "state": "siren_guise", "value": 0 },
+        {
+            "type": "creraces:aoe",
+            "radius": 6,
+            "targets": ["enemies"],
+            "actions": [
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "creraces:blinded",
+                    "duration": 60,
+                    "amplifier": 0
+                },
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "creraces:dizziness",
+                    "duration": 60,
+                    "amplifier": 0
+                }
+            ]
+        },
+        {
+            "type": "creraces:apply_effect",
+            "effect": "minecraft:strength",
+            "duration": 100,
+            "amplifier": 1,
+            "entity": "self"
+        },
+        {
+            "type": "creraces:apply_effect",
+            "effect": "minecraft:speed",
+            "duration": 100,
+            "amplifier": 0,
+            "entity": "self"
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:entity.elder_guardian.curse",
+            "volume": 1,
+            "pitch": 1.2
+        },
+        { "type": "creraces:spawn_particles", "particle": "minecraft:squid_ink", "count": 60, "spread": 1.5 },
+        { "type": "creraces:spawn_particles", "particle": "minecraft:sculk_soul", "count": 20, "spread": 1 }
+    ],
+    "creraces:wiki_page": "Ability:Unmask"
+}

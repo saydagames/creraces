@@ -1,7 +1,7 @@
 package mc.sayda.creraces.effect;
 
-import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
+import mc.sayda.creraces.registry.ModParticles;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
@@ -23,9 +23,9 @@ public class FeatherstormEffect extends MobEffect {
     @Override
     public void applyEffectTick(LivingEntity entity, int amplifier) {
         if (entity.level() instanceof ServerLevel level) {
-            level.sendParticles(ParticleTypes.CLOUD,
+            level.sendParticles(ModParticles.FEATHERSTORM.get(),
                     entity.getX(), entity.getY() + entity.getBbHeight() * 0.5, entity.getZ(),
-                    2, 0.3, 0.5, 0.3, 0.02);
+                    2, 0.0, 0.0, 0.0, 0.08);
         }
     }
 

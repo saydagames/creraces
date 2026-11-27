@@ -1,0 +1,41 @@
+{
+  "ability": "creraces:siren_guise",
+  "level": 1,
+  "pattern": [
+    {
+      "q": 0,
+      "r": 0,
+      "essence": "arcane"
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "essence": "water"
+    },
+    {
+      "q": -1,
+      "r": 0,
+      "essence": "water"
+    },
+    {
+      "q": 0,
+      "r": 1,
+      "essence": "water"
+    },
+    {
+      "q": 0,
+      "r": -1,
+      "essence": "water"
+    },
+    {
+      "q": 1,
+      "r": -1,
+      "essence": "water"
+    },
+    {
+      "q": -1,
+      "r": 1,
+      "essence": "water"
+    }
+  ]
+}

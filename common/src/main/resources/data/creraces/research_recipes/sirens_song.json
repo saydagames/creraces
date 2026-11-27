@@ -1,0 +1,31 @@
+{
+  "ability": "creraces:sirens_song",
+  "level": 1,
+  "pattern": [
+    {
+      "q": 0,
+      "r": 0,
+      "essence": "soul"
+    },
+    {
+      "q": 1,
+      "r": 0,
+      "essence": "water"
+    },
+    {
+      "q": 2,
+      "r": 0,
+      "essence": "soul"
+    },
+    {
+      "q": 3,
+      "r": 0,
+      "essence": "water"
+    },
+    {
+      "q": 1,
+      "r": -1,
+      "essence": "arcane"
+    }
+  ]
+}

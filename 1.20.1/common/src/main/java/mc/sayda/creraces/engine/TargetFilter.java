@@ -3,6 +3,7 @@ package mc.sayda.creraces.engine;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.entity.BodyEntity;
 import mc.sayda.creraces.team.RaceTeamManager;
 import mc.sayda.creraces.util.CombatUtils;
 import net.minecraft.world.entity.LivingEntity;
@@ -97,8 +98,9 @@ public class TargetFilter {
             case "players" -> (victim, caster) -> victim instanceof Player;
             case "mobs" -> (victim, caster) -> !(victim instanceof Player);
             case "owned" -> (victim, caster) -> victim != caster && CombatUtils.getRootOwner(victim) == caster;
+            case "bodies" -> (victim, caster) -> victim instanceof BodyEntity body && body.isOwnedBy(caster);
             default -> {
-                CreRaces.LOGGER.error("Unknown target rule '{}' (all, self, allies, enemies, players, mobs, owned)", rule);
+                CreRaces.LOGGER.error("Unknown target rule '{}' (all, self, allies, enemies, players, mobs, owned, bodies)", rule);
                 yield null;
             }
         };

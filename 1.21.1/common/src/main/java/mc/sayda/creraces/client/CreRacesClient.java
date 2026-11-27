@@ -25,6 +25,8 @@ import mc.sayda.creraces.client.model.RemainsModel;
 import mc.sayda.creraces.client.model.TornadoModel;
 import mc.sayda.creraces.client.model.TrollPillarModel;
 import mc.sayda.creraces.client.render.DryadBoatRenderer;
+import mc.sayda.creraces.client.render.BeamRenderer;
+import mc.sayda.creraces.client.render.BodyRenderer;
 import mc.sayda.creraces.client.render.CloneRenderer;
 import mc.sayda.creraces.client.render.ElysianVeilBloomBlockEntityRenderer;
 import mc.sayda.creraces.client.render.EssenceVortexRenderer;
@@ -34,6 +36,7 @@ import mc.sayda.creraces.client.render.PoisonEmitterMobileRenderer;
 import mc.sayda.creraces.client.render.PoisonEmitterRenderer;
 import mc.sayda.creraces.client.render.RemainsRenderer;
 import mc.sayda.creraces.client.render.SpiritRealmRenderer;
+import mc.sayda.creraces.client.render.TetherRenderer;
 import mc.sayda.creraces.client.render.ToriiBellRenderer;
 import mc.sayda.creraces.client.render.TornadoRenderer;
 import mc.sayda.creraces.client.render.TrollPillarRenderer;
@@ -44,6 +47,7 @@ import mc.sayda.creraces.client.render.WaypointRenderer;
 import mc.sayda.creraces.client.screen.BadAppleScreen;
 import mc.sayda.creraces.client.screen.DebugScreen;
 import mc.sayda.creraces.client.screen.DynamicMirrorScreen;
+import mc.sayda.creraces.client.screen.GStateWarningScreen;
 import mc.sayda.creraces.client.screen.EssenceBeltScreen;
 import mc.sayda.creraces.client.screen.HUDEditorScreen;
 import mc.sayda.creraces.client.screen.MenuGUIScreen;
@@ -89,6 +93,8 @@ public class CreRacesClient {
 
     private static Player lastPlayerInstance = null;
     private static int raceConfirmWaitTicks = 0;
+    // Set when Esc on the race menu opened the pause menu while a race still had to be picked.
+    private static boolean pausedWhileChoosing = false;
 
     public static void init() {
         ModKeyMappings.register();
@@ -97,6 +103,7 @@ public class CreRacesClient {
 
         // Particle providers are registered per loader (CreRacesFabricClient, CreRacesNeoForgeClient).
         registerVeilwoodEmbers();
+        AmbientParticles.register();
         registerMenuScreens();
         registerColorHandlers();
         registerEntityRenderers();
@@ -123,6 +130,8 @@ public class CreRacesClient {
             ClientAccess.lastSyncedPlayer = null;
             ClientAccess.isWaitingForRaceSelection = false;
             ActionRegistry.cleanup(player);
+            BeamRenderer.clear();
+            TetherRenderer.clear();
             SpiritMobilityClient.reset();
         });
 
@@ -188,6 +197,7 @@ public class CreRacesClient {
         EntityRendererRegistry.register(ModEntities.REMAINS, RemainsRenderer::new);
         EntityRendererRegistry.register(ModEntities.REMAINS_UNDEAD, RemainsRenderer::new);
         EntityRendererRegistry.register(ModEntities.CLONE, CloneRenderer::new);
+        EntityRendererRegistry.register(ModEntities.BODY, BodyRenderer::new);
 
         EntityRendererRegistry.register(ModEntities.FLOATING_MOTE, FloatingMoteRenderer::new);
 
@@ -283,9 +293,12 @@ public class CreRacesClient {
             ColorHandlerRegistry.registerItemColors(
                     (stack, tintIndex) -> tintIndex == 0 ? color : -1,
                     EssenceRegistry.SHARDS.get(type),
-                    EssenceRegistry.BOTTLES.get(type),
                     EssenceRegistry.CLUSTER_ITEMS.get(type),
                     EssenceRegistry.VORTEX_ITEMS.get(type));
+            // A bottle draws the glass first and the tinted essence over it, as layer 1.
+            ColorHandlerRegistry.registerItemColors(
+                    (stack, tintIndex) -> tintIndex == 1 ? color : -1,
+                    EssenceRegistry.BOTTLES.get(type));
             ColorHandlerRegistry.registerBlockColors(
                     (state, world, pos, tintIndex) -> tintIndex == 0 ? color : -1,
                     EssenceRegistry.CLUSTERS.get(type),
@@ -350,6 +363,7 @@ public class CreRacesClient {
         if (player != lastPlayerInstance) {
             lastPlayerInstance = player;
             ClientAccess.isWaitingForRaceSelection = false;
+            pausedWhileChoosing = false;
         }
 
         // A picked race is on its way to the server. Until the sync confirming it clears the flag
@@ -360,15 +374,39 @@ public class CreRacesClient {
         ClientAccess.isWaitingForRaceSelection = false;
         raceConfirmWaitTicks = 0;
 
-        DataUtils.getVariables(player).ifPresent(vars -> {
-            boolean mustChoose = CreRacesConfig.FORCED_SELECTION.get()
-                    && player.isAlive()
-                    && !vars.hasChosenRace()
-                    && ClientAccess.lastSyncedPlayer == player;
-            if (mustChoose && !isExemptFromForcedSelection(minecraft.screen)) {
-                minecraft.setScreen(new MenuGUIScreen());
+        // The player paused from the race menu: the pause menu, and whatever they open from it
+        // (options, mod list, ...), stays until they are back in the game.
+        if (pausedWhileChoosing) {
+            if (minecraft.screen != null) {
+                return;
             }
-        });
+            pausedWhileChoosing = false;
+        }
+
+        if (mustChooseRace(player) && !isExemptFromForcedSelection(minecraft.screen)) {
+            minecraft.setScreen(new MenuGUIScreen());
+        }
+    }
+
+    /** Whether forced selection is waiting for this player to pick a race. */
+    private static boolean mustChooseRace(LocalPlayer player) {
+        return CreRacesConfig.FORCED_SELECTION.get()
+                && player.isAlive()
+                && ClientAccess.lastSyncedPlayer == player
+                && DataUtils.getVariables(player).map(vars -> !vars.hasChosenRace()).orElse(false);
+    }
+
+    /**
+     * Esc on a race menu screen. While forced selection is waiting for a race this opens the pause
+     * menu instead of returning to the game, so the player can still save and quit.
+     */
+    public static void closeRaceMenu(Minecraft minecraft) {
+        if (minecraft.player != null && mustChooseRace(minecraft.player)) {
+            pausedWhileChoosing = true;
+            minecraft.setScreen(new PauseScreen(true));
+        } else {
+            minecraft.setScreen(null);
+        }
     }
 
     /** Screens that forced selection leaves open rather than replacing with the race menu. */
@@ -380,6 +418,7 @@ public class CreRacesClient {
                 || screen instanceof DebugScreen
                 || screen instanceof DynamicMirrorScreen
                 || screen instanceof BadAppleScreen
+                || screen instanceof GStateWarningScreen
                 || screen instanceof PauseScreen
                 || screen instanceof ConfirmLinkScreen;
     }

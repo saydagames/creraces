@@ -282,7 +282,7 @@ public class MiniBlockEntityRenderer implements BlockEntityRenderer<MicroBlockEn
     /**
      * Use the global BER list so rendering is driven by getRenderBoundingBox()
      * rather than chunk-section frustum culling. Without this, a tiny fairy
-     * (1/4 scale) standing inside the block's 1×1×1 space can trigger a
+     * (1/4 scale) standing inside the block's 1x1x1 space can trigger a
      * chunk-section edge case where the per-section render list is skipped.
      */
     @Override

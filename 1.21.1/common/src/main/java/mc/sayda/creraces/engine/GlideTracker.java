@@ -24,6 +24,11 @@ public final class GlideTracker {
     private GlideTracker() {
     }
 
+    /** Forgets every glide when the server stops. */
+    public static void clearAll() {
+        GLIDES.clear();
+    }
+
     public static void start(ServerPlayer player) {
         GLIDES.putIfAbsent(player.getUUID(), OPEN_AIR_WAIT_TICKS);
     }

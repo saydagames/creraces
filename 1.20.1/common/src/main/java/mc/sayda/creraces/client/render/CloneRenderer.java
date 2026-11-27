@@ -58,8 +58,8 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         return DefaultPlayerSkin.getDefaultSkin();
     }
 
-    /** The rotations and hurt flash a renderer reads from an entity. */
-    private record Facing(float yRot, float yRotO, float xRot, float xRotO, float bodyRot, float bodyRotO,
+    /** The rotations and hurt flash a renderer reads from an entity; BodyRenderer lends them the same way. */
+    record Facing(float yRot, float yRotO, float xRot, float xRotO, float bodyRot, float bodyRotO,
             float headRot, float headRotO, int hurtTime) {
         static Facing of(LivingEntity entity) {
             return new Facing(entity.getYRot(), entity.yRotO, entity.getXRot(), entity.xRotO, entity.yBodyRot,

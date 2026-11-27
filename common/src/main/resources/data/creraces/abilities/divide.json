@@ -1,0 +1,40 @@
+{
+    "creraces:name": "ability.creraces.divide.name",
+    "creraces:description": "ability.creraces.divide.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/slime_ball.png",
+    "creraces:cooldown": 20,
+    "creraces:cost": 0,
+    "creraces:race": ["creraces:slime"],
+    "creraces:actions": [
+        {
+            "type": "creraces:conditional",
+            "condition": { "type": "creraces:sneaking" },
+            "if_true": [
+                {
+                    "type": "creraces:merge_bodies",
+                    "state": "mass",
+                    "radius": 2,
+                    "max": 2,
+                    "tallies": [{ "customization": "slime_element", "state": "affinity" }]
+                },
+                { "type": "creraces:play_sound", "sound": "creraces:slime_rub", "volume": 1, "pitch": 0.8 }
+            ],
+            "if_false": [
+                {
+                    "type": "creraces:split_body",
+                    "state": "mass",
+                    "min": 0.25,
+                    "step": 0.25,
+                    "copy_states": ["affinity"],
+                    "copy_customizations": ["slime_element"],
+                    "follow_start": 3,
+                    "follow_stop": 1,
+                    "take_over_on_death": true
+                },
+                { "type": "creraces:play_sound", "sound": "creraces:slime_jump", "volume": 1, "pitch": 1.2 }
+            ]
+        }
+    ],
+    "creraces:wiki_page": "Ability:Divide"
+}

@@ -16,8 +16,8 @@ import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
 /**
- * Custom RepositorySource that scans the mods folder for directories or .zip files containing a
- * pack.mcmeta. These are injected as "Race Packs" and act as both data and resource packs.
+ * Finds race packs: folders or .zip files in the mods folder with a pack.mcmeta. Each one is added
+ * as both a data pack and a resource pack.
  */
 public class RacePackProvider implements RepositorySource {
     /** Resolved against the game directory. */

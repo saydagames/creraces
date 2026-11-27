@@ -1,0 +1,32 @@
+{
+    "actions": [
+        {
+            "type": "creraces:conditional",
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    {
+                        "type": "creraces:not",
+                        "condition": { "type": "creraces:customization", "customization": "$(customization)" }
+                    },
+                    { "type": "creraces:customization", "customization": "$(customization)", "values": ["$(value)"] }
+                ]
+            },
+            "if_true": [
+                { "type": "creraces:set_customization", "customization": "$(customization)", "value": "$(value)" },
+                { "type": "creraces:modify_value", "state": "$(state)", "operation": "add", "value": 1, "persistent": true }
+            ],
+            "if_false": [
+                { "type": "creraces:modify_value", "state": "$(state)", "operation": "add", "value": -1, "persistent": true },
+                {
+                    "type": "creraces:conditional",
+                    "condition": { "type": "creraces:compare", "value": "state:$(state)", "operator": "<=", "to": 0 },
+                    "if_true": [
+                        { "type": "creraces:set_customization", "customization": "$(customization)", "operation": "remove" },
+                        { "type": "creraces:modify_value", "state": "$(state)", "value": 0, "persistent": true }
+                    ]
+                }
+            ]
+        }
+    ]
+}

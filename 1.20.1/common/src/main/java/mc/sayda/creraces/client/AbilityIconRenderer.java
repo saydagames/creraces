@@ -9,12 +9,12 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 /**
- * Shared utility for rendering ability icons uniformly across all UI surfaces.
+ * Draws ability icons the same way on every screen that shows them.
  *
  * An icon can be either an item ID, e.g. {@code "minecraft:feather"}, rendered
  * via {@link GuiGraphics#renderItem}, or an explicit texture path containing
  * {@code "textures/"} or ending in {@code ".png"}, rendered via
- * {@link GuiGraphics#blit}. Both are drawn at {@code size × size} pixels.
+ * {@link GuiGraphics#blit}. Both are drawn at {@code size x size} pixels.
  */
 public final class AbilityIconRenderer {
 
@@ -40,7 +40,7 @@ public final class AbilityIconRenderer {
             graphics.blit(icon, x, y, 0, 0, size, size, size, size);
         } else {
             // Item ID path - let MC's item renderer pick the right model/foil/animation.
-            // renderItem() always draws at 16×16, so we scale the PoseStack so the icon
+            // renderItem() always draws at 16x16, so we scale the PoseStack so the icon
             // fills the requested size slot (e.g. 24px on the skill wheel).
             Item item = BuiltInRegistries.ITEM.get(icon);
             if (item == null || item == Items.AIR) {

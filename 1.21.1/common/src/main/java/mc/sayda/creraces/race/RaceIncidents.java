@@ -1,9 +1,11 @@
 package mc.sayda.creraces.race;
 
+import com.google.common.collect.MapMaker;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.network.BoundaryHandler;
@@ -33,10 +35,18 @@ import virtuoel.pehkui.api.ScaleTypes;
 
 import javax.annotation.Nullable;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 import java.util.Objects;
 
 public class RaceIncidents {
+    /**
+     * What applyScale last set on each player, so rescaleIfChanged only touches what moved. Weak
+     * identity keys: a respawned player is a new object and gets applyScale again anyway.
+     */
+    private static final Map<Player, float[]> APPLIED_SCALES = new MapMaker().weakKeys().makeMap();
+
     private static final ResourceLocation FAIRY_REALM = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "fairy_realm");
     private static final float FAIRY_REALM_SCALE_MULTIPLIER = 4.0f;
     /** Starting abilities always fill these slots first. */
@@ -62,6 +72,7 @@ public class RaceIncidents {
         if (raceId.equals(RaceRegistry.NONE)) {
             leaveCurrentRace(player, null);
             resetToNoRace(player);
+            RaceRoster.get(player.server).record(player.getUUID(), raceId);
             return;
         }
 
@@ -76,6 +87,7 @@ public class RaceIncidents {
 
             vars.setRace(raceId);
             vars.setHasChosenRace(true);
+            RaceRoster.get(player.server).record(player.getUUID(), raceId);
 
             applyScaleWithDimensionOverride(player, race);
 
@@ -98,7 +110,7 @@ public class RaceIncidents {
                     vars.setCustomization(cust.id(), cust.getDefaultValue(raceId));
                 }
             }
-            // Must run before applyCustomizations so trait-based addons see the forced gState.
+            // Must run before applyCustomizations so trait-based addons see the gState addons.
             CosmeticIncidents.applyGStateCosmetics(player, race, vars);
             CosmeticIncidents.applyCustomizations(player, vars.getCustomizations(), race);
 
@@ -147,6 +159,8 @@ public class RaceIncidents {
 
         // A race change is a fresh start, so the player leaves their team too.
         RaceTeamManager.leaveTeam(player);
+        // Their bodies carry states only the old race knew what to do with.
+        BodyManager.removeBodies(player);
     }
 
     private static void resetToNoRace(ServerPlayer player) {
@@ -236,24 +250,91 @@ public class RaceIncidents {
         if (!(entity instanceof Player player))
             return;
 
+        float[] values = evaluateScale(scale, player);
+        if (setScales(player, values)) {
+            APPLIED_SCALES.put(player, values);
+        }
+    }
+
+    /** Sets every scale type a race scale covers, in the order evaluateScale gives them. */
+    public static boolean setScales(LivingEntity entity, float[] values) {
         try {
-            applyScaleType(player, ScaleTypes.BASE, scale.base());
-            applyScaleType(player, ScaleTypes.WIDTH, scale.width());
-            applyScaleType(player, ScaleTypes.HEIGHT, scale.height());
-            applyScaleType(player, ScaleTypes.HITBOX_WIDTH, scale.hitboxWidth());
-            applyScaleType(player, ScaleTypes.HITBOX_HEIGHT, scale.hitboxHeight());
-            applyScaleType(player, ScaleTypes.EYE_HEIGHT, scale.eyeHeight());
-            applyScaleType(player, ScaleTypes.REACH, scale.reach());
-            applyScaleType(player, ScaleTypes.MINING_SPEED, scale.miningSpeed());
-            applyScaleType(player, ScaleTypes.MOTION, scale.motion());
-            applyScaleType(player, ScaleTypes.STEP_HEIGHT, scale.stepHeight());
-            applyScaleType(player, ScaleTypes.JUMP_HEIGHT, scale.jumpHeight());
-            applyScaleType(player, ScaleTypes.KNOCKBACK, scale.knockback());
-            applyScaleType(player, ScaleTypes.FALLING, scale.fallSpeed());
+            ScaleType[] types = raceScaleTypes();
+            for (int i = 0; i < types.length; i++) {
+                setScale(types[i].getScaleData(entity), values[i]);
+            }
+            return true;
         } catch (Throwable e) {
             // Throwable so a Pehkui API mismatch (a LinkageError) is logged instead of aborting the race change.
             CreRaces.LOGGER.warn("Failed to apply scale for entity {}: {}", entity.getName().getString(), e.getMessage());
+            return false;
         }
+    }
+
+    /**
+     * Brings the player's race attribute modifiers and size up to date at once, rather than at the
+     * next regular check, for right after a state they scale with has changed.
+     */
+    public static void refreshStats(ServerPlayer player) {
+        DataUtils.getVariables(player).ifPresent(vars -> {
+            Race race = RaceRegistry.get(vars.getRace());
+            if (race != null) {
+                rescaleIfChanged(player, race);
+            }
+            AttributeIncidents.eikiJudgment(player);
+            vars.sync(player);
+        });
+    }
+
+    /**
+     * Re-applies the scale types whose race value has moved since applyScale, such as a base that
+     * scales with a state. The rest are left alone, so a change_size holds until the race's own
+     * value for that type changes.
+     */
+    public static void rescaleIfChanged(ServerPlayer player, Race race) {
+        float[] applied = APPLIED_SCALES.get(player);
+        if (applied == null) {
+            // Nothing applied to this player yet; refreshPlayer will.
+            return;
+        }
+        float[] values = evaluateScale(race.scale(), player);
+        if (Arrays.equals(applied, values)) {
+            return;
+        }
+        try {
+            ScaleType[] types = raceScaleTypes();
+            for (int i = 0; i < types.length; i++) {
+                if (values[i] != applied[i]) {
+                    setScale(types[i].getScaleData(player), values[i]);
+                }
+            }
+            APPLIED_SCALES.put(player, values);
+            if (values[0] != applied[0] && player.level().dimension().location().equals(FAIRY_REALM)) {
+                applyFairyRealmScale(player, race);
+            }
+        } catch (Throwable e) {
+            CreRaces.LOGGER.warn("Failed to update scale for {}: {}", player.getName().getString(), e.getMessage());
+        }
+    }
+
+    /** The race's scale for the player, one value per scale type it covers. */
+    public static float[] evaluateScale(RaceScale scale, Player player) {
+        ScalingValue[] values = {scale.base(), scale.width(), scale.height(), scale.hitboxWidth(),
+                scale.hitboxHeight(), scale.eyeHeight(), scale.reach(), scale.miningSpeed(), scale.motion(),
+                scale.stepHeight(), scale.jumpHeight(), scale.knockback(), scale.fallSpeed()};
+        float[] result = new float[values.length];
+        for (int i = 0; i < values.length; i++) {
+            result[i] = (float) values[i].evaluate(player);
+        }
+        return result;
+    }
+
+    /** Built on each call rather than held in a field, so a Pehkui mismatch can't break loading this class. */
+    private static ScaleType[] raceScaleTypes() {
+        return new ScaleType[] {ScaleTypes.BASE, ScaleTypes.WIDTH, ScaleTypes.HEIGHT, ScaleTypes.HITBOX_WIDTH,
+                ScaleTypes.HITBOX_HEIGHT, ScaleTypes.EYE_HEIGHT, ScaleTypes.REACH, ScaleTypes.MINING_SPEED,
+                ScaleTypes.MOTION, ScaleTypes.STEP_HEIGHT, ScaleTypes.JUMP_HEIGHT, ScaleTypes.KNOCKBACK,
+                ScaleTypes.FALLING};
     }
 
     /**
@@ -275,7 +356,7 @@ public class RaceIncidents {
 
     /** Spawns the race's creraces:spawn_on_death entities where the player died, with their NBT as /summon would. */
     public static void spawnOnDeath(ServerPlayer player, Race race) {
-        Race.EntitySpawnData spawn = race.passives() != null ? race.passives().spawnOnDeath() : null;
+        Race.EntitySpawnData spawn = RacePassives.of(player).spawnOnDeath();
         if (spawn == null) {
             return;
         }
@@ -320,10 +401,6 @@ public class RaceIncidents {
         } catch (Throwable e) {
             CreRaces.LOGGER.warn("Failed to copy scale from {}: {}", original.getName().getString(), e.getMessage());
         }
-    }
-
-    private static void applyScaleType(Player player, ScaleType type, ScalingValue value) {
-        setScale(type.getScaleData(player), (float) value.evaluate(player));
     }
 
     private static void setScale(ScaleData data, float scale) {

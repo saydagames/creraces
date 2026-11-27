@@ -20,6 +20,9 @@ public class ModParticles {
     public static final RegistrySupplier<SimpleParticleType> VEIL_EMBER = PARTICLES.register("veil_ember", () -> new SimpleParticleType(false) {});
     public static final RegistrySupplier<SimpleParticleType> ESSENCE_PARTICLE = PARTICLES.register("essence_particle", () -> new SimpleParticleType(false) {});
     public static final RegistrySupplier<SimpleParticleType> VEIL_MIST = PARTICLES.register("veil_mist", () -> new SimpleParticleType(false) {});
+    public static final RegistrySupplier<SimpleParticleType> FAIRY_SPARKLE = PARTICLES.register("fairy_sparkle", () -> new SimpleParticleType(false) {});
+    public static final RegistrySupplier<SimpleParticleType> FEATHERSTORM = PARTICLES.register("featherstorm", () -> new SimpleParticleType(false) {});
+    public static final RegistrySupplier<SimpleParticleType> RAT_VENOM = PARTICLES.register("rat_venom", () -> new SimpleParticleType(false) {});
 
     public static void register() {
         PARTICLES.register();

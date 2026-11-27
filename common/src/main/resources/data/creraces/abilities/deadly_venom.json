@@ -33,6 +33,7 @@
                     },
                     "damage_type": "minecraft:magic"
                 },
+                { "type": "creraces:spawn_particles", "particle": "creraces:rat_venom", "count": 25, "spread": 0.1, "speed": 0.1 },
                 { "type": "creraces:remove_effect", "effect": "creraces:rat_venom" }
             ]
         },

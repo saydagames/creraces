@@ -5,6 +5,7 @@ import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.entity.DryadBoatEntity;
+import mc.sayda.creraces.entity.BodyEntity;
 import mc.sayda.creraces.entity.CloneEntity;
 import mc.sayda.creraces.entity.DryadChestBoatEntity;
 import mc.sayda.creraces.entity.FeatherProjectile;
@@ -19,8 +20,6 @@ import mc.sayda.creraces.entity.FloatingMoteEntity;
 import mc.sayda.creraces.entity.VeilWillowChestBoatEntity;
 import mc.sayda.creraces.mixin.SpawnPlacementsAccessor;
 import net.minecraft.world.entity.SpawnPlacementTypes;
-import net.minecraft.world.entity.vehicle.Boat;
-import net.minecraft.world.entity.vehicle.ChestBoat;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -107,6 +106,13 @@ public class ModEntities {
                     .updateInterval(2)
                     .build("clone"));
 
+    public static final RegistrySupplier<EntityType<BodyEntity>> BODY = ENTITIES.register(
+            "body",
+            () -> EntityType.Builder.<BodyEntity>of(BodyEntity::new, MobCategory.MISC)
+                    .sized(0.6F, 1.8F)
+                    .clientTrackingRange(10)
+                    .build("body"));
+
     public static final RegistrySupplier<EntityType<DryadBoatEntity>> DRYAD_BOAT = ENTITIES.register(
             "dryad_boat",
             () -> EntityType.Builder.<DryadBoatEntity>of(DryadBoatEntity::new, MobCategory.MISC)
@@ -177,6 +183,8 @@ public class ModEntities {
                 FloatingMoteEntity::createAttributes);
         EntityAttributeRegistry.register(CLONE,
                 CloneEntity::createAttributes);
+        EntityAttributeRegistry.register(BODY,
+                BodyEntity::createAttributes);
     }
 
     /**

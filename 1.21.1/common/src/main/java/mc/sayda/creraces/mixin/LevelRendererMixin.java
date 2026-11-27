@@ -1,7 +1,7 @@
 package mc.sayda.creraces.mixin;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.BufferUploader;
+import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
+import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.MeshData;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mc.sayda.creraces.capability.DataUtils;
@@ -17,6 +17,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.LevelRenderer;
 import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.RenderBuffers;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
@@ -26,7 +27,6 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
-import org.spongepowered.asm.mixin.injection.Redirect;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
@@ -39,6 +39,10 @@ public class LevelRendererMixin {
     @Shadow
     @Final
     private Minecraft minecraft;
+
+    @Shadow
+    @Final
+    private RenderBuffers renderBuffers;
 
     @Unique
     private PoseStack creraces$currentPoseStack;
@@ -63,8 +67,9 @@ public class LevelRendererMixin {
         this.creraces$sunPass = false;
     }
 
-    @Redirect(method = "renderSky", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"))
-    private void creraces$overrideCelestialTexture(int unit, ResourceLocation location) {
+    // The sky hooks wrap vanilla's calls rather than replace them, so other mods hooking the same calls still work.
+    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"))
+    private void creraces$overrideCelestialTexture(int unit, ResourceLocation location, Operation<Void> original) {
         if (creraces$viewerInSpiritRealm()) {
             // Skip vanilla's sun and moon; creraces$hijackCelestialDraw draws ours instead.
             if (location.getPath().contains("moon")) {
@@ -76,14 +81,14 @@ public class LevelRendererMixin {
                 return;
             }
         } else if (location.getPath().contains("moon") && WorldState.isSpiritMoon(this.minecraft.level)) {
-            RenderSystem.setShaderTexture(unit, SpiritRealmRenderer.SPIRIT_MOON_ATLAS);
+            original.call(unit, SpiritRealmRenderer.SPIRIT_MOON_ATLAS);
             return;
         }
-        RenderSystem.setShaderTexture(unit, location);
+        original.call(unit, location);
     }
 
-    @Redirect(method = "renderSky", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/BufferUploader;drawWithShader(Lcom/mojang/blaze3d/vertex/MeshData;)V"))
-    private void creraces$hijackCelestialDraw(MeshData buffer) {
+    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/vertex/BufferUploader;drawWithShader(Lcom/mojang/blaze3d/vertex/MeshData;)V"))
+    private void creraces$hijackCelestialDraw(MeshData buffer, Operation<Void> original) {
         if (this.creraces$moonPass) {
             this.creraces$moonPass = false;
             buffer.close();
@@ -96,17 +101,17 @@ public class LevelRendererMixin {
             SpiritRealmRenderer.renderSecondMoon(this.creraces$currentPoseStack, this.creraces$currentDelta, true);
             return;
         }
-        BufferUploader.drawWithShader(buffer);
+        original.call(buffer);
     }
 
-    @Redirect(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;"))
-    private Vec3 creraces$spiritSkyColor(ClientLevel level, Vec3 pos, float partialTick) {
-        return creraces$viewerInSpiritRealm() ? Vec3.ZERO : level.getSkyColor(pos, partialTick);
+    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getSkyColor(Lnet/minecraft/world/phys/Vec3;F)Lnet/minecraft/world/phys/Vec3;"))
+    private Vec3 creraces$spiritSkyColor(ClientLevel level, Vec3 pos, float partialTick, Operation<Vec3> original) {
+        return creraces$viewerInSpiritRealm() ? Vec3.ZERO : original.call(level, pos, partialTick);
     }
 
-    @Redirect(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"))
-    private float creraces$spiritStarBrightness(ClientLevel level, float partialTick) {
-        return creraces$viewerInSpiritRealm() ? 1.0f : level.getStarBrightness(partialTick);
+    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"))
+    private float creraces$spiritStarBrightness(ClientLevel level, float partialTick, Operation<Float> original) {
+        return creraces$viewerInSpiritRealm() ? 1.0f : original.call(level, partialTick);
     }
 
     @Unique
@@ -115,21 +120,28 @@ public class LevelRendererMixin {
                 && DataUtils.getVariables(this.minecraft.player).map(vars -> vars.isInSpiritRealm()).orElse(false);
     }
 
-    @Inject(method = "renderLevel", at = @At("TAIL"))
+    /**
+     * Beams and tethers go in right after entities, before the first endLastBatch flushes them, so
+     * they share the world's buffers and get its depth test, fog and translucency.
+     */
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0))
     private void creraces$renderBeams(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera,
             GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix,
             Matrix4f projectionMatrix, CallbackInfo ci) {
-        if (this.minecraft.level == null) {
-            return;
+        if (this.minecraft.level != null) {
+            // Entities here draw with an identity pose: the camera rotation is on RenderSystem's model-view stack.
+            PoseStack poseStack = new PoseStack();
+            float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
+            BeamRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick, this.minecraft.level);
+            TetherRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick, this.minecraft.level);
         }
-        float partialTick = deltaTracker.getGameTimeDeltaPartialTick(false);
-        long gameTime = this.minecraft.level.getGameTime();
-        // renderLevel no longer receives a PoseStack or a game time in 1.21, so rebuild the same
-        // world-space transform from the frustum matrix the way the sky path does.
-        PoseStack poseStack = new PoseStack();
-        poseStack.mulPose(frustumMatrix);
-        BeamRenderer.render(poseStack, projectionMatrix, partialTick, gameTime, this.minecraft);
-        TetherRenderer.render(poseStack, projectionMatrix, partialTick, gameTime, this.minecraft);
+    }
+
+    @Inject(method = "renderLevel", at = @At("TAIL"))
+    private void creraces$captureMatrices(DeltaTracker deltaTracker, boolean renderBlockOutline, Camera camera,
+            GameRenderer gameRenderer, LightTexture lightTexture, Matrix4f frustumMatrix,
+            Matrix4f projectionMatrix, CallbackInfo ci) {
         // frustumMatrix is the world-to-view transform here; stash it for this frame's waypoint HUD pass.
         WaypointRenderer.captureMatrices(frustumMatrix, projectionMatrix);
     }

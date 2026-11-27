@@ -1,0 +1,69 @@
+{
+    "creraces:name": "ability.creraces.drag_under.name",
+    "creraces:description": "ability.creraces.drag_under.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/nautilus_shell.png",
+    "creraces:cooldown": 400,
+    "creraces:cost": 40,
+    "creraces:condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 0 },
+    "creraces:condition_fail_message": "msg.creraces.siren.needs_true_form",
+    "creraces:race": ["creraces:siren"],
+    "creraces:actions": [
+        {
+            "type": "creraces:raycast",
+            "range": 10,
+            "fail_if_empty": true,
+            "actions": [
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.guardian.attack",
+                    "volume": 1,
+                    "pitch": 0.8
+                },
+                {
+                    "type": "creraces:tether",
+                    "duration": 60,
+                    "range": 12,
+                    "interval": 10,
+                    "actions": [
+                        { "type": "creraces:apply_velocity", "mode": "pull", "strength": 0.5, "y": -0.25 },
+                        {
+                            "type": "creraces:modify_value",
+                            "resource": "air",
+                            "entity": "target",
+                            "operation": "add",
+                            "value": -45
+                        },
+                        {
+                            "type": "creraces:damage",
+                            "amount": { "base": 2, "scales_with": "creraces:ability_power", "factor": 0.05 },
+                            "damage_type": "minecraft:drown"
+                        },
+                        {
+                            "type": "creraces:conditional",
+                            "condition": { "type": "creraces:has_effect", "effect": "creraces:charmed" },
+                            "if_true": [
+                                {
+                                    "type": "creraces:damage",
+                                    "amount": {
+                                        "base": 2,
+                                        "scales_with": "creraces:ability_power",
+                                        "factor": 0.05
+                                    },
+                                    "damage_type": "minecraft:drown"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "creraces:spawn_particles",
+                            "particle": "minecraft:bubble",
+                            "count": 10,
+                            "spread": 0.4
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "creraces:wiki_page": "Ability:Drag_Under"
+}

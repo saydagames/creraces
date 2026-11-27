@@ -32,7 +32,7 @@ public class CreRacesFabric implements ModInitializer {
         CreRaces.init();
         CreRacesFabricVillagerTrades.init();
         CreRacesFabricVillageStructures.init();
-        // VeilwoodBiomeInjector.init() is NOT called here: TerraBlender is also a "main" entrypoint
+        // VeilwoodBiomeInjector.init() is not called here: TerraBlender is also a "main" entrypoint
         // mod, and Fabric doesn't guarantee entrypoint order within the same category, so calling
         // Regions.register() here can race TerraBlender's own config loading and NPE. It's called
         // from CreRacesFabricClient/CreRacesFabricServer instead, since Fabric always runs every

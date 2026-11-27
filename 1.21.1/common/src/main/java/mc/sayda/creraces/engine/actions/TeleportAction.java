@@ -5,6 +5,8 @@ import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.EntitySelector;
 import mc.sayda.creraces.engine.Position;
+import mc.sayda.creraces.engine.SafeSpot;
+import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.util.GsonHelper;
 import mc.sayda.creraces.util.ReturnPoint;
 import net.minecraft.core.BlockPos;
@@ -21,7 +23,9 @@ import javax.annotation.Nullable;
 
 /**
  * Teleports an entity (the caster by default) to "position", optionally into another "dimension".
- * Only players change dimension. "save_return_point" remembers where a player left from.
+ * Only players change dimension. "save_return_point" remembers where a player left from. If the
+ * entity wouldn't fit there, "safety" looks for room up, down or sideways (within "safety_range"
+ * blocks); see SafeSpot. Finding none fails the teleport.
  */
 @SuppressWarnings("null")
 public class TeleportAction implements ActionRegistry.RaceAction {
@@ -30,13 +34,17 @@ public class TeleportAction implements ActionRegistry.RaceAction {
     private final ResourceLocation dimension;
     private final boolean saveReturnPoint;
     private final EntitySelector entity;
+    private final SafeSpot.Search safety;
+    private final ScalingValue safetyRange;
 
     public TeleportAction(Position position, @Nullable ResourceLocation dimension, boolean saveReturnPoint,
-            EntitySelector entity) {
+            EntitySelector entity, SafeSpot.Search safety, ScalingValue safetyRange) {
         this.position = position;
         this.dimension = dimension;
         this.saveReturnPoint = saveReturnPoint;
         this.entity = entity;
+        this.safety = safety;
+        this.safetyRange = safetyRange;
     }
 
     @Override
@@ -58,6 +66,12 @@ public class TeleportAction implements ActionRegistry.RaceAction {
                 CreRaces.LOGGER.error("TeleportAction: unknown dimension '{}'", dimension);
                 return false;
             }
+        }
+
+        destination = SafeSpot.find(subject, targetLevel, destination, safety,
+                (int) safetyRange.evaluate(player, target, slot, interactPos));
+        if (destination == null) {
+            return false;
         }
 
         if (subject instanceof ServerPlayer serverPlayer) {
@@ -88,7 +102,9 @@ public class TeleportAction implements ActionRegistry.RaceAction {
                     Position.fromJson(json, "position", Position.of(Position.Source.SELF)),
                     dimension,
                     GsonHelper.getAsBoolean(json, "save_return_point", false),
-                    EntitySelector.fromJson(json, EntitySelector.SELF));
+                    EntitySelector.fromJson(json, EntitySelector.SELF),
+                    SafeSpot.Search.fromJson(json, "safety"),
+                    ScalingValue.fromJson(json, "safety_range", 8.0));
         });
     }
 }

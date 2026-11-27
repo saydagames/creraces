@@ -32,12 +32,20 @@ public final class QuestSessionRegistry {
     private QuestSessionRegistry() {
     }
 
+    /** Forgets every player's session when the server stops, so none of it reaches the next world opened. */
+    public static void clearAll() {
+        ABANDONED.clear();
+        COOLDOWN_UNTIL_DAY.clear();
+        BOARD_DAY.clear();
+        BOARD_SLOTS.clear();
+    }
+
     /**
      * This player's locked-in Quest Board layout for {@code currentDay}, or null if it hasn't
      * been rolled yet (first visit, or the in-world day has advanced since it last was). Once
      * set, a layout stays fixed for the rest of that day regardless of how many times the
      * board is reopened or how many of its quests get taken/abandoned - see
-     * QuestBoardBlockEntity.computeOfferedIds.
+     * QuestBoardOffers.computeOfferedIds.
      */
     public static List<ResourceLocation> getBoardSlots(UUID player, long currentDay) {
         Long day = BOARD_DAY.get(player);

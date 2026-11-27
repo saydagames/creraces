@@ -10,11 +10,9 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
-/**
- * Represents a playable race in CreRaces.
- * Defined via JSON in data/creraces/races/
- */
+/** A playable race, loaded from data/creraces/races/. */
 public class Race {
     public enum RaceState {
         NEW, UNFINISHED, EXPERIMENTAL, FINISHED;
@@ -56,7 +54,6 @@ public class Race {
     private final List<RaceTrait> traits;
     private final List<OverlayBar> overlayBars;
     private final boolean isSpirit;
-    private final boolean isTiny;
     private final boolean isAquatic;
     private final boolean isUndead;
     private final boolean selectable;
@@ -104,7 +101,6 @@ public class Race {
         this.traits = builder.traits;
         this.overlayBars = builder.overlayBars;
         this.isSpirit = builder.isSpirit;
-        this.isTiny = builder.isTiny;
         this.isAquatic = builder.isAquatic;
         this.isUndead = builder.isUndead;
         this.selectable = builder.selectable;
@@ -147,7 +143,6 @@ public class Race {
         private List<RaceTrait> traits = new ArrayList<>();
         private List<OverlayBar> overlayBars = new ArrayList<>();
         private boolean isSpirit = false;
-        private boolean isTiny = false;
         private boolean isAquatic = false;
         private boolean isUndead = false;
         private boolean selectable = true;
@@ -286,11 +281,6 @@ public class Race {
 
         public Builder isSpirit(boolean isSpirit) {
             this.isSpirit = isSpirit;
-            return this;
-        }
-
-        public Builder isTiny(boolean isTiny) {
-            this.isTiny = isTiny;
             return this;
         }
 
@@ -500,8 +490,9 @@ public class Race {
         return isSpirit;
     }
 
+    /** Whether the race itself is tiny; a creraces:passives grant can make a player tiny too, see RaceUtils.isTiny. */
     public boolean isTiny() {
-        return isTiny;
+        return passives != null && passives.isTiny();
     }
 
     public boolean isAquatic() {
@@ -565,6 +556,7 @@ public class Race {
         private final boolean unaffectedByWater;
         private final boolean unaffectedByLava;
         private final boolean cannotSprint;
+        private final double bounceFall;
         private final ScalingValue regenerationMultiplier;
         private final boolean immuneToKnockback;
         private final boolean noHunger;
@@ -578,6 +570,7 @@ public class Race {
         private final List<String> defendedByEntities;
         private final EntitySpawnData spawnOnDeath;
         private final boolean canCommandSocials;
+        private final boolean isTiny;
 
         public Passives(boolean canBreatheUnderwater, boolean canBreatheInWater, boolean canBreatheInLava,
                 int landSuffocationInterval,
@@ -586,7 +579,7 @@ public class Race {
                 boolean waterVision, boolean lavaVision,
                 ScalingValue liquidSpeedMultiplier,
                 boolean unaffectedByWater,
-                boolean unaffectedByLava, boolean cannotSprint,
+                boolean unaffectedByLava, boolean cannotSprint, double bounceFall,
                 ScalingValue regenerationMultiplier, boolean immuneToKnockback,
                 boolean noHunger,
                 boolean noHungerDrain, ScalingValue fixedHunger,
@@ -594,7 +587,7 @@ public class Race {
                 List<String> allowedFoodTypes,
                 boolean canEatWhenFull, List<String> hatedByEntities, List<String> respectedByEntities,
                 List<String> defendedByEntities, @Nullable EntitySpawnData spawnOnDeath,
-                boolean canCommandSocials) {
+                boolean canCommandSocials, boolean isTiny) {
             // can_breathe_in_water is the looser rule, so it includes breathing with the head under.
             this.canBreatheUnderwater = canBreatheUnderwater || canBreatheInWater;
             this.canBreatheInWater = canBreatheInWater;
@@ -609,6 +602,7 @@ public class Race {
             this.unaffectedByWater = unaffectedByWater;
             this.unaffectedByLava = unaffectedByLava;
             this.cannotSprint = cannotSprint;
+            this.bounceFall = bounceFall;
             this.regenerationMultiplier = regenerationMultiplier;
             this.immuneToKnockback = immuneToKnockback;
             this.noHunger = noHunger;
@@ -624,6 +618,7 @@ public class Race {
             this.defendedByEntities = defendedByEntities;
             this.spawnOnDeath = spawnOnDeath;
             this.canCommandSocials = canCommandSocials;
+            this.isTiny = isTiny;
         }
 
         public boolean canBreatheUnderwater() {
@@ -687,6 +682,16 @@ public class Race {
             return cannotSprint;
         }
 
+        /** Lands as if on a slime block: bounces back up and takes no fall damage, unless sneaking. */
+        public boolean bouncy() {
+            return bounceFall >= 0;
+        }
+
+        /** The least fall, in blocks at normal size, that bounces; -1 when not bouncy. */
+        public double bounceFall() {
+            return bounceFall;
+        }
+
         public ScalingValue regenerationMultiplier() {
             return regenerationMultiplier;
         }
@@ -739,11 +744,61 @@ public class Race {
             return canCommandSocials;
         }
 
+        /** Counts as a tiny race, for tiny-only abilities and the tiny flag. */
+        public boolean isTiny() {
+            return isTiny;
+        }
+
+        /**
+         * These passives with a creraces:passives grant laid on top. A grant can switch a passive
+         * on and add to a list, and a number or interval it names replaces this one.
+         */
+        public Passives with(Passives grant, Set<String> keys) {
+            return new Passives(
+                    canBreatheUnderwater || grant.canBreatheUnderwater,
+                    canBreatheInWater || grant.canBreatheInWater,
+                    canBreatheInLava || grant.canBreatheInLava,
+                    keys.contains("creraces:can_breathe_on_land") ? grant.landSuffocationInterval : landSuffocationInterval,
+                    keys.contains("creraces:burns_in_sunlight") ? grant.sunlightBurnInterval : sunlightBurnInterval,
+                    joined(immuneToDamageTypes, grant.immuneToDamageTypes),
+                    joined(immuneToPotionEffects, grant.immuneToPotionEffects),
+                    waterVision || grant.waterVision,
+                    lavaVision || grant.lavaVision,
+                    keys.contains("creraces:liquid_speed_multiplier") ? grant.liquidSpeedMultiplier : liquidSpeedMultiplier,
+                    unaffectedByWater || grant.unaffectedByWater,
+                    unaffectedByLava || grant.unaffectedByLava,
+                    cannotSprint || grant.cannotSprint,
+                    keys.contains("creraces:bouncy") ? grant.bounceFall : bounceFall,
+                    keys.contains("creraces:regeneration_multiplier") ? grant.regenerationMultiplier : regenerationMultiplier,
+                    immuneToKnockback || grant.immuneToKnockback,
+                    noHunger || grant.noHunger,
+                    noHungerDrain || grant.noHungerDrain,
+                    keys.contains("creraces:fixed_hunger") ? grant.fixedHunger : fixedHunger,
+                    joined(blockedFoodTypes, grant.blockedFoodTypes),
+                    joined(allowedFoodTypes, grant.allowedFoodTypes),
+                    canEatWhenFull || grant.canEatWhenFull,
+                    joined(hatedByEntities, grant.hatedByEntities),
+                    joined(respectedByEntities, grant.respectedByEntities),
+                    joined(defendedByEntities, grant.defendedByEntities),
+                    grant.spawnOnDeath != null ? grant.spawnOnDeath : spawnOnDeath,
+                    canCommandSocials || grant.canCommandSocials,
+                    isTiny || grant.isTiny);
+        }
+
+        private static List<String> joined(List<String> own, List<String> granted) {
+            if (granted.isEmpty()) {
+                return own;
+            }
+            List<String> all = new ArrayList<>(own);
+            all.addAll(granted);
+            return all;
+        }
+
         public static final Passives DEFAULT = new Passives(
                 false, false, false, -1, -1, new ArrayList<>(), new ArrayList<>(), // Breathing (+ effect immunity)
                 false, false, // Vision (Water, Lava)
                 ScalingValue.fixed(1.0), // liquidSpeedMultiplier
-                false, false, false, // Environmental (unaffected by water/lava, cannot sprint)
+                false, false, false, -1, // Environmental (unaffected by water/lava, cannot sprint, bounce fall)
                 ScalingValue.fixed(1.0), // regenerationMultiplier
                 false, // immuneToKnockback
                 false, false, // noHunger, noHungerDrain
@@ -751,7 +806,8 @@ public class Race {
                 new ArrayList<>(), new ArrayList<>(), false, // Food (blocked, allowed, canEatWhenFull)
                 new ArrayList<>(), new ArrayList<>(), new ArrayList<>(), // Social (hated, respected, defended)
                 null, // spawnOnDeath
-                false // canCommandSocials
+                false, // canCommandSocials
+                false // isTiny
         );
     }
 

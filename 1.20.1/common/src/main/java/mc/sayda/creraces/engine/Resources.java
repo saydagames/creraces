@@ -37,7 +37,7 @@ public final class Resources {
         race("karma", IPlayerVariables::getKarma, IPlayerVariables::setKarma);
         race("coins", IPlayerVariables::getCoins, IPlayerVariables::setCoins);
         race("passive_cd", IPlayerVariables::getPassiveCooldown, IPlayerVariables::setPassiveCooldown);
-        race("gstate", vars -> vars.getGState(), null);
+        race("gstate", GState::applied, null);
         BY_NAME.put("soul", new Resource("soul", true,
                 entity -> vars(entity) != null ? vars(entity).getSoul() : 0,
                 (entity, value) -> {

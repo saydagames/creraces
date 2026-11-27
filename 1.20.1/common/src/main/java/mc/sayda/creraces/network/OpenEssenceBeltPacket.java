@@ -10,9 +10,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.function.Supplier;
 
-/**
- * Packet sent from client to server to open the essence belt menu.
- */
+/** C2S: opens the essence belt menu. */
 public class OpenEssenceBeltPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "open_essence_belt");
 

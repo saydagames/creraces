@@ -1,0 +1,44 @@
+{
+    "creraces:name": "ability.creraces.siren_guise.name",
+    "creraces:description": "ability.creraces.siren_guise.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/heart_of_the_sea.png",
+    "creraces:cooldown": 40,
+    "creraces:cost": 0,
+    "creraces:race": ["creraces:siren"],
+    "creraces:actions": [
+        {
+            "type": "creraces:toggle_state",
+            "state": "siren_guise",
+            "on_enable": [
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.dolphin.play",
+                    "volume": 1,
+                    "pitch": 1.2
+                },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:bubble",
+                    "count": 30,
+                    "spread": 0.6
+                }
+            ],
+            "on_disable": [
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.drowned.ambient_water",
+                    "volume": 1,
+                    "pitch": 0.7
+                },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:squid_ink",
+                    "count": 20,
+                    "spread": 0.5
+                }
+            ]
+        }
+    ],
+    "creraces:wiki_page": "Ability:Siren_Guise"
+}

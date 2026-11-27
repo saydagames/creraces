@@ -79,6 +79,10 @@ public class ChannelingManager {
         CHANNELS.remove(player.getUUID());
     }
 
+    public static void clearAll() {
+        CHANNELS.clear();
+    }
+
     public static void tick(MinecraftServer server) {
         Iterator<Map.Entry<UUID, ActiveChannel>> it = CHANNELS.entrySet().iterator();
         while (it.hasNext()) {

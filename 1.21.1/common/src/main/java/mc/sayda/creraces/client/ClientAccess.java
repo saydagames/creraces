@@ -7,11 +7,9 @@ import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilityManager;
-import mc.sayda.creraces.ability.AbilityRegistry;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.quest.QuestManager;
 import mc.sayda.creraces.race.RaceManager;
-import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.util.IPersistentDataAccessor;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.Screen;
@@ -21,6 +19,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.Level;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
@@ -86,23 +85,53 @@ public class ClientAccess {
         });
     }
 
-    public static void handleRaceSync(Map<ResourceLocation, String> raceData) {
-        RaceRegistry.clear();
+    /** Definition syncs arrive in parts; this holds what has come in so far of each kind. */
+    private static final Map<String, Map<ResourceLocation, String>> PENDING_DEFINITIONS = new HashMap<>();
+
+    public static void handleRaceSync(Map<ResourceLocation, String> part, boolean first, boolean last) {
+        Map<ResourceLocation, String> raceData = collectDefinitions("race", part, first, last);
+        if (raceData == null) {
+            return;
+        }
         RaceManager.syncFromServer(parseSyncedJson(raceData, "race"));
         CreRaces.LOGGER.info("Synced {} races from server.", raceData.size());
         // The server follows up with SyncAddonsPacket for the new race
     }
 
-    public static void handleQuestSync(Map<ResourceLocation, String> questData) {
+    public static void handleQuestSync(Map<ResourceLocation, String> part, boolean first, boolean last) {
+        Map<ResourceLocation, String> questData = collectDefinitions("quest", part, first, last);
+        if (questData == null) {
+            return;
+        }
         QuestManager.syncFromServer(parseSyncedJson(questData, "quest"));
         CreRaces.LOGGER.info("Synced {} quests from server.", questData.size());
     }
 
-    public static void handleAbilitySync(Map<ResourceLocation, String> abilityData) {
-        Map<ResourceLocation, JsonElement> parsed = parseSyncedJson(abilityData, "ability");
-        AbilityRegistry.clear();
-        AbilityManager.syncFromServer(parsed);
+    public static void handleAbilitySync(Map<ResourceLocation, String> part, boolean first, boolean last) {
+        Map<ResourceLocation, String> abilityData = collectDefinitions("ability", part, first, last);
+        if (abilityData == null) {
+            return;
+        }
+        AbilityManager.syncFromServer(parseSyncedJson(abilityData, "ability"));
         CreRaces.LOGGER.info("Synced {} abilities from server.", abilityData.size());
+    }
+
+    /**
+     * Adds one part of a definition sync. Returns every definition once the last part is in, and
+     * null before that. With an integrated server it always returns null: the registries are the
+     * server's own and already loaded, so rebuilding them here would only disturb it.
+     */
+    @Nullable
+    private static Map<ResourceLocation, String> collectDefinitions(String kind, Map<ResourceLocation, String> part,
+            boolean first, boolean last) {
+        if (Minecraft.getInstance().hasSingleplayerServer()) {
+            return null;
+        }
+        if (first) {
+            PENDING_DEFINITIONS.remove(kind);
+        }
+        PENDING_DEFINITIONS.computeIfAbsent(kind, k -> new HashMap<>()).putAll(part);
+        return last ? PENDING_DEFINITIONS.remove(kind) : null;
     }
 
     /** Parses each synced JSON string, logging and skipping any entry that fails to parse. */

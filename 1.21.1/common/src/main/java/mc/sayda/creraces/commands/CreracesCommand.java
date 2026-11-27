@@ -1,6 +1,7 @@
 package mc.sayda.creraces.commands;
 
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
@@ -19,6 +20,7 @@ import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceIncidents;
 import mc.sayda.creraces.race.RaceManager;
 import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.race.RaceRoster;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -26,10 +28,13 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.concurrent.CompletableFuture;
 import java.util.function.Consumer;
@@ -94,6 +99,15 @@ public class CreracesCommand {
                         .executes(ctx -> executeReload(ctx.getSource())))
                 .then(Commands.literal("refresh")
                         .executes(ctx -> executeRefresh(ctx.getSource())))
+                .then(Commands.literal("transfer")
+                        .then(Commands.literal("coins")
+                                .then(Commands.argument("target", EntityArgument.player())
+                                        .then(Commands.argument("amount", IntegerArgumentType.integer(1))
+                                                .executes(ctx -> executeTransferCoins(ctx.getSource(),
+                                                        EntityArgument.getPlayer(ctx, "target"),
+                                                        IntegerArgumentType.getInteger(ctx, "amount")))))))
+                .then(Commands.literal("total")
+                        .executes(ctx -> executeTotal(ctx.getSource())))
                 .then(Commands.literal("modify")
                         .requires(CreracesCommand::isOp)
                         .then(Commands.argument("target", EntityArgument.player())
@@ -157,6 +171,8 @@ public class CreracesCommand {
         sendHelp(source, "/creraces clan", "help.creraces.clan");
         sendHelp(source, "/creraces pocket <invite|join|leave|list|kick|revoke>", "help.creraces.pocket");
         sendHelp(source, "/creraces refresh", "help.creraces.refresh");
+        sendHelp(source, "/creraces transfer coins <player> <amount>", "help.creraces.transfer");
+        sendHelp(source, "/creraces total", "help.creraces.total");
 
         if (isOp) {
             sendHelp(source, "/creraces reset <player>", "help.creraces.reset");
@@ -179,6 +195,70 @@ public class CreracesCommand {
         source.sendSuccess(() -> Component.literal(command)
                 .withStyle(ChatFormatting.AQUA)
                 .append(Component.translatable(descKey).withStyle(ChatFormatting.WHITE)), false);
+    }
+
+    private static int executeTransferCoins(CommandSourceStack source, ServerPlayer target, int amount) {
+        ServerPlayer sender = source.getPlayer();
+        if (sender == null) {
+            return 0;
+        }
+        if (sender == target) {
+            source.sendFailure(Component.translatable("msg.creraces.transfer.self"));
+            return 0;
+        }
+        IPlayerVariables from = DataUtils.getVariables(sender).orElse(null);
+        IPlayerVariables to = DataUtils.getVariables(target).orElse(null);
+        if (from == null || to == null) {
+            return 0;
+        }
+        if (from.getCoins() < amount) {
+            source.sendFailure(Component.translatable("msg.creraces.transfer.not_enough", (long) from.getCoins()));
+            return 0;
+        }
+        from.setCoins(from.getCoins() - amount);
+        from.sync(sender);
+        to.setCoins(to.getCoins() + amount);
+        to.sync(target);
+        source.sendSuccess(() -> Component.translatable("msg.creraces.transfer.sent", amount, target.getDisplayName()), false);
+        target.sendSystemMessage(Component.translatable("msg.creraces.transfer.received", amount, sender.getDisplayName()));
+        return amount;
+    }
+
+    /** How many players have each race, offline ones included, most played first. */
+    private static int executeTotal(CommandSourceStack source) {
+        MinecraftServer server = source.getServer();
+        RaceRoster roster = RaceRoster.get(server);
+        Map<ResourceLocation, Integer> online = new HashMap<>();
+        for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+            ResourceLocation race = DataUtils.getVariables(player).map(IPlayerVariables::getRace).orElse(null);
+            if (race == null) {
+                race = RaceRegistry.NONE;
+            }
+            // Online players are read as they are now, so the roster agrees with them.
+            roster.record(player.getUUID(), race);
+            if (!race.equals(RaceRegistry.NONE)) {
+                online.merge(race, 1, Integer::sum);
+            }
+        }
+
+        Map<ResourceLocation, Integer> counts = roster.counts();
+        if (counts.isEmpty()) {
+            source.sendSuccess(() -> Component.translatable("msg.creraces.total.empty"), false);
+            return 0;
+        }
+        int total = counts.values().stream().mapToInt(Integer::intValue).sum();
+        source.sendSuccess(() -> Component.translatable("msg.creraces.total.header", total).withStyle(ChatFormatting.GOLD), false);
+        counts.entrySet().stream()
+                .sorted(Map.Entry.<ResourceLocation, Integer>comparingByValue().reversed()
+                        .thenComparing(entry -> entry.getKey().toString()))
+                .forEach(entry -> {
+                    Race race = RaceRegistry.get(entry.getKey());
+                    Component name = race != null ? race.name() : Component.literal(entry.getKey().toString());
+                    int onlineCount = online.getOrDefault(entry.getKey(), 0);
+                    source.sendSuccess(() -> Component.translatable("msg.creraces.total.line",
+                            name, entry.getValue(), onlineCount), false);
+                });
+        return total;
     }
 
     private static int executeReset(CommandSourceStack source, ServerPlayer target) {

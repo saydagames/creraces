@@ -57,7 +57,7 @@ public class ResearchTableScreen extends AbstractContainerScreen<ResearchTableMe
     // Hex grid geometry (pointy-top hexagons)
     private static final int HEX_SIZE = 14;   // center-to-tip (pixels)
     // Hex-of-hexes: all (q,r) where max(|q|, |r|, |q+r|) <= GRID_RADIUS
-    private static final int GRID_RADIUS = 3; // 37 cells total (3n²+3n+1 for hexagon radius n)
+    private static final int GRID_RADIUS = HexPos.GRID_RADIUS; // 37 cells total (3n^2+3n+1 for hexagon radius n)
 
     // Grid center in GUI-local space (offset from leftPos/topPos)
     private static final int GRID_CX = 248;  // roughly center of right panel
@@ -287,7 +287,7 @@ public class ResearchTableScreen extends AbstractContainerScreen<ResearchTableMe
     }
 
     /**
-     * What is left after the cells already drawn (∞ in creative), in the icon's corner: white while
+     * What is left after the cells already drawn (infinite in creative), in the icon's corner: white while
      * nothing is placed, bright red once the count is going down, dark red when it runs out.
      */
     private void drawCountBadge(GuiGraphics g, int x, int y, int effectiveCount, int totalCount) {

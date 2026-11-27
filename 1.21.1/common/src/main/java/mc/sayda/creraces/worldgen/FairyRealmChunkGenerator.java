@@ -39,7 +39,7 @@ import java.util.concurrent.CompletableFuture;
  *
  * Rivers: meander and bank width driven by multi-octave value noise (natural
  * bends). Floor is a two-frequency noise blend of sand/gravel/clay, depth
- * varies ±2 blocks. Seagrass (short+tall) and lily pads are placed directly.
+ * varies +/-2 blocks. Seagrass (short+tall) and lily pads are placed directly.
  * Sandy banks use a two-frequency noise-driven boundary.
  *
  * Caves: two independent 3D value noises; always air (no vanilla aquifer fill).
@@ -122,7 +122,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
 
     /**
      * Domain-warped 6-octave fBm. The warp displaces sampling coords by up to
-     * ±30 blocks using low-frequency noise, breaking up grid regularity.
+     * +/-30 blocks using low-frequency noise, breaking up grid regularity.
      */
     static int surfaceHeight(int x, int z) {
         double wFreq = 1.0 / 220.0;
@@ -285,7 +285,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
         placeIslandBushes(region, chunk);
         placeIslandDecoration(region, chunk);
         // Snow and ice are handled by the winter biome's FREEZE_TOP_LAYER biome
-        // feature, which runs in applyBiomeDecoration AFTER tree placement. Placing
+        // feature, which runs in applyBiomeDecoration after tree placement. Placing
         // snow here (before applyBiomeDecoration) would block spruce tree growth.
     }
 
@@ -343,7 +343,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
                         region.setBlock(new BlockPos(wx, surfY + 2, wz), leaf, 3);
 
                 } else if (variant == 1) {
-                    // Wide low mound: 5-diamond base + 3×3 hash-dropped cap, no log
+                    // Wide low mound: 5-diamond base + 3x3 hash-dropped cap, no log
                     for (int dx = -2; dx <= 2; dx++) {
                         for (int dz = -2; dz <= 2; dz++) {
                             if (Math.abs(dx) + Math.abs(dz) > 2) continue;
@@ -354,7 +354,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
                             region.setBlock(new BlockPos(wx + dx, surfY + 1, wz + dz), leaf, 3);
                         }
                     }
-                    // Cap: 3×3 with hash-dropped corners
+                    // Cap: 3x3 with hash-dropped corners
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dz = -1; dz <= 1; dz++) {
                             if (dx != 0 && dz != 0) {
@@ -390,7 +390,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
                     }
 
                 } else {
-                    // Fuller bush: 1 log + wide 5-diamond base + 3×3 crown
+                    // Fuller bush: 1 log + wide 5-diamond base + 3x3 crown
                     region.setBlock(mpos.set(wx, surfY + 1, wz), log, 3);
                     for (int dx = -2; dx <= 2; dx++) {
                         for (int dz = -2; dz <= 2; dz++) {
@@ -399,7 +399,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
                             region.setBlock(new BlockPos(wx + dx, surfY + 1, wz + dz), leaf, 3);
                         }
                     }
-                    // Crown: full 3×3 with hash-dropped corners
+                    // Crown: full 3x3 with hash-dropped corners
                     for (int dx = -1; dx <= 1; dx++) {
                         for (int dz = -1; dz <= 1; dz++) {
                             if (dx != 0 && dz != 0) {
@@ -663,14 +663,14 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
      *
      * Below water: sand for the first 3 depths, noise-blended sand/gravel for
      * depths 4-5, pure gravel beyond, producing a smooth
-     * sand→gravel transition on the submerged bank.
+     * sand->gravel transition on the submerged bank.
      */
     private static void blendTowardRiver(ChunkAccess chunk, BlockPos.MutableBlockPos pos, int wx, int wz) {
         int terrainTop = findTopSolid(chunk, pos, wx, wz);
 
         if (terrainTop >= RIVER_LEVEL) {
             // Above water: sandy beach within beachHeight blocks of the waterline
-            double beachHeight = 4.0 + 2.0 * n2(wx * 0.09, wz * 0.11); // ≈ 2–6 blocks
+            double beachHeight = 4.0 + 2.0 * n2(wx * 0.09, wz * 0.11); // about 2-6 blocks
             boolean isSand = (terrainTop - RIVER_LEVEL) < beachHeight;
             chunk.setBlockState(pos.set(wx, terrainTop, wz),
                     isSand ? Blocks.SAND.defaultBlockState() : Blocks.GRASS_BLOCK.defaultBlockState(), false);
@@ -679,7 +679,7 @@ public class FairyRealmChunkGenerator extends ChunkGenerator {
                         isSand ? Blocks.SAND.defaultBlockState() : Blocks.DIRT.defaultBlockState(), false);
             }
         } else {
-            // Submerged slope: sand near surface → mix → gravel deeper
+            // Submerged slope: sand near surface -> mix -> gravel deeper
             int depth = RIVER_LEVEL - terrainTop; // 1 = just below surface
             BlockState mat;
             if (depth <= 3) {

@@ -21,13 +21,6 @@
     ],
     "creraces:starting_items": ["creraces:dryad_sapling"],
     "creraces:respected_by_entities": ["#creraces:animals"],
-    "nature_passive": [
-        {
-            "type": "creraces:damage_multiplier",
-            "multiplier": 0,
-            "condition": { "type": "creraces:entity_type", "entity_type": "#c:is_peaceful" }
-        }
-    ],
     "sapling_mechanics": [
         {
             "type": "creraces:block_place",

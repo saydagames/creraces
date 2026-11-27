@@ -4,7 +4,6 @@ import mc.sayda.creraces.CreRaces;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import mc.sayda.creraces.ability.AbilitySlot;
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.capability.PlayerVariables;
 import mc.sayda.creraces.effect.ShieldEffect;
@@ -13,8 +12,6 @@ import mc.sayda.creraces.engine.AttackCharge;
 import mc.sayda.creraces.engine.Breathing;
 import mc.sayda.creraces.engine.ManagedModifier;
 import mc.sayda.creraces.network.BoundaryHandler;
-import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.race.ResourceTicker;
 import mc.sayda.creraces.registry.ModAttributes;
 import mc.sayda.creraces.registry.ModMobEffects;
@@ -47,6 +44,7 @@ import net.minecraft.ChatFormatting;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
 import mc.sayda.creraces.item.CommandingStaffItem;
+import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.level.material.Fluid;
@@ -118,28 +116,17 @@ public class PlayerMixin implements IPlayerVariables {
     @Inject(method = "canEat", at = @At("HEAD"), cancellable = true)
     private void creraces$canEatWhenFull(boolean ignoreHunger, CallbackInfoReturnable<Boolean> cir) {
         Player player = (Player) (Object) this;
-        DataUtils.getVariables(player).ifPresent(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race != null && race.passives() != null) {
-                // Food restriction check
-                ItemStack stack = player.getUseItem();
-                if (stack.isEmpty()) {
-                    stack = player.getMainHandItem();
-                    if (!stack.isEdible())
-                        stack = player.getOffhandItem();
-                }
-
-                if (RaceUtils.isFoodBlocked(player, stack)) {
-                    cir.setReturnValue(false);
-                    return;
-                }
-
-                Race.Passives passives = race.passives();
-                if (passives != null && passives.canEatWhenFull()) {
-                    cir.setReturnValue(true);
-                }
-            }
-        });
+        ItemStack stack = player.getUseItem();
+        if (stack.isEmpty()) {
+            stack = player.getMainHandItem();
+            if (!stack.isEdible())
+                stack = player.getOffhandItem();
+        }
+        if (RaceUtils.isFoodBlocked(player, stack)) {
+            cir.setReturnValue(false);
+        } else if (RacePassives.of(player).canEatWhenFull()) {
+            cir.setReturnValue(true);
+        }
     }
 
     @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
@@ -461,6 +448,11 @@ public class PlayerMixin implements IPlayerVariables {
     @Override
     public Set<String> getRacialAddons() {
         return creraces$variables.getRacialAddons();
+    }
+
+    @Override
+    public Set<String> getGrantedPassives() {
+        return creraces$variables.getGrantedPassives();
     }
 
     @Override

@@ -31,7 +31,6 @@ import mc.sayda.creraces.block.entity.ElysianVeilBloomBlockEntity;
 import mc.sayda.creraces.block.entity.EssenceCauldronBlockEntity;
 import mc.sayda.creraces.block.entity.EssenceVortexBlockEntity;
 import mc.sayda.creraces.block.entity.MicroBlockEntity;
-import mc.sayda.creraces.block.entity.QuestBoardBlockEntity;
 import mc.sayda.creraces.block.entity.RatHoleBlockEntity;
 import mc.sayda.creraces.block.entity.ResearchTableBlockEntity;
 import mc.sayda.creraces.block.entity.ToriiBellBlockEntity;
@@ -419,7 +418,6 @@ public class ModBlocks {
     public static RegistrySupplier<BlockEntityType<ElysianVeilBloomBlockEntity>> VEIL_BLOOM_BE;
     public static RegistrySupplier<BlockEntityType<EssenceCauldronBlockEntity>> ESSENCE_CAULDRON_ENTITY;
     public static RegistrySupplier<BlockEntityType<EssenceVortexBlockEntity>> ESSENCE_VORTEX_ENTITY;
-    public static RegistrySupplier<BlockEntityType<QuestBoardBlockEntity>> QUEST_BOARD_ENTITY;
 
     public static void register() {
         EssenceRegistry.registerBlocks();
@@ -469,12 +467,6 @@ public class ModBlocks {
                 () -> BlockEntityType.Builder
                         .of(EssenceCauldronBlockEntity::new,
                                 ESSENCE_CAULDRON.get())
-                        .build(null));
-
-        QUEST_BOARD_ENTITY = BLOCK_ENTITIES.register("quest_board",
-                () -> BlockEntityType.Builder
-                        .of(QuestBoardBlockEntity::new,
-                                QUEST_BOARD.get())
                         .build(null));
 
         ESSENCE_VORTEX_ENTITY = BLOCK_ENTITIES.register("essence_vortex", () -> {

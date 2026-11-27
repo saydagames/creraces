@@ -7,6 +7,7 @@ import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.engine.traits.FoodMultiplierTrait;
 import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.RaceRegistry;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -95,6 +96,23 @@ public class RaceUtils {
         return false;
     }
 
+    /**
+     * Whether the player counts as {@code wanted}, as matchesRace does for their race, except
+     * that being tiny can also come from the tiny flag or a creraces:passives grant.
+     */
+    public static boolean matchesRace(Player player, ResourceLocation wanted) {
+        if (wanted.equals(CATEGORY_TINY)) {
+            return isTiny(player);
+        }
+        return DataUtils.getVariables(player).map(vars -> matchesRace(vars.getRace(), wanted)).orElse(false);
+    }
+
+    /** Tiny through the race, a creraces:passives grant or the tiny flag. */
+    public static boolean isTiny(Player player) {
+        return RacePassives.of(player).isTiny()
+                || DataUtils.getVariables(player).map(IPlayerVariables::isTiny).orElse(false);
+    }
+
     /** True if {@code raceId} is {@code ancestorId} or has it somewhere up its parent chain. */
     public static boolean isRaceOrDescendant(@Nullable ResourceLocation raceId, ResourceLocation ancestorId) {
         if (raceId == null) return false;
@@ -127,24 +145,15 @@ public class RaceUtils {
         if (!(entity instanceof Player player))
             return false;
 
-        return DataUtils.getVariables(player).map(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null || race.passives() == null)
-                return false;
-
-            List<String> negated = race.passives().immuneToPotionEffects();
-            if (negated == null)
-                return false;
-            String idStr = effectId.toString();
-            String path = effectId.getPath();
-            for (String blocked : negated) {
-                if (blocked.equalsIgnoreCase(idStr) || blocked.equalsIgnoreCase(path)
-                        || blocked.equalsIgnoreCase("creraces:" + path)) {
-                    return true;
-                }
+        String idStr = effectId.toString();
+        String path = effectId.getPath();
+        for (String blocked : RacePassives.of(player).immuneToPotionEffects()) {
+            if (blocked.equalsIgnoreCase(idStr) || blocked.equalsIgnoreCase(path)
+                    || blocked.equalsIgnoreCase("creraces:" + path)) {
+                return true;
             }
-            return false;
-        }).orElse(false);
+        }
+        return false;
     }
 
     /**
@@ -155,21 +164,13 @@ public class RaceUtils {
         if (stack.isEmpty() || stack.get(DataComponents.FOOD) == null)
             return false;
 
-        return DataUtils.getVariables(player).map(vars -> {
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null || race.passives() == null)
-                return false;
-
-            List<String> blocked = race.passives().blockedFoodTypes();
-            List<String> allowed = race.passives().allowedFoodTypes();
-
-            // A non-empty allowlist blocks everything it doesn't name.
-            if (allowed != null && !allowed.isEmpty()
-                    && allowed.stream().noneMatch(filter -> stackMatchesFilter(stack, filter))) {
-                return true;
-            }
-            return blocked != null && blocked.stream().anyMatch(filter -> stackMatchesFilter(stack, filter));
-        }).orElse(false);
+        Race.Passives passives = RacePassives.of(player);
+        List<String> allowed = passives.allowedFoodTypes();
+        // A non-empty allowlist blocks everything it doesn't name.
+        if (!allowed.isEmpty() && allowed.stream().noneMatch(filter -> stackMatchesFilter(stack, filter))) {
+            return true;
+        }
+        return passives.blockedFoodTypes().stream().anyMatch(filter -> stackMatchesFilter(stack, filter));
     }
 
     @SuppressWarnings("null")

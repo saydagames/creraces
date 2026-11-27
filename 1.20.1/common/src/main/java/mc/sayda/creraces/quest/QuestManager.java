@@ -16,7 +16,9 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import javax.annotation.Nonnull;
+import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -58,8 +60,7 @@ public class QuestManager extends SimplePreparableReloadListener<Map<ResourceLoc
 
     /** Rebuilds the quest registry from raw JSON; runs on the server after a reload and on clients from the sync packet. */
     public static void syncFromServer(Map<ResourceLocation, JsonElement> data) {
-        QuestRegistry.clear();
-        int count = 0;
+        List<Quest> quests = new ArrayList<>();
 
         for (Map.Entry<ResourceLocation, JsonElement> entry : data.entrySet()) {
             ResourceLocation id = entry.getKey();
@@ -86,15 +87,16 @@ public class QuestManager extends SimplePreparableReloadListener<Map<ResourceLoc
                         .objective(objective)
                         .build();
 
-                QuestRegistry.register(quest);
-                count++;
+                quests.add(quest);
             } catch (Exception e) {
-                // Malformed JSON can throw a range of Gson/runtime exceptions; one bad quest must not stop the rest loading.
+                // Malformed JSON can throw a range of Gson/runtime exceptions; one bad quest must
+                // not stop the rest loading.
                 CreRaces.LOGGER.error("Failed to load quest {}: ", id, e);
             }
         }
 
-        CreRaces.LOGGER.info("Loaded {} quests.", count);
+        QuestRegistry.replaceAll(quests);
+        CreRaces.LOGGER.info("Loaded {} quests.", quests.size());
     }
 
     private static Quest.Objective parseObjective(ResourceLocation questId, JsonObject obj) {

@@ -8,7 +8,7 @@ import java.util.function.Supplier;
  * the real config entry by the Forge/NeoForge/Fabric config class during init.
  */
 public class CreRacesConfig {
-    // [SECTION: COMMON]
+    // Common
     public static Supplier<Boolean> MINI_BUILD_ENABLED = () -> true;
     public static Supplier<Boolean> MINI_BUILD_REQUIRES_LEARNED = () -> true;
     public static Supplier<List<String>> MINI_BUILD_DIMENSION_BLACKLIST = () -> List.of("creraces:fairy_realm");
@@ -23,7 +23,7 @@ public class CreRacesConfig {
     public static Supplier<Integer> MICRO_BLOCK_LIGHT_PER_TORCH = () -> 5;
     public static Supplier<Integer> MICRO_BLOCK_MAX_LIGHT = () -> 15;
 
-    // [SECTION: FAIRY REALM]
+    // Fairy realm
     public static Supplier<Integer> FAIRY_REALM_BORDER_SIZE = () -> 1000;
     public static Supplier<Boolean> VEILWOOD_FOREST_ENABLED = () -> true;
     /** Lets buckets pick up Fairy Source. Off by default, so its springs stay where they are. */
@@ -31,17 +31,17 @@ public class CreRacesConfig {
     /** Lets Fairy Source form a new source block between two sources, as water does. */
     public static Supplier<Boolean> FAIRY_SOURCE_CONVERSION_ENABLED = () -> false;
 
-    // [SECTION: ESSENCE]
+    // Essence
     public static Supplier<Boolean> ESSENCE_VORTEX_WORLDGEN_ENABLED = () -> true;
     /** Right-clicking a vortex with a shard converts it to that shard's essence type. */
     public static Supplier<Boolean> ESSENCE_VORTEX_CONVERSION_ENABLED = () -> true;
 
-    // [SECTION: QUEST]
+    // Quests
     /** If false (default), items credited toward a collect-item quest are removed from the
      *  player's inventory as they're tracked, instead of being left in place. */
     public static Supplier<Boolean> KEEP_QUEST_ITEMS = () -> false;
 
-    // [SECTION: POCKET DIMENSION]
+    // Pocket dimension
     public static Supplier<String> ACTION_DEFAULT_POCKET_DIM = () -> "creraces:pocket";
     public static Supplier<String> ACTION_DEFAULT_POCKET_STRUCTURE = () -> "creraces:dryad_box_1";
     public static Supplier<Double> ACTION_DEFAULT_POCKET_SPAWN_X_OFFSET = () -> 6.5;
@@ -54,7 +54,7 @@ public class CreRacesConfig {
     public static Supplier<Double> POCKET_EXPANSION_COST = () -> 200.0;
     public static Supplier<Integer> POCKET_INVITE_MAX = () -> -1;
 
-    // [SECTION: ENTITIES]
+    // Entities
     public static Supplier<Double> ENTITY_FEATHER_DAMAGE = () -> 2.0;
     public static Supplier<Double> ENTITY_FEATHER_GRAVITY = () -> 0.05;
     public static Supplier<Double> ENTITY_POISON_EMITTER_HEALTH = () -> 16.0;
@@ -86,12 +86,12 @@ public class CreRacesConfig {
     public static Supplier<Double> REMAINS_HEALTH = () -> 10.0;
     public static Supplier<Integer> REMAINS_DECAY_TIME = () -> 1200;
 
-    // [SECTION: POTION EFFECTS]
+    // Potion effects
     public static Supplier<Double> RAT_VENOM_SCALING = () -> 0.05;
     public static Supplier<Double> BOILING_SCALING = () -> 5.0 / 300.0;
     public static Supplier<Double> BLEEDING_SCALING = () -> 3.0 / 300.0;
 
-    // [SECTION: GAMEPLAY, SAFETY LIMITS AND MISC]
+    // Gameplay and safety limits
     public static Supplier<Double> ABILITY_HASTE_CAP = () -> 40.0;
     public static Supplier<Integer> MAX_RAT_TUNNELS = () -> 1;
     public static Supplier<Integer> BREAK_BLOCKS_MAX_RADIUS = () -> -1;
@@ -144,7 +144,7 @@ public class CreRacesConfig {
     public static Supplier<Boolean> RACE_OVERLAYS_ENABLED = () -> true;
     public static Supplier<Boolean> ENGINE_POPUPS_ENABLED = () -> true;
 
-    // [SECTION: HUD LAYOUT]
+    // HUD layout
     public static Supplier<Integer> HUD_ANCHOR_X = () -> -12;
     public static Supplier<Integer> HUD_ANCHOR_Y = () -> -9;
     public static Supplier<Integer> HUD_PORTRAIT_X = () -> 14;
@@ -167,7 +167,7 @@ public class CreRacesConfig {
         HUD_CONFIG_SAVE.run();
     }
 
-    // [SECTION: RESOURCE DEFAULTS]
+    // Resource defaults
     public static Supplier<Double> DEFAULT_MAX_MANA = () -> 500.0;
     public static Supplier<Double> DEFAULT_MAX_ENERGY = () -> 200.0;
     public static Supplier<Double> DEFAULT_MAX_RAGE = () -> 100.0;
@@ -176,7 +176,7 @@ public class CreRacesConfig {
     /** Path to look for race/ability JSONs on the local filesystem (dev only). */
     public static Supplier<String> DEVELOPER_RESOURCE_PATH = () -> "";
 
-    // [SECTION: TERRITORY]
+    // Territory
     public static Supplier<Integer> TERRITORY_DEFAULT_CLAIM_RADIUS   = () -> 1;
     public static Supplier<Integer> TERRITORY_MAX_NODES_PER_PLAYER   = () -> -1;
     public static Supplier<Boolean> TERRITORY_INTER_RACE_BLOCKING    = () -> true;
@@ -186,6 +186,6 @@ public class CreRacesConfig {
     public static Supplier<Integer> TERRITORY_CLAIM_COST_PER_CHUNK   = () -> 200;
     public static Supplier<Boolean> TERRITORY_ENTRY_MESSAGES         = () -> true;
 
-    // [SECTION: TEAM]
+    // Teams
     public static Supplier<Boolean> TEAM_REQUIRE_SAME_RACE = () -> false;
 }

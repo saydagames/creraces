@@ -2,6 +2,7 @@ package mc.sayda.creraces.worldgen;
 
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.util.Scheduler;
 import mc.sayda.creraces.mixin.TreeDecoratorTypeAccessor;
 import mc.sayda.creraces.world.tree.VeilDrapeDecorator;
 import net.minecraft.core.BlockPos;
@@ -80,19 +81,25 @@ public class ModWorldgen {
 
     /**
      * Places seasonal spawn trees at each quadrant's fairy tree position on first visit.
-     * Spring cherry → (+250, -250), Summer oak → (+250, +250), Winter/Autumn spruce → (±250, ±250)
+     * Spring cherry -> (+250, -250), Summer oak -> (+250, +250), Winter/Autumn spruce -> (+/-250, +/-250)
      * [X, Z only; see placeTreeAt calls below for exact Y].
      */
     public static void placeSeasonalTreesIfNeeded(ServerLevel fairyLevel) {
         if (seasonalTreesPlaced) return;
-        // Each tree is 71×51×65. Origin = NW corner of footprint.
-        // Center at (center.x, y, center.z): origin.x = center.x - 35, origin.z = center.z - 32 (same subtraction regardless of quadrant sign).
-        placeTreeAt(fairyLevel, "fairy_tree_cherry", new BlockPos( 215, 72, -282), new BlockPos( 250, 90, -250));
-        placeTreeAt(fairyLevel, "fairy_tree_oak",    new BlockPos( 215, 72,  218), new BlockPos( 250, 90,  250));
-        placeTreeAt(fairyLevel, "fairy_tree_spruce", new BlockPos(-285, 72, -282), new BlockPos(-250, 90, -250));
-        applySnowToStructure(fairyLevel, new BlockPos(-285, 72, -282), 71, 51, 65); // winter quadrant
-        placeTreeAt(fairyLevel, "fairy_tree_spruce", new BlockPos(-285, 72,  218), new BlockPos(-250, 90,  250));
+        // Each tree is 71x51x65. Origin = NW corner of footprint.
+        // Center at (center.x, y, center.z): origin.x = center.x - 35, origin.z = center.z - 32
+        // (same subtraction regardless of quadrant sign).
         seasonalTreesPlaced = true;
+        // One tree a tick: each is some 235,000 blocks, and all four at once freeze the server for a moment.
+        Scheduler.delay(1, () -> placeTreeAt(fairyLevel, "fairy_tree_cherry", new BlockPos( 215, 72, -282), new BlockPos( 250, 90, -250)));
+        Scheduler.delay(2, () -> placeTreeAt(fairyLevel, "fairy_tree_oak",    new BlockPos( 215, 72,  218), new BlockPos( 250, 90,  250)));
+        Scheduler.delay(3, () -> {
+            // The winter tree gets its snow once, with the tree; later starts leave what players cleared alone.
+            if (placeTreeAt(fairyLevel, "fairy_tree_spruce", new BlockPos(-285, 72, -282), new BlockPos(-250, 90, -250))) {
+                applySnowToStructure(fairyLevel, new BlockPos(-285, 72, -282), 71, 51, 65);
+            }
+        });
+        Scheduler.delay(4, () -> placeTreeAt(fairyLevel, "fairy_tree_spruce", new BlockPos(-285, 72,  218), new BlockPos(-250, 90,  250)));
     }
 
     private static void applySnowToStructure(ServerLevel level, BlockPos origin, int sizeX, int sizeY, int sizeZ) {
@@ -115,16 +122,17 @@ public class ModWorldgen {
         }
     }
 
-    private static void placeTreeAt(ServerLevel level, String name, BlockPos origin, BlockPos sentinel) {
-        if (!level.getBlockState(sentinel).isAir()) return;
-        placeTemplate(level, name, origin);
+    /** Places the tree unless something already stands at its sentinel position. Returns whether it placed one. */
+    private static boolean placeTreeAt(ServerLevel level, String name, BlockPos origin, BlockPos sentinel) {
+        if (!level.getBlockState(sentinel).isAir()) return false;
+        return placeTemplate(level, name, origin);
     }
 
     /**
      * Places giant_tree_paulzero.nbt on the island center if it hasn't been placed yet.
      * Call when a player first enters the fairy realm (level is guaranteed loaded).
      *
-     * Structure is 132×154×114 blocks. Placement origin (-66, 56, -57) maps template
+     * Structure is 132x154x114 blocks. Placement origin (-66, 56, -57) maps template
      * position (0,0,0) so the structure is centered at X=0, Z=0 with the tree base at Y=72.
      * Air blocks in the NBT are ignored so terrain integrates naturally.
      */
@@ -145,7 +153,7 @@ public class ModWorldgen {
             return;
         }
 
-        // Template (0,0,0) lands at (-66, 56, -57): the 132×114 footprint is centred on X=0, Z=0
+        // Template (0,0,0) lands at (-66, 56, -57): the 132x114 footprint is centred on X=0, Z=0
         // and the tree base (16 blocks up) sits at Y=72.
         if (placeTemplate(fairyLevel, "giant_tree_paulzero", new BlockPos(-66, 56, -57))) {
             treeWasPlaced = true;

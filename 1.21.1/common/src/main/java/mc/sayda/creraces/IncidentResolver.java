@@ -14,6 +14,7 @@ import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
+import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.ChannelingManager;
 import mc.sayda.creraces.engine.CloneManager;
 import mc.sayda.creraces.engine.GlideTracker;
@@ -74,8 +75,8 @@ import net.minecraft.world.level.border.WorldBorder;
 import org.slf4j.Logger;
 
 /**
- * Resolves incidents (events) within the world.
- * Manages data synchronization and the flow of time (cooldowns).
+ * Hooks the game's events (logins, deaths, ticks, clicks, hits, dimension changes) and hands them
+ * to races, traits and abilities.
  */
 public class IncidentResolver {
     private static final Logger LOGGER = LogUtils.getLogger();
@@ -136,6 +137,11 @@ public class IncidentResolver {
             PocketManager.save(server);
             TerritoryManager.save(server);
             Scheduler.clear();
+            ActionRegistry.clearAll();
+            CloneManager.clearAll();
+            BodyManager.clearAll();
+            GlideTracker.clearAll();
+            QuestSessionRegistry.clearAll();
             FactionLeaderManager.clear();
             PocketManager.onServerStop();
             ModWorldgen.onServerStop();
@@ -204,6 +210,11 @@ public class IncidentResolver {
             if (player instanceof ServerPlayer && entity instanceof Villager villager) {
                 GuildReceptionistOfferSync.sync(villager);
             }
+            // Main hand only: the click comes through once per hand.
+            if (player instanceof ServerPlayer sp && hand == InteractionHand.MAIN_HAND
+                    && entity instanceof LivingEntity target) {
+                return onIncidentEntityInteraction(sp, target);
+            }
             return EventResult.pass();
         });
     }
@@ -251,6 +262,15 @@ public class IncidentResolver {
         return EventResult.pass();
     }
 
+    private static EventResult onIncidentEntityInteraction(ServerPlayer player, LivingEntity target) {
+        if (isPlayerLocked(player)) {
+            return EventResult.interruptTrue();
+        }
+        boolean handled = TraitDispatch.runUntilTrue("onIncidentEntityInteraction", player,
+                trait -> trait.onEntityInteraction(player, target));
+        return handled ? EventResult.interruptTrue() : EventResult.pass();
+    }
+
     private static EventResult onIncidentBlockPlace(ServerPlayer player, BlockPos pos, BlockState state) {
         if (isPlayerLocked(player)) {
             return EventResult.interruptTrue();
@@ -265,7 +285,7 @@ public class IncidentResolver {
     }
 
     /**
-     * A hit landed on the victim. Called from LivingEntityMixin as vanilla applies the damage, so hits
+     * A hit landed on the victim. Called from LivingEntityMixin once vanilla has applied the damage, so hits
      * stopped by invulnerability frames or a shield never get here.
      */
     public static void onHitLanded(LivingEntity victim, DamageSource source, float amount) {
@@ -346,17 +366,8 @@ public class IncidentResolver {
             prepareFairyRealm(player, player.serverLevel(), 20);
             applyFairyRealmScale(player);
         }
-
-        // Existing players learn about the newcomer and the newcomer about each of them, once each
-        MinecraftServer server = player.getServer();
-        if (server != null) {
-            server.getPlayerList().getPlayers().forEach(other -> {
-                if (other != player) {
-                    BoundaryHandler.resyncVariables(player, other);
-                    BoundaryHandler.resyncVariables(other, player);
-                }
-            });
-        }
+        // Other players learn about this one, and this one about them, as they come into each
+        // other's view: see EntityMixin.creraces$syncToNewViewer.
     }
 
     public static void onClientRequestedSync(ServerPlayer player) {

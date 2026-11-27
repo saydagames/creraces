@@ -5,6 +5,7 @@ import mc.sayda.creraces.ability.Ability;
 import mc.sayda.creraces.ability.AbilityRegistry;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.client.ClientAccess;
+import mc.sayda.creraces.client.CreRacesClient;
 import mc.sayda.creraces.client.ModKeyMappings;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.GState;
@@ -40,9 +41,6 @@ public class RaceDetailsScreen extends Screen {
     @Nonnull
     private static final ResourceLocation REFRESH_ICON = new ResourceLocation("creraces",
             "textures/screens/refresh.png");
-    @Nonnull
-    private static final ResourceLocation BOTH_GENDERS_ICON = new ResourceLocation("creraces",
-            "textures/screens/mf.png");
 
     // Info panel pages: the description, the passive, then one page per starting ability.
     private static final int DESCRIPTION_PAGE = 0;
@@ -184,7 +182,7 @@ public class RaceDetailsScreen extends Screen {
         int y = this.topPos - 35;
         ResourceLocation icon = race.getGState() == GState.MALE ? RaceMenuArt.MALE_ICON
                 : race.getGState() == GState.FEMALE ? RaceMenuArt.FEMALE_ICON
-                : BOTH_GENDERS_ICON;
+                : RaceMenuArt.BOTH_ICON;
         graphics.blit(icon, x, y, 0, 0, 16, 16, 16, 16);
 
         if (mouseX > x && mouseX < x + 16 && mouseY > y && mouseY < y + 16) {
@@ -268,6 +266,12 @@ public class RaceDetailsScreen extends Screen {
     public boolean mouseScrolled(double mouseX, double mouseY, double delta) {
         this.scrollAmount -= delta * SCROLL_SPEED;
         return true;
+    }
+
+    // Esc opens the pause menu instead while the player still has to pick a race.
+    @Override
+    public void onClose() {
+        CreRacesClient.closeRaceMenu(this.minecraft);
     }
 
     @Override

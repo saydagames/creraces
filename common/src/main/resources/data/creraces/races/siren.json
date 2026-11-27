@@ -13,7 +13,17 @@
     "creraces:can_breathe_on_land": false,
     "creraces:allowed_food_types": ["seafood"],
     "creraces:negate_effects": ["minecraft:poison", "creraces:boiling"],
-    "creraces:starting_abilities": ["creraces:tidal_wave", "creraces:spicy_whirlpool", "tidal_blessing", "hydro_barrier"],
+    "creraces:starting_abilities": [
+        "creraces:siren_guise",
+        "creraces:sirens_song",
+        "creraces:drag_under",
+        "creraces:unmask",
+        "creraces:tidal_wave"
+    ],
+    "creraces:customization": [
+        { "id": "guise_color", "type": "tint", "default": "#40B8B0" },
+        { "id": "true_color", "type": "tint", "default": "#4A3B6B" }
+    ],
     "land_penalties": [
         {
             "id": "land_penalties",
@@ -33,6 +43,106 @@
                     "duration": 30,
                     "amplifier": 0,
                     "visible": true
+                }
+            ]
+        }
+    ],
+    "siren_form": [
+        {
+            "id": "siren_guise_tail",
+            "type": "creraces:addon",
+            "addon": "mermaid_tail",
+            "tint": "{guise_color}",
+            "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 }
+        },
+        {
+            "id": "siren_true_tail",
+            "type": "creraces:addon",
+            "addon": "mermaid_tail",
+            "tint": "{true_color}",
+            "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 0 }
+        }
+    ],
+    "siren_hunt": [
+        {
+            "id": "siren_hunger",
+            "type": "creraces:on_hit",
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    { "type": "creraces:has_effect", "effect": "creraces:charmed" },
+                    {
+                        "type": "creraces:compare",
+                        "value": { "scales_with": "resource:air", "entity": "target" },
+                        "operator": "<",
+                        "to": 1
+                    }
+                ]
+            },
+            "actions": [
+                {
+                    "type": "creraces:heal",
+                    "entity": "self",
+                    "amount": { "base": 0, "scales_with": "event:damage", "factor": 0.3 }
+                }
+            ]
+        },
+        {
+            "id": "siren_ambush",
+            "type": "creraces:on_hit",
+            "condition": { "type": "creraces:has_effect", "effect": "creraces:charmed" },
+            "actions": [
+                { "type": "creraces:remove_effect", "effect": "creraces:charmed" },
+                {
+                    "type": "creraces:damage",
+                    "amount": { "base": 4, "scales_with": "creraces:ability_power", "factor": 0.2 },
+                    "damage_type": "creraces:ambush"
+                },
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.guardian.attack",
+                    "volume": 1,
+                    "pitch": 1.2
+                }
+            ]
+        },
+        {
+            "id": "siren_reveal_on_hit",
+            "type": "creraces:on_hit",
+            "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 },
+            "actions": [
+                { "type": "creraces:modify_value", "state": "siren_guise", "value": 0 },
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.drowned.ambient_water",
+                    "volume": 1,
+                    "pitch": 0.7
+                },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:squid_ink",
+                    "count": 20,
+                    "spread": 0.5
+                }
+            ]
+        },
+        {
+            "id": "siren_reveal_on_hurt",
+            "type": "creraces:on_hurt",
+            "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 },
+            "actions": [
+                { "type": "creraces:modify_value", "state": "siren_guise", "value": 0 },
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.drowned.ambient_water",
+                    "volume": 1,
+                    "pitch": 0.7
+                },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:squid_ink",
+                    "count": 20,
+                    "spread": 0.5
                 }
             ]
         }

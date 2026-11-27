@@ -1,189 +1,208 @@
 package mc.sayda.creraces.client.render;
 
-import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import mc.sayda.creraces.engine.AimOffset;
+import mc.sayda.creraces.engine.actions.BeamAction;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.GameRenderer;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.client.renderer.LightTexture;
+import net.minecraft.client.renderer.MultiBufferSource;
+import net.minecraft.client.renderer.RenderType;
+import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
-import org.joml.Matrix4f;
-import org.joml.Vector3f;
 
+import java.util.ArrayList;
+import java.util.Iterator;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Draws the casting beam for every player with an active one.
- *
- * <p>When the batch is drawn, ShaderInstance.apply() uploads RenderSystem's model-view matrix,
- * not anything set on the uniform directly, so the camera rotation has to be pushed onto
- * RenderSystem's model-view stack before drawing. Vertices are emitted relative to the camera
- * position, and renderLevel's projection matrix is installed for the duration.
+ * Draws beams: held beams along their caster's view every frame, and the short flash of a beam fired
+ * once. LevelRendererMixin calls {@link #render} right after entities, into the world's own buffers,
+ * so beams are depth tested against terrain, fogged and sorted with other translucent geometry the
+ * way a beacon beam is. A beam is a glowing tube as thick as the area it hits, around a brighter
+ * core half as wide.
  */
-public class BeamRenderer {
+@SuppressWarnings("null")
+public final class BeamRenderer {
+    private static final ResourceLocation BEAM_TEXTURE = new ResourceLocation("minecraft",
+            "textures/entity/beacon_beam.png");
+    /** A held beam that isn't refreshed for this long is dropped; the server resends it every 20 ticks. */
+    private static final int HELD_TIMEOUT_TICKS = 50;
+    /** How long a flash stays, fading out. */
+    private static final int FLASH_TICKS = 8;
+    /** Beams are drawn from this far in front of the eyes, clear of the caster's face. */
+    private static final double START_OFFSET = 0.8;
+    private static final int SIDES = 8;
 
-    private static final ResourceLocation BEAM_TEXTURE = new ResourceLocation(
-            "minecraft", "textures/entity/beacon_beam.png");
-    private static final Map<UUID, BeamData> ACTIVE_BEAMS = new ConcurrentHashMap<>();
-
-    public static void handleSync(UUID playerId, boolean active,
-            float r, float g, float b, float a, float radius, float length) {
-        if (active) {
-            ACTIVE_BEAMS.put(playerId, new BeamData(r, g, b, a, radius, length));
-        } else {
-            ACTIVE_BEAMS.remove(playerId);
-        }
+    private record HeldBeam(int color, float radius, float length, float yaw, float pitch, boolean pierceBlocks,
+            long refreshedAt) {
     }
 
+    private record Flash(Vec3 start, Vec3 end, int color, float radius, long firedAt) {
+    }
+
+    private record Segment(Vec3 eye, Vec3 end, float radius, int color, float fade) {
+    }
+
+    private static final Map<UUID, HeldBeam> HELD = new ConcurrentHashMap<>();
+    private static final List<Flash> FLASHES = new CopyOnWriteArrayList<>();
+
+    private BeamRenderer() {
+    }
+
+    public static void hold(UUID playerId, int color, float radius, float length, float yaw, float pitch,
+            boolean pierceBlocks) {
+        HELD.put(playerId, new HeldBeam(color, radius, length, yaw, pitch, pierceBlocks, now()));
+    }
+
+    public static void release(UUID playerId) {
+        HELD.remove(playerId);
+    }
+
+    public static void flash(Vec3 start, Vec3 end, int color, float radius) {
+        FLASHES.add(new Flash(start, end, color, radius, now()));
+    }
+
+    /** Forgets every beam, for when the player leaves the world. */
     public static void clear() {
-        ACTIVE_BEAMS.clear();
+        HELD.clear();
+        FLASHES.clear();
+    }
+
+    private static long now() {
+        ClientLevel level = Minecraft.getInstance().level;
+        return level != null ? level.getGameTime() : 0;
     }
 
     /**
-     * Called from LevelRendererMixin at the TAIL of renderLevel.
-     *
-     * @param poseStack        its top matrix is the world-to-view camera rotation
-     * @param projectionMatrix renderLevel's projection matrix
-     * @param gameTime         level game time in ticks, drives the texture scroll
+     * @param poseStack its pose is what entities are drawn with at this point of the frame; vertices
+     *                  are given relative to the camera
      */
-    public static void render(PoseStack poseStack, Matrix4f projectionMatrix,
-            float partialTick, long gameTime, Minecraft mc) {
-        if (ACTIVE_BEAMS.isEmpty() || mc.level == null)
+    public static void render(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick,
+            ClientLevel level) {
+        if (HELD.isEmpty() && FLASHES.isEmpty()) {
             return;
+        }
+        long gameTime = level.getGameTime();
+        List<Segment> segments = new ArrayList<>();
 
-        Vec3 cam = mc.gameRenderer.getMainCamera().getPosition();
-
-        Matrix4f cameraRotation = new Matrix4f(poseStack.last().pose());
-        Matrix4f savedProj = new Matrix4f(RenderSystem.getProjectionMatrix());
-        RenderSystem.setProjectionMatrix(projectionMatrix, null);
-
-        PoseStack mvs = RenderSystem.getModelViewStack();
-        mvs.pushPose();
-        mvs.last().pose().set(cameraRotation); // World-to-view camera rotation
-        RenderSystem.applyModelViewMatrix();
-        try {
-            for (Map.Entry<UUID, BeamData> entry : ACTIVE_BEAMS.entrySet()) {
-                Player player = mc.level.getPlayerByUUID(entry.getKey());
-                if (player == null || player.isRemoved())
-                    continue;
-                renderBeam(player, entry.getValue(), cam, partialTick, gameTime);
+        Iterator<Map.Entry<UUID, HeldBeam>> held = HELD.entrySet().iterator();
+        while (held.hasNext()) {
+            Map.Entry<UUID, HeldBeam> entry = held.next();
+            HeldBeam beam = entry.getValue();
+            long age = gameTime - beam.refreshedAt();
+            if (age < 0 || age > HELD_TIMEOUT_TICKS) {
+                // Its stop never arrived, as when the caster walked out of view range first.
+                held.remove();
+                AnimationHandler.setBeamCasting(entry.getKey(), false);
+                continue;
             }
-        } finally {
-            mvs.popPose();
-            RenderSystem.applyModelViewMatrix();
-            RenderSystem.setProjectionMatrix(savedProj, null);
+            Player player = level.getPlayerByUUID(entry.getKey());
+            if (player == null || player.isRemoved()) {
+                continue;
+            }
+            Vec3 eye = player.getEyePosition(partialTick);
+            Vec3 direction = AimOffset.turn(player.getViewXRot(partialTick), player.getViewYRot(partialTick),
+                    beam.yaw(), beam.pitch());
+            Vec3 end = BeamAction.endPoint(player, eye, direction, beam.length(), beam.pierceBlocks());
+            segments.add(new Segment(eye, end, beam.radius(), beam.color(), 1.0F));
+        }
+
+        for (Flash flash : FLASHES) {
+            float age = gameTime - flash.firedAt() + partialTick;
+            if (age < 0 || age >= FLASH_TICKS) {
+                FLASHES.remove(flash);
+                continue;
+            }
+            segments.add(new Segment(flash.start(), flash.end(), flash.radius(), flash.color(), 1.0F - age / FLASH_TICKS));
+        }
+
+        if (segments.isEmpty()) {
+            return;
+        }
+        // Beacon beam scroll. Wrapping at 40 ticks keeps the float small and is seamless, as 40 * 0.2 is whole.
+        float scroll = Mth.frac(-(Math.floorMod(gameTime, 40L) + partialTick) * 0.2F);
+        VertexConsumer consumer = buffers.getBuffer(RenderType.beaconBeam(BEAM_TEXTURE, true));
+        Vec3 cam = camera.getPosition();
+        for (Segment segment : segments) {
+            drawBeam(consumer, poseStack.last(), cam, segment, scroll);
         }
     }
 
-    private static void renderBeam(Player player, BeamData data, Vec3 cam,
-            float partialTick, long gameTime) {
-        // Beam axis: look direction, starting just in front of the eye
-        Vec3 look = player.getViewVector(partialTick);
-        Vec3 eye = player.getEyePosition(partialTick);
-        Vec3 origin = eye.add(look.scale(0.8));
-        Vec3 end = origin.add(look.scale(data.length));
+    private static void drawBeam(VertexConsumer consumer, PoseStack.Pose pose, Vec3 cam, Segment segment,
+            float scroll) {
+        Vec3 axis = segment.end().subtract(segment.eye());
+        double fullLength = axis.length();
+        if (fullLength <= START_OFFSET) {
+            return; // A wall right in front of the caster's face.
+        }
+        Vec3 direction = axis.scale(1.0 / fullLength);
+        Vec3 start = segment.eye().add(direction.scale(START_OFFSET));
+        float length = (float) (fullLength - START_OFFSET);
+        float alpha = (segment.color() >>> 24) / 255.0F * segment.fade();
 
-        // Orthonormal basis perpendicular to look
-        Vector3f lookV = new Vector3f((float) look.x, (float) look.y, (float) look.z);
-        Vector3f refV = Math.abs(look.y) < 0.9
-                ? new Vector3f(0, 1, 0)
-                : new Vector3f(1, 0, 0);
-        Vector3f right = new Vector3f(lookV).cross(refV).normalize();
-        Vector3f up = new Vector3f(right).cross(lookV).normalize();
-
-        float innerR = data.radius * 0.1f;
-        float outerR = data.radius * 0.2f;
-        // Beacon beam scroll. Wrapping at 40 ticks keeps the float small and is seamless, as 40 * 0.2 is whole.
-        float anim = Mth.frac(-((float) Math.floorMod(gameTime, 40L) + partialTick) * 0.2f);
-
-        RenderSystem.disableDepthTest();
-        RenderSystem.enableBlend();
-        RenderSystem.defaultBlendFunc();
-        RenderSystem.disableCull();
-        RenderSystem.setShader(GameRenderer::getPositionColorTexShader);
-        RenderSystem.setShaderTexture(0, BEAM_TEXTURE);
-
-        Tesselator tess = Tesselator.getInstance();
-        BufferBuilder buf = tess.getBuilder();
-
-        // Inner beam
-        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-        emitSquareTube(buf, origin, end, right, up, innerR,
-                data.r, data.g, data.b, data.a, anim, anim + data.length, cam);
-        tess.end();
-
-        // Outer beam
-        buf.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_COLOR_TEX);
-        emitSquareTube(buf, origin, end, right, up, outerR,
-                data.r, data.g, data.b, data.a * 0.35f, anim, anim + data.length, cam);
-        tess.end();
-
-        RenderSystem.enableDepthTest();
-        RenderSystem.enableCull();
-        RenderSystem.disableBlend();
+        tube(consumer, pose, cam, start, segment.end(), direction, segment.radius(), segment.color(), alpha * 0.35F,
+                scroll, length);
+        tube(consumer, pose, cam, start, segment.end(), direction, segment.radius() * 0.5F, segment.color(), alpha,
+                scroll, length);
     }
 
     /**
-     * Emits a four-sided tube between {@code start} and {@code end}. The corners are the four
-     * diagonal combinations of right and up, so the cross-section is a square rather than a
-     * diamond. Vertices are relative to the camera position.
+     * A tube of {@link #SIDES} faces from start to end. Each face goes in both windings, so the tube
+     * also shows from inside, as when the caster looks down their own beam.
      */
-    private static void emitSquareTube(
-            BufferBuilder buf,
-            Vec3 start, Vec3 end,
-            Vector3f right, Vector3f up,
-            float radius,
-            float r, float g, float b, float a,
-            float vStart, float vEnd,
-            Vec3 cam) {
+    private static void tube(VertexConsumer consumer, PoseStack.Pose pose, Vec3 cam, Vec3 start, Vec3 end,
+            Vec3 direction, float radius, int color, float alpha, float scroll, float length) {
+        // Two directions across the beam, square to it and to each other.
+        Vec3 reference = Math.abs(direction.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
+        Vec3 right = direction.cross(reference).normalize();
+        Vec3 up = right.cross(direction).normalize();
+        int argb = (Mth.clamp((int) (alpha * 255), 0, 255) << 24) | (color & 0xFFFFFF);
+        // The texture repeats once per beam width along the length.
+        float vStart = scroll;
+        float vEnd = scroll + length / (2.0F * Math.max(radius, 0.05F));
 
-        float[] rx = { 1, 1, -1, -1 };
-        float[] ry = { 1, -1, -1, 1 };
+        for (int side = 0; side < SIDES; side++) {
+            Vec3 a = edge(right, up, radius, side);
+            Vec3 b = edge(right, up, radius, side + 1);
+            Vec3 startA = start.add(a).subtract(cam);
+            Vec3 startB = start.add(b).subtract(cam);
+            Vec3 endA = end.add(a).subtract(cam);
+            Vec3 endB = end.add(b).subtract(cam);
 
-        for (int face = 0; face < 4; face++) {
-            int next = (face + 1) % 4;
+            vertex(consumer, pose, startA, argb, 0.0F, vStart);
+            vertex(consumer, pose, startB, argb, 1.0F, vStart);
+            vertex(consumer, pose, endB, argb, 1.0F, vEnd);
+            vertex(consumer, pose, endA, argb, 0.0F, vEnd);
 
-            float sAx = (float) (start.x - cam.x) + radius * (rx[face] * right.x + ry[face] * up.x);
-            float sAy = (float) (start.y - cam.y) + radius * (rx[face] * right.y + ry[face] * up.y);
-            float sAz = (float) (start.z - cam.z) + radius * (rx[face] * right.z + ry[face] * up.z);
-
-            float sBx = (float) (start.x - cam.x) + radius * (rx[next] * right.x + ry[next] * up.x);
-            float sBy = (float) (start.y - cam.y) + radius * (rx[next] * right.y + ry[next] * up.y);
-            float sBz = (float) (start.z - cam.z) + radius * (rx[next] * right.z + ry[next] * up.z);
-
-            float eAx = (float) (end.x - cam.x) + radius * (rx[face] * right.x + ry[face] * up.x);
-            float eAy = (float) (end.y - cam.y) + radius * (rx[face] * right.y + ry[face] * up.y);
-            float eAz = (float) (end.z - cam.z) + radius * (rx[face] * right.z + ry[face] * up.z);
-
-            float eBx = (float) (end.x - cam.x) + radius * (rx[next] * right.x + ry[next] * up.x);
-            float eBy = (float) (end.y - cam.y) + radius * (rx[next] * right.y + ry[next] * up.y);
-            float eBz = (float) (end.z - cam.z) + radius * (rx[next] * right.z + ry[next] * up.z);
-
-            buf.vertex(sAx, sAy, sAz).color(r, g, b, a).uv(0f, vStart).endVertex();
-            buf.vertex(sBx, sBy, sBz).color(r, g, b, a).uv(1f, vStart).endVertex();
-            buf.vertex(eBx, eBy, eBz).color(r, g, b, a).uv(1f, vEnd).endVertex();
-            buf.vertex(eAx, eAy, eAz).color(r, g, b, a).uv(0f, vEnd).endVertex();
+            vertex(consumer, pose, endA, argb, 0.0F, vEnd);
+            vertex(consumer, pose, endB, argb, 1.0F, vEnd);
+            vertex(consumer, pose, startB, argb, 1.0F, vStart);
+            vertex(consumer, pose, startA, argb, 0.0F, vStart);
         }
     }
 
-    private static class BeamData {
-        public final float r;
-        public final float g;
-        public final float b;
-        public final float a;
-        public final float radius;
-        public final float length;
+    private static Vec3 edge(Vec3 right, Vec3 up, float radius, int side) {
+        double angle = side * (Math.PI * 2.0 / SIDES);
+        return right.scale(Math.cos(angle) * radius).add(up.scale(Math.sin(angle) * radius));
+    }
 
-        public BeamData(float r, float g, float b, float a, float radius, float length) {
-            this.r = r;
-            this.g = g;
-            this.b = b;
-            this.a = a;
-            this.radius = radius;
-            this.length = length;
-        }
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, Vec3 point, int argb, float u, float v) {
+        consumer.vertex(pose.pose(), (float) point.x, (float) point.y, (float) point.z)
+                .color(argb >> 16 & 0xFF, argb >> 8 & 0xFF, argb & 0xFF, argb >>> 24)
+                .uv(u, v)
+                .overlayCoords(OverlayTexture.NO_OVERLAY)
+                .uv2(LightTexture.FULL_BRIGHT)
+                .normal(pose.normal(), 0.0F, 1.0F, 0.0F)
+                .endVertex();
     }
 }

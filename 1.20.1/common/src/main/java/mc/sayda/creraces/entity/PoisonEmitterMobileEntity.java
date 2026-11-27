@@ -19,8 +19,8 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nullable;
 
 /**
- * Poison Emitter Mobile - a mobile version of the emitter that follows its owner, who can ride
- * it. Pulses Ratvenom exactly like {@link PoisonEmitterEntity}.
+ * The Ratkin's moving poison emitter: it follows its owner, who can also ride it. Pulses Ratvenom
+ * exactly like {@link PoisonEmitterEntity}.
  */
 @SuppressWarnings("null")
 public class PoisonEmitterMobileEntity extends TamableAnimal {

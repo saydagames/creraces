@@ -13,6 +13,13 @@ loom {
     }
     accessWidenerPath = project(":1.21.1:common").file("src/main/resources/creraces.accesswidener")
     runs {
+        // A second dev client with its own name and folder, to join a dev server beside the first.
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
+        }
         // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
         server {
             runDir "run-server"

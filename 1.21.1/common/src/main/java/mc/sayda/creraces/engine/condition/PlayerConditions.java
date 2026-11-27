@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.engine.CarriedStates;
 import mc.sayda.creraces.engine.BiomeChecker;
 import mc.sayda.creraces.engine.EntitySelector;
 import mc.sayda.creraces.race.Race;
@@ -53,7 +54,7 @@ final class PlayerConditions {
                 }
                 races.add(raceId);
             }
-            return (player, vars) -> races.stream().anyMatch(wanted -> RaceUtils.matchesRace(vars.getRace(), wanted));
+            return (player, vars) -> races.stream().anyMatch(wanted -> RaceUtils.matchesRace(player, wanted));
         });
 
         // With "values", the customization is one of them; without, it is set to anything but empty or 0.
@@ -64,7 +65,7 @@ final class PlayerConditions {
                 json.getAsJsonArray("values").forEach(element -> allowed.add(element.getAsString()));
             }
             return (player, vars) -> {
-                String value = customizationValue(vars, customization);
+                String value = customizationValue(player, vars, customization);
                 if (allowed.isEmpty()) {
                     return value != null && !value.isEmpty() && !value.equals("0") && !value.equals("0.0");
                 }
@@ -91,8 +92,9 @@ final class PlayerConditions {
 
     /** The stored customization, or the race's default for it when the player never chose one. */
     @Nullable
-    private static String customizationValue(IPlayerVariables vars, String id) {
-        String value = vars.getCustomization(id);
+    private static String customizationValue(Player player, IPlayerVariables vars, String id) {
+        String standIn = CarriedStates.customization(player, id);
+        String value = standIn != null ? standIn : vars.getCustomization(id);
         if (value != null && !value.isEmpty()) {
             return value;
         }

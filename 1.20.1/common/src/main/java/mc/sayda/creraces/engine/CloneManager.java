@@ -41,6 +41,11 @@ public final class CloneManager {
     private CloneManager() {
     }
 
+    /** Forgets every clone when the server stops. */
+    public static void clearAll() {
+        CLONES.clear();
+    }
+
     /** Called once a new clone is in the level. */
     public static void track(CloneEntity clone, Player owner) {
         CLONES.computeIfAbsent(owner.getUUID(), id -> Collections.newSetFromMap(new WeakHashMap<>())).add(clone);

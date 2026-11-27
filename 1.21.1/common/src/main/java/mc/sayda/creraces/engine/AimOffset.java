@@ -24,6 +24,11 @@ public record AimOffset(ScalingValue yaw, ScalingValue pitch) {
             @Nullable AbilitySlot slot, @Nullable BlockPos interactPos) {
         float right = (float) yaw.evaluate(caster, target, slot, interactPos);
         float up = (float) pitch.evaluate(caster, target, slot, interactPos);
-        return Vec3.directionFromRotation(source.getViewXRot(1f) - up, source.getViewYRot(1f) + right);
+        return turn(source.getViewXRot(1f), source.getViewYRot(1f), right, up);
+    }
+
+    /** A view of {@code xRot} / {@code yRot} degrees turned {@code right} and {@code up}, as a direction. */
+    public static Vec3 turn(float xRot, float yRot, float right, float up) {
+        return Vec3.directionFromRotation(xRot - up, yRot + right);
     }
 }

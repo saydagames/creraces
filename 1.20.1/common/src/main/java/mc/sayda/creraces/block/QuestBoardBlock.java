@@ -1,8 +1,7 @@
 package mc.sayda.creraces.block;
 
-import dev.architectury.registry.menu.MenuRegistry;
-import mc.sayda.creraces.block.entity.QuestBoardBlockEntity;
 import mc.sayda.creraces.network.QuestBoardStateSyncPacket;
+import mc.sayda.creraces.quest.QuestBoardOffers;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
@@ -15,14 +14,11 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.Level;
-import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.Mirror;
-import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.Rotation;
-import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -44,7 +40,7 @@ import javax.annotation.Nullable;
  * cell has no geometry and is never placed (see isOptional()). Each cell stores its own
  * FACING/COL/ROW, so any cell can work out the whole layout without scanning.
  */
-public class QuestBoardBlock extends BaseEntityBlock {
+public class QuestBoardBlock extends Block {
 
     public static final int WIDTH = 3;
     public static final int HEIGHT = 2;
@@ -149,11 +145,6 @@ public class QuestBoardBlock extends BaseEntityBlock {
     @Override
     public BlockState mirror(BlockState state, Mirror mirror) {
         return state.rotate(mirror.getRotation(state.getValue(FACING)));
-    }
-
-    @Override
-    public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.MODEL;
     }
 
     public static boolean isMaster(BlockState state) {
@@ -262,22 +253,9 @@ public class QuestBoardBlock extends BaseEntityBlock {
             return InteractionResult.CONSUME;
         }
 
-        BlockPos masterPos = masterPos(state, pos);
-        if (level.getBlockEntity(masterPos) instanceof QuestBoardBlockEntity be) {
-            be.prepareOfferedIds(sp);
-            MenuRegistry.openExtendedMenu(sp, be);
-            // Client-reconstructed menus start taken[]/locked[] all-false, so force a resync on open.
-            QuestBoardStateSyncPacket.resyncIfOpen(sp);
-        }
+        QuestBoardOffers.open(sp, masterPos(state, pos));
+        // Client-reconstructed menus start taken[]/locked[] all-false, so force a resync on open.
+        QuestBoardStateSyncPacket.resyncIfOpen(sp);
         return InteractionResult.CONSUME;
-    }
-
-    @Nullable
-    @Override
-    public BlockEntity newBlockEntity(BlockPos pos, BlockState state) {
-        if (isMaster(state)) {
-            return new QuestBoardBlockEntity(pos, state);
-        }
-        return null;
     }
 }
