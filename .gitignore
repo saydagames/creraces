@@ -38,6 +38,7 @@ desktop.ini
 .misc/
 *.lnk
 *.md
+!/README.md
 *.txt
 !common/src/main/resources/META-INF/licenses/*.txt
 *.py
