@@ -2,6 +2,7 @@ package mc.sayda.creraces.forge;
 
 import mc.sayda.creraces.block.FairyStairsBlock;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.client.render.SlotShading;
 import mc.sayda.creraces.item.FairyStairsItem;
 import mc.sayda.creraces.item.SpellGlyphItem;
@@ -61,9 +62,13 @@ public final class CreRacesForgeClient {
         }));
     }
 
-    /** Placeholders of large blocks draw their part of it, see LargeChunkMesh. */
+    /** Large and mini blocks drawn with the chunk, see LargeChunkMesh and MiniChunkMesh. */
     private static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        event.getModels().replaceAll((id, model) ->
-                LargeChunkMesh.isPlaceholderModel(id) ? new LargeBlockModel(model) : model);
+        event.getModels().replaceAll((id, model) -> {
+            if (LargeChunkMesh.isPlaceholderModel(id)) {
+                return new LargeBlockModel(model);
+            }
+            return MiniChunkMesh.isPlaceholderModel(id) ? new MiniBlockModel(model) : model;
+        });
     }
 }

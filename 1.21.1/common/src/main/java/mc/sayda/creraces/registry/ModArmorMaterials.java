@@ -18,8 +18,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mermaid armor materials, one per colour. ArmorMaterial has no durability in 1.21, ModItems sets
- * it with durabilityFor().
+ * Mermaid armor materials, one per colour, and the water tub's. ArmorMaterial has no durability in
+ * 1.21, ModItems sets it on mermaid pieces with durabilityFor().
  */
 public class ModArmorMaterials {
 
@@ -49,6 +49,13 @@ public class ModArmorMaterials {
     public static final RegistrySupplier<ArmorMaterial> YELLOW = ARMOR_MATERIALS.register("yellow_mermaidarmor",
             () -> build(1, 3, 5, 2, 25, SoundEvents.ARMOR_EQUIP_GOLD, 0.0F, 0.0F, "yellow_mermaidarmor"));
 
+    /** The tub's, with one point of armor as in Classic. No durability, so hits don't break it (see TubItem). */
+    public static final RegistrySupplier<ArmorMaterial> WATER_TUB = ARMOR_MATERIALS.register("water_tub",
+            () -> tub("water_tub"));
+
+    public static final RegistrySupplier<ArmorMaterial> EMPTY_TUB = ARMOR_MATERIALS.register("empty_tub",
+            () -> tub("empty_tub"));
+
     /** In the order boots, leggings, chestplate, helmet. */
     private static ArmorMaterial build(int boots, int leggings, int chestplate, int helmet, int enchantmentValue,
             Holder<SoundEvent> equipSound,
@@ -68,6 +75,13 @@ public class ModArmorMaterials {
                 List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, layerName))),
                 toughness,
                 knockbackResistance);
+    }
+
+    private static ArmorMaterial tub(String layerName) {
+        return new ArmorMaterial(Map.of(ArmorItem.Type.BOOTS, 1), 0, SoundEvents.ARMOR_EQUIP_GENERIC,
+                () -> Ingredient.EMPTY,
+                List.of(new ArmorMaterial.Layer(ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, layerName))),
+                0.0F, 0.0F);
     }
 
     /** Durability of a piece. */

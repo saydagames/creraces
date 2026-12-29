@@ -44,6 +44,7 @@ import mc.sayda.creraces.client.render.FloatingMoteRenderer;
 import mc.sayda.creraces.client.render.GoblinTurretRenderer;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
 import mc.sayda.creraces.client.render.LightRebuilds;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.client.render.PoisonEmitterMobileRenderer;
 import mc.sayda.creraces.client.render.PoisonEmitterRenderer;
 import mc.sayda.creraces.client.render.RemainsRenderer;
@@ -140,6 +141,7 @@ public class CreRacesClient {
         registerVeilwoodEmbers();
         ClientTickEvent.CLIENT_LEVEL_POST.register(SlotLight::tick);
         ClientTickEvent.CLIENT_POST.register(LargeChunkMesh::tick);
+        ClientTickEvent.CLIENT_POST.register(MiniChunkMesh::tick);
         AmbientParticles.register();
         registerMenuScreens();
         registerColorHandlers();

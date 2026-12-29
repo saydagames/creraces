@@ -40,7 +40,7 @@ public class LargeBlockModel extends DelegateBlockStateModel {
     }
 
     /** Adds the colour of each corner to the quads. */
-    private static List<BakedQuad> coloured(List<SlotQuad> quads) {
+    static List<BakedQuad> coloured(List<SlotQuad> quads) {
         List<BakedQuad> coloured = new ArrayList<>(quads.size());
         for (SlotQuad slotQuad : quads) {
             BakedQuad quad = slotQuad.quad();
@@ -52,8 +52,8 @@ public class LargeBlockModel extends DelegateBlockStateModel {
         return coloured;
     }
 
-    /** A part of a large block, without culling. */
-    private record Share(List<BakedQuad> quads, boolean smooth, Material.Baked particle)
+    /** A part of a large block, or a mini block's mesh, without culling. */
+    record Share(List<BakedQuad> quads, boolean smooth, Material.Baked particle)
             implements BlockStateModelPart {
         @Override
         public List<BakedQuad> getQuads(@Nullable Direction side) {

@@ -1,5 +1,6 @@
 package mc.sayda.creraces.engine;
 
+import mc.sayda.creraces.item.TubItem;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.core.BlockPos;
@@ -93,11 +94,11 @@ public final class Breathing {
             // Lava doesn't drown anyone in vanilla
             case LAVA -> passives.canBreatheInLava() || passives.canBreatheOnLand();
             // Water Breathing and Fire Resistance also help on land, as does standing in the liquid
-            // or in rain. The eyes can only be in water here inside a bubble column
+            // or in rain, or wearing a water tub. The eyes can only be in water here inside a bubble column
             case AIR -> passives.canBreatheOnLand()
                     || passives.canBreatheUnderwater() && (waterBreathing || player.isEyeInFluid(FluidTags.WATER))
-                    || passives.canBreatheInWater()
-                            && (player.isInWaterOrRain() || touches(player, FluidTags.WATER))
+                    || passives.canBreatheInWater() && (player.isInWaterOrRain()
+                            || touches(player, FluidTags.WATER) || TubItem.keepsWet(player))
                     || passives.canBreatheInLava()
                             && (touches(player, FluidTags.LAVA) || player.hasEffect(MobEffects.FIRE_RESISTANCE));
         };

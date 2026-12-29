@@ -79,9 +79,10 @@ public class MiniBlock extends BaseEntityBlock {
                 level.isClientSide() ? MiniBlockEntity::clientTick : MiniBlockEntity::serverTick);
     }
 
+    /** Drawn with the chunk while mini light is off (see MiniChunkMesh), by its block entity otherwise. */
     @Override
     public RenderShape getRenderShape(BlockState state) {
-        return RenderShape.ENTITYBLOCK_ANIMATED;
+        return RenderShape.MODEL;
     }
 
     @Override

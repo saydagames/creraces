@@ -25,6 +25,13 @@ public class ModDataComponents {
                     .networkSynchronized(ByteBufCodecs.VAR_INT)
                     .build());
 
+    /** Water left in a water tub, missing while it is full. See TubItem. */
+    public static final RegistrySupplier<DataComponentType<Integer>> WATER =
+            COMPONENTS.register("water", () -> DataComponentType.<Integer>builder()
+                    .persistent(Codec.INT)
+                    .networkSynchronized(ByteBufCodecs.VAR_INT)
+                    .build());
+
     /** See ItemPowers. */
     public static final RegistrySupplier<DataComponentType<List<ItemPowers.Entry>>> POWERS =
             COMPONENTS.register("powers", () -> DataComponentType.<List<ItemPowers.Entry>>builder()

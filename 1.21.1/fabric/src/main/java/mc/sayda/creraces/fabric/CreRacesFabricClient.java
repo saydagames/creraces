@@ -9,6 +9,7 @@ import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.registry.ModFluids;
 import mc.sayda.creraces.registry.ModParticles;
 import mc.sayda.creraces.worldgen.VeilwoodBiomeInjector;
@@ -27,7 +28,7 @@ public class CreRacesFabricClient implements ClientModInitializer {
         // After TerraBlender has loaded its config, see CreRacesFabric
         VeilwoodBiomeInjector.init();
         registerParticleProviders();
-        registerLargeBlockModels();
+        registerScaledBlockModels();
 
         FluidRenderHandlerRegistry.INSTANCE.register(
                 ModFluids.FAIRY_SOURCE.get(),
@@ -48,12 +49,17 @@ public class CreRacesFabricClient implements ClientModInitializer {
         CreRacesClient.init();
     }
 
-    /** Placeholders of large blocks draw their part of it, see LargeChunkMesh. */
-    private static void registerLargeBlockModels() {
+    /** Large and mini blocks drawn with the chunk, see LargeChunkMesh and MiniChunkMesh. */
+    private static void registerScaledBlockModels() {
         ModelLoadingPlugin.register(plugin -> plugin.modifyModelAfterBake().register((model, context) -> {
             ModelResourceLocation id = context.topLevelId();
-            return model != null && id != null && LargeChunkMesh.isPlaceholderModel(id.id())
-                    ? new LargeBlockModel(model) : model;
+            if (model == null || id == null) {
+                return model;
+            }
+            if (LargeChunkMesh.isPlaceholderModel(id.id())) {
+                return new LargeBlockModel(model);
+            }
+            return MiniChunkMesh.isPlaceholderModel(id.id()) ? new MiniBlockModel(model) : model;
         }));
     }
 

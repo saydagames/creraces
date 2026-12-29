@@ -11,6 +11,7 @@ import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.compat.jei.StructurePictureRenderer;
 import mc.sayda.creraces.registry.ModBlocks;
 import mc.sayda.creraces.registry.ModFluids;
@@ -35,14 +36,17 @@ import net.neoforged.neoforge.client.event.RegisterSelectItemModelPropertyEvent;
 public class CreRacesNeoForgeClient {
 
     /**
-     * Placeholders of large blocks draw their part of it (see LargeChunkMesh), fairy stairs use
-     * their planks (see FairyStairsModels).
+     * Placeholders of large blocks draw their part of it (see LargeChunkMesh), mini blocks their mesh
+     * (see MiniChunkMesh), fairy stairs use their planks (see FairyStairsModels).
      */
     @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
         event.getBakingResult().blockStateModels().replaceAll((state, model) -> {
             if (LargeChunkMesh.isPlaceholder(state)) {
                 return new LargeBlockModel(model);
+            }
+            if (MiniChunkMesh.isPlaceholder(state)) {
+                return new MiniBlockModel(model);
             }
             return state.is(ModBlocks.FAIRY_STAIRS.get()) ? new FairyStairsModel(model) : model;
         });

@@ -12,6 +12,7 @@ import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.compat.jei.StructurePictureRenderer;
 import mc.sayda.creraces.registry.ModBlocks;
 import mc.sayda.creraces.registry.ModFluids;
@@ -64,13 +65,16 @@ public class CreRacesFabricClient implements ClientModInitializer {
     }
 
     /**
-     * Placeholders of large blocks draw their part of it (see LargeChunkMesh), fairy stairs use
-     * their planks (see FairyStairsModels).
+     * Placeholders of large blocks draw their part of it (see LargeChunkMesh), mini blocks their mesh
+     * (see MiniChunkMesh), fairy stairs use their planks (see FairyStairsModels).
      */
     private static void registerBlockModels() {
         ModelLoadingPlugin.register(plugin -> plugin.modifyBlockModelAfterBake().register((model, context) -> {
             if (LargeChunkMesh.isPlaceholder(context.state())) {
                 return new LargeBlockModel(model);
+            }
+            if (MiniChunkMesh.isPlaceholder(context.state())) {
+                return new MiniBlockModel(model);
             }
             return context.state().is(ModBlocks.FAIRY_STAIRS.get()) ? new FairyStairsModel(model) : model;
         }));

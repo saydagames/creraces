@@ -9,6 +9,7 @@ import net.minecraft.client.renderer.block.BlockAndTintGetter;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.block.state.BlockState;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
@@ -58,6 +59,29 @@ public record SlotQuad(BakedQuad quad, QuadInstance instance) {
 
     public int colour(int vertex) {
         return instance.getColor(vertex);
+    }
+
+    /**
+     * For the chunk, without vanilla's face shade, as the colours already hold it. The chunk works out its own
+     * light, so the dimmest corner's is kept as emission. Magma stays full bright this way.
+     */
+    public SlotQuad unshaded() {
+        BakedQuad.MaterialInfo info = quad.materialInfo();
+        BakedQuad.MaterialInfo flat = new BakedQuad.MaterialInfo(info.sprite(), info.layer(), info.itemRenderType(),
+                info.tintIndex(), false, Math.max(info.lightEmission(), dimmestLight()));
+        return new SlotQuad(new BakedQuad(quad.position0(), quad.position1(), quad.position2(), quad.position3(),
+                quad.packedUV0(), quad.packedUV1(), quad.packedUV2(), quad.packedUV3(), quad.direction(), flat),
+                instance);
+    }
+
+    /** The lowest block or sky light of the four corners. */
+    private int dimmestLight() {
+        int dimmest = Integer.MAX_VALUE;
+        for (int i = 0; i < 4; i++) {
+            int light = instance.getLightCoords(i);
+            dimmest = Math.min(dimmest, Math.min(LightCoordsUtil.block(light), LightCoordsUtil.sky(light)));
+        }
+        return dimmest;
     }
 
     /** Copies the quad, scaled and then moved. */

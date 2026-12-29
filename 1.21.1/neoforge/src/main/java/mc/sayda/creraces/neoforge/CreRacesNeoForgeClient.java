@@ -9,6 +9,7 @@ import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.registry.ModParticles;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
@@ -19,11 +20,15 @@ import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 @EventBusSubscriber(modid = CreRaces.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class CreRacesNeoForgeClient {
 
-    /** Placeholders of large blocks draw their part of it, see LargeChunkMesh. */
+    /** Large and mini blocks drawn with the chunk, see LargeChunkMesh and MiniChunkMesh. */
     @SubscribeEvent
     public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
-        event.getModels().replaceAll((id, model) ->
-                LargeChunkMesh.isPlaceholderModel(id.id()) ? new LargeBlockModel(model) : model);
+        event.getModels().replaceAll((id, model) -> {
+            if (LargeChunkMesh.isPlaceholderModel(id.id())) {
+                return new LargeBlockModel(model);
+            }
+            return MiniChunkMesh.isPlaceholderModel(id.id()) ? new MiniBlockModel(model) : model;
+        });
     }
 
     // ParticleProviderRegistry does nothing in Architectury 13

@@ -251,6 +251,11 @@ public final class SlotView {
         return ((CellsHolder) level).creraces$onLevelThread();
     }
 
+    /** Whether light is worked out slot by slot in this level: by the mini_light setting, unless it was stopped. */
+    public static boolean miniLightOn(Level level) {
+        return cells(level).lightOn;
+    }
+
     // ---- Running code in a view ----
 
     /** Creates a cell if there is none. */
@@ -507,14 +512,26 @@ public final class SlotView {
         if (slot == null || !chunkLoaded(level, slot.host)) {
             return null;
         }
-        return level.getBlockEntity(slot.host) instanceof SlotHolder holder ? holder : null;
+        return ownHolder(level, slot);
+    }
+
+    /**
+     * The holder at the slot's host, if it is of the slot's kind. One of the other kind is a real block
+     * to this slot: a mini block's cell reaches into the blocks around it, where a large block can be.
+     */
+    @Nullable
+    private static SlotHolder ownHolder(Level level, Slot slot) {
+        if (level.getBlockEntity(slot.host) instanceof SlotHolder holder && holder.kind() == slot.kind) {
+            return holder;
+        }
+        return null;
     }
 
     /** The solid real block at a virtual position, or null. */
     @Nullable
     public static BlockPos realBlockAt(Level level, BlockPos pos) {
         Slot slot = slotAt(level, pos);
-        if (slot == null || !chunkLoaded(level, slot.host) || level.getBlockEntity(slot.host) instanceof SlotHolder) {
+        if (slot == null || !chunkLoaded(level, slot.host) || ownHolder(level, slot) != null) {
             return null;
         }
         return standIn(level, slot);
@@ -766,7 +783,8 @@ public final class SlotView {
         if (slot == null || !chunkLoaded(level, slot.host)) {
             return Blocks.AIR.defaultBlockState();
         }
-        if (level.getBlockEntity(slot.host) instanceof SlotHolder holder) {
+        SlotHolder holder = ownHolder(level, slot);
+        if (holder != null) {
             return holder.getSlot(slot.x, slot.y, slot.z);
         }
         BlockPos real = standIn(level, slot);
@@ -780,7 +798,7 @@ public final class SlotView {
     public static FluidState getFluidState(Level level, BlockPos pos) {
         Slot slot = slotAt(level, pos);
         if (slot != null && slot.kind == Kind.LARGE && chunkLoaded(level, slot.host)
-                && !(level.getBlockEntity(slot.host) instanceof SlotHolder)) {
+                && ownHolder(level, slot) == null) {
             for (BlockPos part : LargeBuild.parts(slot.host)) {
                 FluidState fluid = level.getFluidState(part);
                 if (!fluid.isEmpty()) {
@@ -878,8 +896,9 @@ public final class SlotView {
     @Nullable
     private static SlotHolder hostFor(Level level, Slot slot, boolean create) {
         BlockPos host = slot.host;
-        if (level.getBlockEntity(host) instanceof SlotHolder holder) {
-            return holder;
+        if (level.getBlockEntity(host) instanceof SlotHolder) {
+            // One of the other kind counts as a real block
+            return ownHolder(level, slot);
         }
         BlockState real = level.getBlockState(host);
         if (!create || !(real.isAir() || real.canBeReplaced())) {
@@ -899,11 +918,16 @@ public final class SlotView {
         if (slot == null || !chunkLoaded(level, slot.host)) {
             return null;
         }
-        BlockEntity hostEntity = level.getBlockEntity(slot.host);
-        if (hostEntity instanceof SlotHolder holder) {
+        SlotHolder holder = ownHolder(level, slot);
+        if (holder != null) {
             return holder.getSlotEntity(slot.index());
         }
-        return getBlockState(level, pos).hasBlockEntity() ? hostEntity : null;
+        if (!getBlockState(level, pos).hasBlockEntity()) {
+            return null;
+        }
+        // A holder of the other kind only works at its real position
+        BlockEntity real = level.getBlockEntity(slot.host);
+        return real instanceof SlotHolder ? null : real;
     }
 
     /** For picking a block with its data in creative. Null if it has none. */

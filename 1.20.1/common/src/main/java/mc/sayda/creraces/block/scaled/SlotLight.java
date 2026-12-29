@@ -56,10 +56,10 @@ public final class SlotLight {
     private static final long SIDE_MASK = (1L << BITS_PER_SIDE) - 1;
 
     /**
-     * Steps one layer of a catch-up may take before mini light stops (see catchUp). That is about three
-     * seconds, or lighting 30,000 mini blocks at once. Tests lower it.
+     * Steps one layer of a catch-up may take before mini light stops (see catchUp). That is about ten
+     * seconds, enough to light tens of thousands of mini blocks and open spots at once. Tests lower it.
      */
-    public static long maxSteps = 10_000_000L;
+    public static long maxSteps = 30_000_000L;
 
     static {
         for (int i = 0; i < TOTAL; i++) {

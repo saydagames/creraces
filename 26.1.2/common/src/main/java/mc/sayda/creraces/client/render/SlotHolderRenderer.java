@@ -29,6 +29,7 @@ import net.minecraft.client.renderer.blockentity.BlockEntityRenderer;
 import net.minecraft.client.renderer.blockentity.BlockEntityRendererProvider;
 import net.minecraft.client.renderer.blockentity.state.BlockEntityRenderState;
 import net.minecraft.client.renderer.chunk.ChunkSectionLayer;
+import net.minecraft.client.renderer.culling.Frustum;
 import net.minecraft.client.renderer.feature.ModelFeatureRenderer;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.rendertype.RenderTypes;
@@ -40,15 +41,22 @@ import net.minecraft.core.Direction;
 import net.minecraft.server.level.BlockDestructionProgress;
 import net.minecraft.util.LightCoordsUtil;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
 import org.joml.Vector3fc;
 
 import javax.annotation.Nullable;
+import java.lang.invoke.MethodHandle;
+import java.lang.invoke.MethodHandles;
+import java.lang.invoke.MethodType;
 import java.util.ArrayList;
 import java.util.EnumMap;
 import java.util.List;
@@ -63,6 +71,8 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
         implements BlockEntityRenderer<T, SlotHolderRenderer.SlotHolderRenderState> {
     // Unlit and untinted, as in vanilla
     private static final QuadInstance CRACKS = new QuadInstance();
+    // ModelQuads lists a model's quads by side in this order, then the ones that are never culled
+    private static final Direction[] SIDES = Direction.values();
 
     private final boolean offScreen;
 
@@ -90,7 +100,9 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
         SlotLight.catchUp(level);
 
         CachedModel cached = cacheFor(entity);
-        if (cached.version != entity.getRenderVersion() || cached.shading != SlotShading.settings(entity.kind())) {
+        boolean inChunk = MiniChunkMesh.draws(entity);
+        if (cached.version != entity.getRenderVersion() || cached.shading != SlotShading.settings(entity.kind())
+                || cached.inChunk != inChunk || cached.models != blockModels()) {
             bakeModel(entity, cached, level);
         } else if (cached.lightVersion != entity.getLightVersion()
                 || cached.lightChanges != lightChangesAround(level, entity)) {
@@ -98,6 +110,7 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
             LightRebuilds.waitFor(entity, () -> bakeModel(entity, cached, level));
         }
         state.mesh = cached.mesh;
+        state.meshInChunk = cached.inChunk;
 
         // Block entities with their own renderer, such as chests and signs
         float scale = (float) entity.kind().scale();
@@ -126,12 +139,15 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
     @Override
     public void submit(SlotHolderRenderState state, PoseStack poseStack, SubmitNodeCollector collector,
             CameraRenderState camera) {
-        state.mesh.forEach((layer, quads) -> collector.submitCustomGeometry(poseStack, movingBlockType(layer),
-                (pose, consumer) -> {
-                    for (SlotQuad quad : quads) {
-                        quad.draw(pose, consumer);
-                    }
-                }));
+        // While mini light is off the chunk draws it (see MiniChunkMesh)
+        if (!state.meshInChunk) {
+            state.mesh.forEach((layer, quads) -> collector.submitCustomGeometry(poseStack, movingBlockType(layer),
+                    (pose, consumer) -> {
+                        for (SlotQuad quad : quads) {
+                            quad.draw(pose, consumer);
+                        }
+                    }));
+        }
         ModelFeatureRenderer.CrumblingOverlay breakProgress = state.breakProgress;
         if (breakProgress != null && !state.mesh.isEmpty()) {
             collector.submitCustomGeometry(poseStack, ModelBakery.DESTROY_TYPES.get(breakProgress.progress()),
@@ -284,10 +300,11 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
 
     void bakeModel(T entity, CachedModel cached, ClientLevel level) {
         Map<ChunkSectionLayer, List<SlotQuad>> mesh = new EnumMap<>(ChunkSectionLayer.class);
-        cached.mesh = mesh;
         cached.version = entity.getRenderVersion();
         cached.lightVersion = entity.getLightVersion();
         cached.shading = SlotShading.settings(entity.kind());
+        cached.inChunk = MiniChunkMesh.draws(entity);
+        cached.models = blockModels();
         cached.lightChanges = lightChangesAround(level, entity);
 
         SlotView.Kind kind = entity.kind();
@@ -326,8 +343,12 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
             }
             boolean solid = ModelBlockRenderer.forceOpaque(cutoutLeaves, state);
             List<SlotQuad> tinted = new ArrayList<>();
-            for (List<BakedQuad> face : faces) {
-                for (BakedQuad quad : face) {
+            for (int i = 0; i < faces.size(); i++) {
+                // The last list holds the quads the model never culls
+                if (i < SIDES.length && !shows(level, state, pos, tintPos, x, y, z, SIDES[i])) {
+                    continue;
+                }
+                for (BakedQuad quad : faces.get(i)) {
                     int tint = SlotQuad.tintAt(state, level, tintPos, quad.materialInfo().tintIndex());
                     tinted.add(SlotQuad.tinted(quad, tint, false, solid));
                 }
@@ -340,6 +361,59 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
             addTransformedQuads(mesh, tinted, tx, ty, tz, scale, state, model, level, tintPos, pos,
                     asRealBlock);
         });
+        if (cached.inChunk) {
+            // SlotShading.lit already shaded the faces
+            mesh.replaceAll((layer, quads) -> quads.stream().map(SlotQuad::unshaded).toList());
+        }
+        // Only once it's done, as the chunk builder reads it
+        cached.mesh = mesh;
+        if (cached.inChunk) {
+            BlockState host = entity.getBlockState();
+            // Has the chunk drawn again
+            level.sendBlockUpdated(pos, host, host, Block.UPDATE_CLIENTS);
+        }
+    }
+
+    /** The mesh the chunk draws (see MiniChunkMesh), by layer. Read by the chunk builder. */
+    static Map<ChunkSectionLayer, List<SlotQuad>> chunkMesh(SlotHolderEntity holder) {
+        return holder.getRenderCache() instanceof CachedModel cached && cached.inChunk ? cached.mesh : Map.of();
+    }
+
+    /**
+     * Whether a slot's face toward a side shows. Slots are the same size, so vanilla's check works between
+     * them. A real block beside is four times larger and hides only the slots its face covers: a real slab
+     * hides the lower ones. Large blocks hide nothing, as their real blocks don't occlude.
+     */
+    private static boolean shows(ClientLevel level, BlockState state, BlockPos holder, BlockPos slotPos, int x,
+            int y, int z, Direction side) {
+        int next = side.getAxis().choose(x, y, z) + side.getAxisDirection().getStep();
+        boolean inside = next >= 0 && next < MiniBlockEntity.SIZE;
+        BlockPos besidePos = holder.relative(side);
+        if (inside || level.getBlockEntity(besidePos) instanceof MiniBlockEntity) {
+            return Block.shouldRenderFace(state, level.getBlockState(slotPos.relative(side)), side);
+        }
+        BlockState beside = level.getBlockState(besidePos);
+        if (!beside.canOcclude()) {
+            return true;
+        }
+        VoxelShape covering = beside.getFaceOcclusionShape(side.getOpposite());
+        if (Block.isShapeFullBlock(covering)) {
+            return false;
+        }
+        VoxelShape face = state.getFaceOcclusionShape(side);
+        return face.isEmpty() || Shapes.joinIsNotEmpty(inMiniBlock(face, x, y, z), covering, BooleanOp.ONLY_FIRST);
+    }
+
+    /** A slot's face, shrunk to the slot's place in its mini block. Vanilla's faces run through the whole block. */
+    private static VoxelShape inMiniBlock(VoxelShape face, int x, int y, int z) {
+        double scale = 1.0 / MiniBlockEntity.SIZE;
+        VoxelShape placed = Shapes.empty();
+        for (AABB box : face.toAabbs()) {
+            placed = Shapes.or(placed, Shapes.box((x + box.minX) * scale, (y + box.minY) * scale,
+                    (z + box.minZ) * scale, (x + box.maxX) * scale, (y + box.maxY) * scale,
+                    (z + box.maxZ) * scale));
+        }
+        return placed;
     }
 
     /**
@@ -479,7 +553,45 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
         if (blockEntity instanceof LargeBlockEntity large && !drawsMore(large)) {
             return false;
         }
+        if (offScreen && !inView(blockEntity.getBlockPos())) {
+            return false;
+        }
         return BlockEntityRenderer.super.shouldRender(blockEntity, cameraPos);
+    }
+
+    // Iris's shadow pass draws block entities with the same checks
+    private static final MethodHandle IRIS_SHADOW_PASS = irisShadowPass();
+
+    /**
+     * Mini blocks are drawn from the global block entity list (see shouldRenderOffScreen), which vanilla and
+     * Sodium don't check against the view. Not during Iris's shadow pass: minis out of view can cast shadows
+     * into it.
+     */
+    private static boolean inView(BlockPos pos) {
+        Frustum view = Minecraft.getInstance().gameRenderer.getMainCamera().getCullFrustum();
+        // A little bigger for lids and signs that stick out
+        return inShadowPass() || view.isVisible(new AABB(pos).inflate(0.5));
+    }
+
+    private static boolean inShadowPass() {
+        try {
+            return IRIS_SHADOW_PASS != null && (boolean) IRIS_SHADOW_PASS.invokeExact();
+        } catch (Throwable e) {
+            return false;
+        }
+    }
+
+    /** IrisApi.isRenderingShadowPass from Iris or Oculus, or null without them. */
+    @Nullable
+    private static MethodHandle irisShadowPass() {
+        try {
+            Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+            Object iris = api.getMethod("getInstance").invoke(null);
+            MethodType returnsBoolean = MethodType.methodType(boolean.class);
+            return MethodHandles.publicLookup().findVirtual(api, "isRenderingShadowPass", returnsBoolean).bindTo(iris);
+        } catch (ReflectiveOperationException | LinkageError e) {
+            return null;
+        }
     }
 
     /** Whether there is a fluid, block entity or cracks to draw. */
@@ -500,6 +612,7 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
 
     public static class SlotHolderRenderState extends BlockEntityRenderState {
         Map<ChunkSectionLayer, List<SlotQuad>> mesh = Map.of();
+        boolean meshInChunk;
         final List<SlotEntityDraw> slotEntities = new ArrayList<>();
         @Nullable
         Cracks cracks;
@@ -515,8 +628,12 @@ public class SlotHolderRenderer<T extends SlotHolderEntity>
     static class CachedModel {
         long version = -1;
         int shading = -1;
-        // Replaced when baked again, never changed, since render states hold on to it
-        Map<ChunkSectionLayer, List<SlotQuad>> mesh = Map.of();
+        // Replaced when baked again, never changed, since render states and the chunk builder hold on to it
+        volatile Map<ChunkSectionLayer, List<SlotQuad>> mesh = Map.of();
+        // Whether the chunk draws it, see MiniChunkMesh
+        boolean inChunk;
+        // The models it was baked from. Each resource reload replaces them, and can move every texture in the atlas
+        BlockStateModelSet models;
         // See lightChangesAround
         long lightChanges = -1;
         long lightVersion = -1;

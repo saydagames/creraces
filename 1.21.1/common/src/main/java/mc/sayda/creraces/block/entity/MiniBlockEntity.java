@@ -324,16 +324,16 @@ public class MiniBlockEntity extends SlotHolderEntity implements SlotLight.Lit {
         this.cachedCollisionShape = null;
         this.renderVersion++;
         if (level != null && level.isClientSide()) {
-            redrawNeighbourFluids();
+            redrawMiniNeighbours();
             redrawNeighbours();
         }
     }
 
-    /** Fluids slope toward the slots in neighbouring mini blocks too. */
-    private void redrawNeighbourFluids() {
+    /** Redraws the mini blocks around, whose faces this one may cover and whose fluids slope toward its slots. */
+    private void redrawMiniNeighbours() {
         for (BlockPos pos : BlockPos.betweenClosed(worldPosition.offset(-1, -1, -1), worldPosition.offset(1, 1, 1))) {
             if (!pos.equals(worldPosition) && level.getBlockEntity(pos) instanceof MiniBlockEntity neighbour
-                    && neighbour.holdsFluid()) {
+                    && (pos.distManhattan(worldPosition) == 1 || neighbour.holdsFluid())) {
                 neighbour.renderVersion++;
             }
         }

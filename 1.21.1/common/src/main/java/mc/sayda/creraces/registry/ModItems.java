@@ -31,6 +31,7 @@ import mc.sayda.creraces.item.SpiritCompassItem;
 import mc.sayda.creraces.item.TargetListItem;
 import mc.sayda.creraces.item.ThermometerItem;
 import mc.sayda.creraces.item.TowelItem;
+import mc.sayda.creraces.item.TubItem;
 import mc.sayda.creraces.item.TurretCrateItem;
 import mc.sayda.creraces.item.UmbrellaItem;
 import mc.sayda.creraces.item.currency.DimeItem;
@@ -303,6 +304,12 @@ public class ModItems {
             ModArmorMaterials.YELLOW, ArmorItem.Type.LEGGINGS, ModArmorMaterials.YELLOW_DURABILITY_MULTIPLIER);
     public static final RegistrySupplier<Item> YELLOW_MERMAID_BOOTS = registerMermaidArmor("yellow_mermaid_boots",
             ModArmorMaterials.YELLOW, ArmorItem.Type.BOOTS, ModArmorMaterials.YELLOW_DURABILITY_MULTIPLIER);
+
+    // See TubItem
+    public static final RegistrySupplier<Item> WATER_TUB = ITEMS.register("water_tub",
+            () -> new TubItem(ModArmorMaterials.WATER_TUB, new Item.Properties().stacksTo(1)));
+    public static final RegistrySupplier<Item> EMPTY_TUB = ITEMS.register("empty_tub",
+            () -> new TubItem(ModArmorMaterials.EMPTY_TUB, new Item.Properties().stacksTo(1)));
 
     // Music Discs
     public static final RegistrySupplier<Item> LOFI_WARCRIMES_DISC = ITEMS.register("lofi_warcrimes_disc",

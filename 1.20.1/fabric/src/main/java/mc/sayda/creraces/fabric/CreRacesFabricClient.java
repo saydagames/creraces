@@ -3,6 +3,7 @@ package mc.sayda.creraces.fabric;
 import mc.sayda.creraces.block.FairyStairsBlock;
 import mc.sayda.creraces.client.CreRacesClient;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.MiniChunkMesh;
 import mc.sayda.creraces.item.FairyStairsItem;
 import mc.sayda.creraces.item.SpellGlyphItem;
 import mc.sayda.creraces.item.SpellPageItem;
@@ -27,9 +28,16 @@ public class CreRacesFabricClient implements ClientModInitializer {
     public void onInitializeClient() {
         // After TerraBlender has loaded its config, see CreRacesFabric
         VeilwoodBiomeInjector.init();
-        // Placeholders of large blocks draw their part of it, see LargeChunkMesh
-        ModelLoadingPlugin.register(plugin -> plugin.modifyModelAfterBake().register((model, context) ->
-                model != null && LargeChunkMesh.isPlaceholderModel(context.id()) ? new LargeBlockModel(model) : model));
+        // Large and mini blocks drawn with the chunk, see LargeChunkMesh and MiniChunkMesh
+        ModelLoadingPlugin.register(plugin -> plugin.modifyModelAfterBake().register((model, context) -> {
+            if (model == null) {
+                return null;
+            }
+            if (LargeChunkMesh.isPlaceholderModel(context.id())) {
+                return new LargeBlockModel(model);
+            }
+            return MiniChunkMesh.isPlaceholderModel(context.id()) ? new MiniBlockModel(model) : model;
+        }));
 
         FluidRenderHandlerRegistry.INSTANCE.register(
                 ModFluids.FAIRY_SOURCE.get(),
