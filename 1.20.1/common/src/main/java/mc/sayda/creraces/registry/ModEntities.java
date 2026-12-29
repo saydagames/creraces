@@ -4,25 +4,29 @@ import dev.architectury.registry.level.entity.EntityAttributeRegistry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
-import mc.sayda.creraces.entity.DryadBoatEntity;
 import mc.sayda.creraces.entity.BodyEntity;
+import mc.sayda.creraces.entity.ChalkStrokeEntity;
 import mc.sayda.creraces.entity.CloneEntity;
+import mc.sayda.creraces.entity.DryadBoatEntity;
 import mc.sayda.creraces.entity.DryadChestBoatEntity;
 import mc.sayda.creraces.entity.FeatherProjectile;
+import mc.sayda.creraces.entity.FloatingMoteEntity;
+import mc.sayda.creraces.entity.GoblinTurretEntity;
 import mc.sayda.creraces.entity.PoisonEmitterEntity;
 import mc.sayda.creraces.entity.PoisonEmitterMobileEntity;
 import mc.sayda.creraces.entity.RemainsEntity;
+import mc.sayda.creraces.entity.SlingshotStoneEntity;
 import mc.sayda.creraces.entity.TornadoEntity;
 import mc.sayda.creraces.entity.TrollPillarEntity;
+import mc.sayda.creraces.entity.TurretBulletEntity;
 import mc.sayda.creraces.entity.UndeadRemainsEntity;
 import mc.sayda.creraces.entity.VeilWillowBoatEntity;
-import mc.sayda.creraces.entity.FloatingMoteEntity;
 import mc.sayda.creraces.entity.VeilWillowChestBoatEntity;
 import mc.sayda.creraces.mixin.SpawnPlacementsAccessor;
-import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
+import net.minecraft.world.entity.SpawnPlacements;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 public class ModEntities {
@@ -36,6 +40,36 @@ public class ModEntities {
                     .clientTrackingRange(4)
                     .updateInterval(10)
                     .build("feather_projectile"));
+
+    // Lines never move, so only send the position once. Candles are entity data
+    public static final RegistrySupplier<EntityType<ChalkStrokeEntity>> CHALK_STROKE = ENTITIES.register(
+            "chalk_stroke",
+            () -> EntityType.Builder.<ChalkStrokeEntity>of(ChalkStrokeEntity::new, MobCategory.MISC)
+                    .sized(0.2F, 0.1F)
+                    .clientTrackingRange(8)
+                    .updateInterval(Integer.MAX_VALUE)
+                    .build("chalk_stroke"));
+
+    // Both Goblin turrets, see GoblinTurretEntity.Kind
+    public static final RegistrySupplier<EntityType<GoblinTurretEntity>> GOBLIN_TURRET = turret("goblin_turret");
+    public static final RegistrySupplier<EntityType<GoblinTurretEntity>> GOBLIN_TURRET_ADVANCED =
+            turret("goblin_turret_advanced");
+
+    public static final RegistrySupplier<EntityType<TurretBulletEntity>> TURRET_BULLET = ENTITIES.register(
+            "turret_bullet",
+            () -> EntityType.Builder.<TurretBulletEntity>of(TurretBulletEntity::new, MobCategory.MISC)
+                    .sized(0.2F, 0.2F)
+                    .clientTrackingRange(4)
+                    .updateInterval(10)
+                    .build("turret_bullet"));
+
+    public static final RegistrySupplier<EntityType<SlingshotStoneEntity>> SLINGSHOT_STONE = ENTITIES.register(
+            "slingshot_stone",
+            () -> EntityType.Builder.<SlingshotStoneEntity>of(SlingshotStoneEntity::new, MobCategory.MISC)
+                    .sized(0.25F, 0.25F)
+                    .clientTrackingRange(4)
+                    .updateInterval(10)
+                    .build("slingshot_stone"));
 
     public static final RegistrySupplier<EntityType<TrollPillarEntity>> TROLL_PILLAR = ENTITIES.register(
             "troll_pillar",
@@ -152,7 +186,19 @@ public class ModEntities {
                             .clientTrackingRange(10)
                             .build("veil_willow_chest_boat"));
 
+    private static RegistrySupplier<EntityType<GoblinTurretEntity>> turret(String name) {
+        return ENTITIES.register(name,
+                () -> EntityType.Builder.<GoblinTurretEntity>of(GoblinTurretEntity::new, MobCategory.MISC)
+                        .sized(0.6F, 0.6F)
+                        .clientTrackingRange(8)
+                        .build(name));
+    }
+
     public static void registerAttributes() {
+        EntityAttributeRegistry.register(GOBLIN_TURRET,
+                () -> GoblinTurretEntity.createAttributes(GoblinTurretEntity.Kind.BASIC));
+        EntityAttributeRegistry.register(GOBLIN_TURRET_ADVANCED,
+                () -> GoblinTurretEntity.createAttributes(GoblinTurretEntity.Kind.ADVANCED));
         EntityAttributeRegistry.register(TROLL_PILLAR,
                 TrollPillarEntity::createAttributes);
         EntityAttributeRegistry.register(POISON_EMITTER,
@@ -174,11 +220,9 @@ public class ModEntities {
     }
 
     /**
-     * FLOATING_MOTE spawns naturally (veilwood_forest's ambient spawner list), so it needs a spawn
-     * placement registration like any vanilla mob; NeoForge logs an error on every server start
-     * without one. Goes through SpawnPlacementsAccessor rather than an access widener, see
-     * AxeItemAccessor's use in CreRaces for why. CreRaces calls this from the SETUP event because
-     * FLOATING_MOTE can't be resolved yet while register() runs.
+     * Allows floating motes to spawn anywhere. That's the default, but NeoForge logs an error
+     * without it in 1.21.1. Called in SETUP, since FLOATING_MOTE isn't registered before. See
+     * CreRaces.registerStrippables for why it uses an accessor.
      */
     public static void registerSpawnPlacements() {
         SpawnPlacementsAccessor.creraces$callRegister(FLOATING_MOTE.get(),

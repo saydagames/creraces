@@ -6,9 +6,8 @@ import net.minecraft.world.entity.Pose;
 import javax.annotation.Nullable;
 
 /**
- * Shows one entity in another pose while it is being drawn, without touching its synced pose,
- * which would also resize its hitbox. BodyRenderer uses it so a body doesn't crouch or swim just
- * because its owner does. Entity.getPose answers with the stand-in (see EntityMixin).
+ * Shows an entity in another pose while it's drawn, without changing its real one and thereby its
+ * hitbox. BodyRenderer uses this to not copy the owner's pose. Applied by EntityMixin.
  */
 public final class PoseStandIn {
     @Nullable
@@ -29,7 +28,7 @@ public final class PoseStandIn {
         pose = null;
     }
 
-    /** The pose to show for this entity, or null for its own. */
+    /** Null for the entity's own pose. */
     @Nullable
     public static Pose of(Entity candidate) {
         return candidate == entity ? pose : null;

@@ -5,13 +5,18 @@ import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.chat.Style;
 
 import javax.annotation.Nonnull;
+import java.util.Locale;
+import java.util.regex.MatchResult;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/** Cleans wikitext markup such as [[Page|Title]] and '''bold''' out of fetched docs. */
+/** Removes wikitext like [[Page|Title]], {{Template|Option}} and '''bold''' from fetched docs. */
 public class WikitextUtil {
     private static final Pattern LINK_TITLED = Pattern.compile("\\[\\[[^|]+\\|([^\\]]+)\\]\\]");
     private static final Pattern LINK_SIMPLE = Pattern.compile("\\[\\[([^\\]]+)\\]\\]");
+    /** {{Name|...}} without another template inside, options are in group 1. */
+    private static final Pattern TEMPLATE = Pattern.compile("\\{\\{[^{}|]+\\|([^{}]*)\\}\\}");
+    private static final Pattern NAMED_OPTION = Pattern.compile("^[\\w\\s-]+=");
     private static final Pattern WIKI_BOLD = Pattern.compile("'''");
     private static final Pattern WIKI_ITALIC = Pattern.compile("''");
     private static final Pattern WIKI_LIST = Pattern.compile("(?m)^[\\t ]*\\*[\\t ]+");
@@ -28,40 +33,31 @@ public class WikitextUtil {
     private static final Pattern REMAINING_HTML = Pattern.compile("<[^>]+>");
 
     public static String clean(String wikitext) {
-        if (wikitext == null)
-            return null;
-
-        String cleaned = wikitext;
-
-        // Strip File and Category links entirely
-        cleaned = FILE_OR_CATEGORY.matcher(cleaned).replaceAll("");
-
-        // Replace [[Page|Title]] with Title
+        // Removes File and Category links, [[Page|Title]] becomes Title and [[Page]] becomes Page
+        String cleaned = FILE_OR_CATEGORY.matcher(wikitext).replaceAll("");
         cleaned = LINK_TITLED.matcher(cleaned).replaceAll("$1");
-
-        // Replace [[Page]] with Page
         cleaned = LINK_SIMPLE.matcher(cleaned).replaceAll("$1");
+        cleaned = renderTemplates(cleaned);
 
-        // Convert Wiki bullet points to actual bullets
+        // * becomes an indented grey bullet
         cleaned = WIKI_LIST.matcher(cleaned).replaceAll("  \u00A77\u2022 \u00A7r ");
 
-        // Convert formatting
-        cleaned = WIKI_BOLD.matcher(cleaned).replaceAll("\u00A7l");
-        cleaned = WIKI_ITALIC.matcher(cleaned).replaceAll("\u00A7o");
+        // Bold first, since ''' contains ''
+        cleaned = pairUp(cleaned, WIKI_BOLD, "\u00A7l");
+        cleaned = pairUp(cleaned, WIKI_ITALIC, "\u00A7o");
         cleaned = HTML_BOLD.matcher(cleaned).replaceAll("\u00A7l");
         cleaned = HTML_BOLD_END.matcher(cleaned).replaceAll("\u00A7r");
         cleaned = HTML_ITALIC.matcher(cleaned).replaceAll("\u00A7o");
         cleaned = HTML_ITALIC_END.matcher(cleaned).replaceAll("\u00A7r");
         cleaned = HTML_BR.matcher(cleaned).replaceAll("\n");
 
-        // Process color spans
         Matcher colorMatcher = HTML_SPAN_COLOR.matcher(cleaned);
         StringBuilder sb = new StringBuilder();
         int lastEnd = 0;
         while (colorMatcher.find()) {
             sb.append(cleaned, lastEnd, colorMatcher.start());
-            String hex = colorMatcher.group(1).toLowerCase();
-            // Minecraft hex color format: §x§r§r§g§g§b§b
+            String hex = colorMatcher.group(1).toLowerCase(Locale.ROOT);
+            // Hex colours are \u00A7x and then \u00A7 before each digit
             sb.append("\u00A7x");
             for (char c : hex.toCharArray()) {
                 sb.append("\u00A7").append(c);
@@ -72,19 +68,65 @@ public class WikitextUtil {
         cleaned = sb.toString();
 
         cleaned = HTML_SPAN_END.matcher(cleaned).replaceAll("\u00A7r");
-
-        // Strip remaining HTML tags
         cleaned = REMAINING_HTML.matcher(cleaned).replaceAll("");
 
         return cleaned.trim();
     }
 
     /**
-     * Converts a string with legacy formatting codes (\u00A7) into a Component.
+     * Bold and italic have the same mark for start and end, so they alternate in each line. Closes
+     * open ones at the end of the line, like the wiki.
      */
+    private static String pairUp(String text, Pattern mark, String on) {
+        StringBuilder out = new StringBuilder();
+        String[] lines = text.split("\n", -1);
+        for (int i = 0; i < lines.length; i++) {
+            Matcher marks = mark.matcher(lines[i]);
+            boolean open = false;
+            while (marks.find()) {
+                open = !open;
+                marks.appendReplacement(out, open ? on : "\u00A7r");
+            }
+            marks.appendTail(out);
+            if (open) {
+                out.append("\u00A7r");
+            }
+            if (i < lines.length - 1) {
+                out.append('\n');
+            }
+        }
+        return out.toString();
+    }
+
+    /**
+     * Replaces {{Template|...}} with its last unnamed option, {{Effect|Boiling}} becomes Boiling.
+     * Keeps templates that only have named ones.
+     */
+    private static String renderTemplates(String text) {
+        // Starts with the innermost ones
+        String previous;
+        do {
+            previous = text;
+            text = TEMPLATE.matcher(text).replaceAll(template -> Matcher.quoteReplacement(lastUnnamedOption(template)));
+        } while (!text.equals(previous));
+        return text;
+    }
+
+    private static String lastUnnamedOption(MatchResult template) {
+        String[] options = template.group(1).split("\\|");
+        for (int i = options.length - 1; i >= 0; i--) {
+            String option = options[i].trim();
+            if (!option.isEmpty() && !NAMED_OPTION.matcher(option).find()) {
+                return option;
+            }
+        }
+        return template.group();
+    }
+
+    /** Converts text with \u00A7 codes to a Component. */
     @Nonnull
     public static Component toComponent(String text) {
-        if (text == null || text.isEmpty())
+        if (text.isEmpty())
             return Component.empty();
 
         MutableComponent root = Component.literal("");
@@ -97,7 +139,6 @@ public class WikitextUtil {
             if (c == '\u00A7' && i + 1 < text.length()) {
                 char code = Character.toLowerCase(text.charAt(i + 1));
 
-                // Check for hex: §x§r§r§g§g§b§b
                 if (code == 'x' && i + 13 < text.length()) {
                     boolean isHex = true;
                     StringBuilder hex = new StringBuilder();
@@ -112,19 +153,16 @@ public class WikitextUtil {
                     if (isHex) {
                         try {
                             int colorValue = Integer.parseInt(hex.toString(), 16);
-
-                            // Flush current text with previous style
                             flushBufferedText(root, currentText, currentStyle);
-
                             currentStyle = currentStyle.withColor(colorValue);
                             i += 14;
                             continue;
                         } catch (NumberFormatException ignored) {
+                            // Not a hex colour, keep it as text
                         }
                     }
                 }
 
-                // Flush previous text with previous style
                 flushBufferedText(root, currentText, currentStyle);
 
                 switch (code) {
@@ -150,7 +188,7 @@ public class WikitextUtil {
                     case 'o' -> currentStyle = currentStyle.withItalic(true);
                     case 'k' -> currentStyle = currentStyle.withObfuscated(true);
                     case 'r' -> currentStyle = Style.EMPTY;
-                    default -> currentText.append(c).append(text.charAt(i + 1)); // Just treat as text if unknown
+                    default -> currentText.append(c).append(text.charAt(i + 1)); // unknown codes stay as text
                 }
                 i += 2;
             } else {

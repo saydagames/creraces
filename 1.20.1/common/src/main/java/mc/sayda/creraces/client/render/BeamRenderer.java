@@ -25,21 +25,17 @@ import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
- * Draws beams: held beams along their caster's view every frame, and the short flash of a beam fired
- * once. LevelRendererMixin calls {@link #render} right after entities, into the world's own buffers,
- * so beams are depth tested against terrain, fogged and sorted with other translucent geometry the
- * way a beacon beam is. A beam is a glowing tube as thick as the area it hits, around a brighter
- * core half as wide.
+ * Draws held beams and the short flash of single ones. Called by LevelRendererMixin right after
+ * entities, so beams get depth, fog and sorting like a beacon's.
  */
 @SuppressWarnings("null")
 public final class BeamRenderer {
     private static final ResourceLocation BEAM_TEXTURE = new ResourceLocation("minecraft",
             "textures/entity/beacon_beam.png");
-    /** A held beam that isn't refreshed for this long is dropped; the server resends it every 20 ticks. */
+    /** The server resends held beams every 20 ticks. */
     private static final int HELD_TIMEOUT_TICKS = 50;
-    /** How long a flash stays, fading out. */
     private static final int FLASH_TICKS = 8;
-    /** Beams are drawn from this far in front of the eyes, clear of the caster's face. */
+    /** Keeps the beam out of the caster's face. */
     private static final double START_OFFSET = 0.8;
     private static final int SIDES = 8;
 
@@ -72,7 +68,7 @@ public final class BeamRenderer {
         FLASHES.add(new Flash(start, end, color, radius, now()));
     }
 
-    /** Forgets every beam, for when the player leaves the world. */
+    /** Called when leaving a world. */
     public static void clear() {
         HELD.clear();
         FLASHES.clear();
@@ -83,10 +79,7 @@ public final class BeamRenderer {
         return level != null ? level.getGameTime() : 0;
     }
 
-    /**
-     * @param poseStack its pose is what entities are drawn with at this point of the frame; vertices
-     *                  are given relative to the camera
-     */
+    /** @param poseStack the entity pose, relative to the camera */
     public static void render(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick,
             ClientLevel level) {
         if (HELD.isEmpty() && FLASHES.isEmpty()) {
@@ -101,7 +94,7 @@ public final class BeamRenderer {
             HeldBeam beam = entry.getValue();
             long age = gameTime - beam.refreshedAt();
             if (age < 0 || age > HELD_TIMEOUT_TICKS) {
-                // Its stop never arrived, as when the caster walked out of view range first.
+                // The stop packet never came, the caster may have left view range
                 held.remove();
                 AnimationHandler.setBeamCasting(entry.getKey(), false);
                 continue;
@@ -123,13 +116,14 @@ public final class BeamRenderer {
                 FLASHES.remove(flash);
                 continue;
             }
-            segments.add(new Segment(flash.start(), flash.end(), flash.radius(), flash.color(), 1.0F - age / FLASH_TICKS));
+            segments.add(new Segment(flash.start(), flash.end(), flash.radius(), flash.color(),
+                    1.0F - age / FLASH_TICKS));
         }
 
         if (segments.isEmpty()) {
             return;
         }
-        // Beacon beam scroll. Wrapping at 40 ticks keeps the float small and is seamless, as 40 * 0.2 is whole.
+        // Same scroll as the beacon beam. Repeats after 40 ticks without a jump
         float scroll = Mth.frac(-(Math.floorMod(gameTime, 40L) + partialTick) * 0.2F);
         VertexConsumer consumer = buffers.getBuffer(RenderType.beaconBeam(BEAM_TEXTURE, true));
         Vec3 cam = camera.getPosition();
@@ -143,7 +137,7 @@ public final class BeamRenderer {
         Vec3 axis = segment.end().subtract(segment.eye());
         double fullLength = axis.length();
         if (fullLength <= START_OFFSET) {
-            return; // A wall right in front of the caster's face.
+            return; // Right against a wall
         }
         Vec3 direction = axis.scale(1.0 / fullLength);
         Vec3 start = segment.eye().add(direction.scale(START_OFFSET));
@@ -156,18 +150,15 @@ public final class BeamRenderer {
                 scroll, length);
     }
 
-    /**
-     * A tube of {@link #SIDES} faces from start to end. Each face goes in both windings, so the tube
-     * also shows from inside, as when the caster looks down their own beam.
-     */
+    /** A tube of {@link #SIDES} faces, drawn from both sides so it is visible from inside. */
     private static void tube(VertexConsumer consumer, PoseStack.Pose pose, Vec3 cam, Vec3 start, Vec3 end,
             Vec3 direction, float radius, int color, float alpha, float scroll, float length) {
-        // Two directions across the beam, square to it and to each other.
+        // Two directions perpendicular to the beam
         Vec3 reference = Math.abs(direction.y) < 0.9 ? new Vec3(0, 1, 0) : new Vec3(1, 0, 0);
         Vec3 right = direction.cross(reference).normalize();
         Vec3 up = right.cross(direction).normalize();
         int argb = (Mth.clamp((int) (alpha * 255), 0, 255) << 24) | (color & 0xFFFFFF);
-        // The texture repeats once per beam width along the length.
+        // Repeats once per beam width
         float vStart = scroll;
         float vEnd = scroll + length / (2.0F * Math.max(radius, 0.05F));
 

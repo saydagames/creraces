@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: opens the HUD editor screen. */
+/** S2C: opens the HUD editor. */
 public class OpenHUDEditorPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "open_hud_editor");
 

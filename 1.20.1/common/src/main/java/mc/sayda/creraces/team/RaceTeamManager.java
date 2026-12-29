@@ -24,12 +24,13 @@ import net.minecraft.world.level.saveddata.SavedData;
 import java.util.*;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Race teams on the server: creating and leaving them, invites, ranks and friendly fire. */
+/** Race teams on the server: members, invites, ranks and friendly fire. */
 @SuppressWarnings("null")
 public class RaceTeamManager {
     private static final Map<UUID, RaceTeam> TEAMS = new ConcurrentHashMap<>();
-    private static final Map<UUID, InviteData> PENDING_INVITES = new ConcurrentHashMap<>(); // Invitee -> InviteData
-    // Players kicked while offline; their stale team data is cleared when they next join.
+    // By invited player
+    private static final Map<UUID, InviteData> PENDING_INVITES = new ConcurrentHashMap<>();
+    // Kicked while offline, their team data is cleared on the next join
     private static final Set<UUID> PENDING_REMOVALS = ConcurrentHashMap.newKeySet();
     private static final int INVITE_EXPIRY_TICKS = 1200;
 
@@ -40,7 +41,7 @@ public class RaceTeamManager {
     public static void broadcastUpdate(RaceTeam team, MinecraftServer server) {
         List<TeamUpdatePacket.MemberInfo> memberInfos = new ArrayList<>();
         for (UUID memberId : team.getMembers()) {
-            ServerPlayer member = server.getPlayerList().getPlayer(Objects.requireNonNull(memberId));
+            ServerPlayer member = server.getPlayerList().getPlayer(memberId);
             String name;
             if (member != null) {
                 name = member.getName().getString();
@@ -50,17 +51,13 @@ public class RaceTeamManager {
                         .map(GameProfile::getName)
                         .orElse("Unknown");
             }
-            memberInfos.add(new TeamUpdatePacket.MemberInfo(
-                    memberId,
-                    name,
-                    team.getRole(memberId)));
+            memberInfos.add(new TeamUpdatePacket.MemberInfo(memberId, name, team.getRole(memberId)));
         }
 
-        TeamUpdatePacket pkt = new TeamUpdatePacket(memberInfos,
-                team.isFriendlyFire(), null);
+        TeamUpdatePacket pkt = new TeamUpdatePacket(memberInfos, team.isFriendlyFire(), null);
 
         for (UUID memberId : team.getMembers()) {
-            ServerPlayer member = server.getPlayerList().getPlayer(Objects.requireNonNull(memberId));
+            ServerPlayer member = server.getPlayerList().getPlayer(memberId);
             if (member != null) {
                 BoundaryHandler.sendTeamUpdate(member, pkt);
             }
@@ -129,7 +126,7 @@ public class RaceTeamManager {
 
         public void setRole(UUID uuid, Role role) {
             if (role == Role.LEADER) {
-                // Demote old leader
+                // The old leader becomes an officer
                 memberRoles.put(leader, Role.OFFICER);
                 leader = uuid;
             }
@@ -141,18 +138,17 @@ public class RaceTeamManager {
         }
     }
 
-    public static boolean canHurt(LivingEntity victim,
-            LivingEntity attacker) {
+    public static boolean canHurt(LivingEntity victim, LivingEntity attacker) {
         if (victim == attacker) {
             return true;
         }
 
-        // Use root owner resolution to handle players, tamed animals, and servants
+        // Use the owners of pets and servants
         Player vOwner = CombatUtils.getRootOwner(victim);
         Player aOwner = CombatUtils.getRootOwner(attacker);
 
         if (vOwner != null && aOwner != null) {
-            // Same owner: a player and their own pets or servants never hurt each other.
+            // Players and their own pets or servants
             if (vOwner.getUUID().equals(aOwner.getUUID())) {
                 return false;
             }
@@ -168,17 +164,17 @@ public class RaceTeamManager {
                     RaceTeam team = TEAMS.get(vTeam);
                     return team != null && team.isFriendlyFire();
                 }
-                // Different teams, or either side has none: always hostile.
+                // Different teams, or no team
                 return true;
             }
 
-            // Only reached if a player somehow has no variables.
+            // Only if a player has no variables
             if (vOwner.isAlliedTo(aOwner)) {
                 return false;
             }
         }
 
-        // Fallback when either side has no player owner: a pet never hurts its direct owner.
+        // One of them has no player as owner. Owners still can't hurt their pets
         if (victim instanceof OwnableEntity ownable && ownable.getOwner() == attacker) {
             return false;
         }
@@ -187,7 +183,6 @@ public class RaceTeamManager {
     }
 
     public static RaceTeam createTeam(ServerPlayer leader, String name) {
-        // Force leave current team if any
         leaveTeam(leader);
 
         UUID teamId = UUID.randomUUID();
@@ -198,8 +193,7 @@ public class RaceTeamManager {
         applyTeamToPlayer(leader, team);
         broadcastUpdate(team, leader.getServer());
         save(leader.getServer());
-        leader.sendSystemMessage(
-                Component.translatable("msg.creraces.team.created", finalName));
+        leader.sendSystemMessage(Component.translatable("msg.creraces.team.created", finalName));
         return team;
     }
 
@@ -211,7 +205,6 @@ public class RaceTeamManager {
                 return;
             }
 
-            // Force leave current team if any
             leaveTeam(player);
 
             team.getMembers().add(player.getUUID());
@@ -219,8 +212,7 @@ public class RaceTeamManager {
             applyTeamToPlayer(player, team);
             broadcastUpdate(team, player.getServer());
             save(player.getServer());
-            player.sendSystemMessage(
-                    Component.translatable("msg.creraces.team.joined", team.getName()));
+            player.sendSystemMessage(Component.translatable("msg.creraces.team.joined", team.getName()));
         }
     }
 
@@ -236,18 +228,15 @@ public class RaceTeamManager {
                         TEAMS.remove(teamId);
                     } else {
                         if (team.getLeader().equals(player.getUUID())) {
-                            // Prioritize promoting an OFFICER (excluding the leaving player)
+                            // Officers first, then anyone
                             UUID next = team.getMemberRoles().entrySet().stream()
-                                    .filter(e -> e.getValue() == Role.OFFICER && !e.getKey().equals(player.getUUID()))
+                                    .filter(e -> e.getValue() == Role.OFFICER)
                                     .map(Map.Entry::getKey)
                                     .findFirst()
-                                    .orElseGet(() -> team.getMembers().stream()
-                                            .filter(m -> !m.equals(player.getUUID()))
-                                            .findFirst()
-                                            .orElse(null));
+                                    .orElseGet(() -> team.getMembers().stream().findFirst().orElse(null));
 
                             if (next != null) {
-                                // setLeader first, or setRole would re-add the departing leader as an officer.
+                                // Before setRole, which would add the old leader back as an officer
                                 team.setLeader(next);
                                 team.setRole(next, Role.LEADER);
                             }
@@ -269,6 +258,11 @@ public class RaceTeamManager {
         });
     }
 
+    /** Also works for offline players. */
+    public static Optional<RaceTeam> teamOf(UUID member) {
+        return TEAMS.values().stream().filter(team -> team.getMembers().contains(member)).findFirst();
+    }
+
     public static Optional<RaceTeam> getTeam(UUID teamId) {
         return Optional.ofNullable(TEAMS.get(teamId));
     }
@@ -281,6 +275,11 @@ public class RaceTeamManager {
         Role role = team.getRole(inviter.getUUID());
         if (role != Role.LEADER && role != Role.OFFICER) {
             sendNoPermission(inviter);
+            return;
+        }
+        if (team.getMembers().contains(invitee.getUUID())) {
+            inviter.sendSystemMessage(Component.translatable("msg.creraces.team.already_member",
+                    invitee.getName().getString()));
             return;
         }
 
@@ -331,15 +330,13 @@ public class RaceTeamManager {
             if (current == Role.MEMBER) {
                 team.setRole(targetId, Role.OFFICER);
             } else if (current == Role.OFFICER) {
+                // Also makes the old leader an officer
                 team.setRole(targetId, Role.LEADER);
-                // setRole(LEADER) demotes the acting leader to officer.
             }
             String targetName = onlineNameOr(server, targetId, "Unknown");
             Role newRole = team.getRole(targetId);
-            actor.sendSystemMessage(
-                    Component.translatable("msg.creraces.team.promoted", targetName,
-                            Component
-                                    .translatable("gui.creraces.team.role." + newRole.name().toLowerCase())));
+            actor.sendSystemMessage(Component.translatable("msg.creraces.team.promoted", targetName,
+                    Component.translatable("gui.creraces.team.role." + newRole.name().toLowerCase(Locale.ROOT))));
             broadcastUpdate(team, server);
             save(server);
         });
@@ -358,18 +355,14 @@ public class RaceTeamManager {
             if (current == Role.OFFICER) {
                 team.setRole(targetId, Role.MEMBER);
             } else if (current == Role.LEADER) {
-                // A leader steps down by promoting someone else or leaving.
-                actor.sendSystemMessage(
-                        Objects.requireNonNull(Component
-                                .translatable("msg.creraces.team.cannot_demote_leader")));
+                // Leaders have to promote someone else or leave
+                actor.sendSystemMessage(Component.translatable("msg.creraces.team.cannot_demote_leader"));
                 return;
             }
             String targetName = onlineNameOr(server, targetId, "Unknown");
             Role newRole = team.getRole(targetId);
-            actor.sendSystemMessage(
-                    Component.translatable("msg.creraces.team.demoted", targetName,
-                            Component
-                                    .translatable("gui.creraces.team.role." + newRole.name().toLowerCase())));
+            actor.sendSystemMessage(Component.translatable("msg.creraces.team.demoted", targetName,
+                    Component.translatable("gui.creraces.team.role." + newRole.name().toLowerCase(Locale.ROOT))));
             broadcastUpdate(team, server);
             save(server);
         });
@@ -377,6 +370,9 @@ public class RaceTeamManager {
 
     public static void kickMember(ServerPlayer actor, UUID targetId, MinecraftServer server) {
         getPlayerTeam(actor).ifPresent(team -> {
+            if (!team.getMembers().contains(targetId))
+                return;
+
             Role actorRole = team.getRole(actor.getUUID());
             Role targetRole = team.getRole(targetId);
 
@@ -390,7 +386,7 @@ public class RaceTeamManager {
                 return;
             }
 
-            // Leaving is its own action.
+            // There is a separate action for leaving
             if (actor.getUUID().equals(targetId)) {
                 return;
             }
@@ -401,14 +397,13 @@ public class RaceTeamManager {
             ServerPlayer target = server.getPlayerList().getPlayer(targetId);
             if (target != null) {
                 DataUtils.getVariables(target).ifPresent(vars -> clearTeamData(target, vars));
-                target.sendSystemMessage(Component.translatable("msg.creraces.team.kicked"));
+                target.sendSystemMessage(Component.translatable("msg.creraces.team.kicked", team.getName()));
             } else {
                 PENDING_REMOVALS.add(targetId);
             }
 
             String targetName = target != null ? target.getName().getString() : targetId.toString();
-            actor.sendSystemMessage(Component.translatable("msg.creraces.team.actor_kicked",
-                    targetName));
+            actor.sendSystemMessage(Component.translatable("msg.creraces.team.actor_kicked", targetName));
             broadcastUpdate(team, server);
             save(server);
         });
@@ -417,7 +412,8 @@ public class RaceTeamManager {
     public static void tick(MinecraftServer server) {
         if (server.getTickCount() % 20 == 0) {
             int currentTick = server.getTickCount();
-            PENDING_INVITES.entrySet().removeIf(entry -> currentTick - entry.getValue().timestamp > INVITE_EXPIRY_TICKS);
+            PENDING_INVITES.entrySet().removeIf(entry -> currentTick
+                    - entry.getValue().timestamp > INVITE_EXPIRY_TICKS);
         }
     }
 
@@ -433,10 +429,10 @@ public class RaceTeamManager {
     }
 
     private static void sendNoPermission(ServerPlayer player) {
-        player.sendSystemMessage(Objects.requireNonNull(Component.translatable("msg.creraces.team.no_perm")));
+        player.sendSystemMessage(Component.translatable("msg.creraces.team.no_perm"));
     }
 
-    /** Clears the player's team fields and tells their client they are no longer in a team. */
+    /** Clears the player's team data and syncs it. */
     private static void clearTeamData(ServerPlayer player, IPlayerVariables vars) {
         vars.setTeamId(null);
         vars.setTeamName("");
@@ -463,15 +459,14 @@ public class RaceTeamManager {
         }
     }
 
-    // Persistence: vanilla SavedData stored in <world>/data/creraces_teams.dat.
-
+    // Saved as <world>/data/creraces_teams.dat
     private static final String DATA_ID = "creraces_teams";
 
-    // Holds no state of its own: TEAMS is the source of truth and this is only the handle to mark dirty.
+    // Only for saving, the teams are in TEAMS
     private static Data CURRENT_DATA;
 
     private static class Data extends SavedData {
-        // Teams change through many paths, so every world save writes them instead of each path marking this dirty.
+        // Always save, since teams are changed in many places
         @Override
         public boolean isDirty() {
             return true;
@@ -489,7 +484,7 @@ public class RaceTeamManager {
         }
     }
 
-    /** Marks the data dirty and flushes it immediately rather than waiting for the next autosave. */
+    /** Saves right away and not with the next autosave. */
     public static void save(MinecraftServer server) {
         if (CURRENT_DATA != null) {
             CURRENT_DATA.setDirty();
@@ -498,7 +493,7 @@ public class RaceTeamManager {
     }
 
     public static void load(MinecraftServer server) {
-        // A world without a team file loads nothing, and must not inherit the last world's teams.
+        // Without a file nothing is loaded, so clear the last world's teams
         TEAMS.clear();
         PENDING_INVITES.clear();
         PENDING_REMOVALS.clear();
@@ -540,7 +535,7 @@ public class RaceTeamManager {
             try {
                 PENDING_REMOVALS.add(UUID.fromString(t.getAsString()));
             } catch (IllegalArgumentException e) {
-                // Skip a malformed entry rather than losing the rest.
+                // Skip broken entries
             }
         }
     }
@@ -553,9 +548,8 @@ public class RaceTeamManager {
         UUID id = UUID.fromString(obj.getString("id"));
         String name = obj.getString("name");
         UUID leader = UUID.fromString(obj.getString("leader"));
-        boolean ff = obj.getBoolean("friendlyFire");
         RaceTeam team = new RaceTeam(id, name, leader);
-        team.setFriendlyFire(ff);
+        team.setFriendlyFire(obj.getBoolean("friendlyFire"));
         team.getMembers().clear();
         team.getMemberRoles().clear();
         for (Tag t : obj.getList("members", Tag.TAG_COMPOUND)) {
@@ -571,9 +565,9 @@ public class RaceTeamManager {
         }
         TEAMS.put(id, team);
 
-        // Re-apply teamId/teamName to members who are already online, e.g. after /reload.
+        // Set the team data of members who are already online
         team.getMembers().forEach(memberId -> {
-            ServerPlayer online = server.getPlayerList().getPlayer(Objects.requireNonNull(memberId));
+            ServerPlayer online = server.getPlayerList().getPlayer(memberId);
             if (online != null) applyTeamToPlayer(online, team);
         });
     }

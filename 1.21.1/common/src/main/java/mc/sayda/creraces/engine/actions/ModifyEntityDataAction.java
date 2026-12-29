@@ -14,10 +14,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * Writes a persistent-data "key" on an entity. "operation": set (default) writes "value" (a data
- * value of any type), add and multiply change a number, remove deletes the key.
- */
+/** Changes a "key" in an entity's persistent data. "operation" is set, add, multiply or remove. */
 public class ModifyEntityDataAction implements ActionRegistry.RaceAction {
     private enum Operation { SET, ADD, MULTIPLY, REMOVE }
 
@@ -82,7 +79,8 @@ public class ModifyEntityDataAction implements ActionRegistry.RaceAction {
                     && value.type() != DataValue.DataType.INT && value.type() != DataValue.DataType.DOUBLE) {
                 throw new IllegalArgumentException(operationName + " needs a number value");
             }
-            return new ModifyEntityDataAction(key, operation, value, EntitySelector.fromJson(json, EntitySelector.AUTO));
+            return new ModifyEntityDataAction(key, operation, value,
+                    EntitySelector.fromJson(json, EntitySelector.AUTO));
         });
     }
 }

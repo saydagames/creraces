@@ -7,13 +7,11 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.engine.Comparison;
 import net.minecraft.resources.ResourceLocation;
 
+import javax.annotation.Nullable;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Registry for condition types. The built-in ones live under creraces:, grouped by what they look
- * at; addons register their own under their own namespace with {@link #register}.
- */
+/** Condition types by id. Addons can add their own with {@link #register}. */
 public class ConditionRegistry {
 
     public interface ConditionFactory {
@@ -22,7 +20,7 @@ public class ConditionRegistry {
 
     private static final Map<ResourceLocation, ConditionFactory> REGISTRY = new HashMap<>();
 
-    // An absent condition passes; a broken one fails, so a typo never unlocks an effect.
+    // A missing condition passes, a broken one never does
     static final Condition ALWAYS_TRUE = (player, target, slot, interactPos) -> true;
     static final Condition ALWAYS_FALSE = (player, target, slot, interactPos) -> false;
 
@@ -55,7 +53,8 @@ public class ConditionRegistry {
         }
     }
 
-    /** The optional "condition" member, or null when there is none. */
+    /** Null if there is none. */
+    @Nullable
     public static Condition optional(JsonObject json, String key) {
         return json.has(key) && json.get(key).isJsonObject() ? fromJson(json.getAsJsonObject(key)) : null;
     }
@@ -70,7 +69,7 @@ public class ConditionRegistry {
         return conditions;
     }
 
-    /** Reads "operator"; an unknown one has already been reported, and the condition never passes. */
+    /** Unknown operators never pass, and are already logged. */
     static Comparison operator(JsonObject json) {
         Comparison comparison = Comparison.fromJson(json);
         if (comparison == null) {
@@ -116,5 +115,6 @@ public class ConditionRegistry {
         WorldConditions.register();
         BlockConditions.register();
         EventConditions.register();
+        ServerConditions.register();
     }
 }

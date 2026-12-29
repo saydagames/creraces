@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "running=false": { "model": "creraces:block/runic_control_panel" },
+        "running=true": { "model": "creraces:block/runic_control_panel" }
+    }
+}

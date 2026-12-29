@@ -33,7 +33,7 @@ public class MarkerParticle extends TextureSheetParticle {
     public void tick() {
         super.tick();
         if (!this.removed) {
-            // Loops through the six frames once per six ticks instead of spreading them over the lifetime
+            // Loops through its six frames
             this.setSprite(this.spriteSet.get(this.age % 6 + 1, 6));
         }
     }

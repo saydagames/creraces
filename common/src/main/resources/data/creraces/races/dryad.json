@@ -12,6 +12,13 @@
     "creraces:resource_type": "mana",
     "creraces:gstate": "female",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": { "base": 1, "potential": 2 },
+        "toughness": 2,
+        "crowd_control": { "base": 2, "potential": 3 },
+        "mobility": 1,
+        "utility": 3
+    },
     "creraces:regeneration_multiplier": 1.15,
     "creraces:starting_abilities": [
         "creraces:camouflage",
@@ -129,7 +136,6 @@
                         {
                             "type": "creraces:expand_pocket",
                             "limit": 8,
-                            "door_block": "creraces:dryad_expansion_panel",
                             "door_width": 3,
                             "door_height": 3,
                             "door_depth": 2,
@@ -202,12 +208,5 @@
     ],
     "cosmetics": [{ "type": "creraces:addon", "addon": "dryad_body" }],
     "creraces:wiki_page": "Dryad",
-    "creraces:splash_x": -15,
-    "creraces:splash_y": -3,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 179,
-    "creraces:name_tex_x": 48,
-    "creraces:name_tex_w": 74,
-    "creraces:name_tex_h": 21,
     "creraces:bg_texture": "creraces:textures/screens/selection_earth2_bg.png"
 }

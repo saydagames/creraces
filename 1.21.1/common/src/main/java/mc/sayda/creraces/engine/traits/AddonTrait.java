@@ -20,39 +20,28 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Racial addons, Twilight Lib cosmetics a race puts on. CosmeticIncidents applies them when the
- * race refreshes, and conditional ones are rechecked in tick(). One trait can name several addons,
- * all shown and tinted alike, and a creraces:tint trait on an addon overrides its tint. Several
- * traits can share one addon, such as a tail tinted differently in each form: the addon shows
- * while any of them holds, tinted by the first one that does.
+ * Shows Twilight Lib cosmetics on the player. Applied by CosmeticIncidents, and updated every tick
+ * if there is a condition. When several traits use the same addon, the first one that holds decides
+ * its tint, though a creraces:tint trait overrides it.
  */
 public class AddonTrait implements TraitRegistry.RaceTrait {
     private static final int CONDITION_CHECK_INTERVAL = 5;
 
     private final List<String> addonIds;
-    /** A "#RRGGBB" tint, or a {customization} placeholder holding one. */
+    /** "#RRGGBB" or a {customization}. */
     @Nullable
     private final String tint;
     @Nullable
     private final Condition condition;
-    /**
-     * Config gate: every group needs RACE_ADDONS_ENABLED, and "lore_addons" also needs
-     * LORE_ADDONS_ENABLED. Defaults to "race_addons".
-     */
-    private final String configGroup;
 
-    public AddonTrait(List<String> addonIds, @Nullable String tint, @Nullable Condition condition, String configGroup) {
+    public AddonTrait(List<String> addonIds, @Nullable String tint, @Nullable Condition condition) {
         this.addonIds = List.copyOf(addonIds);
         this.tint = tint;
         this.condition = condition;
-        this.configGroup = configGroup;
     }
 
-    /** Returns false if the config gate for this addon group is disabled. */
     public boolean isEnabled() {
-        if (!CreRacesConfig.RACE_ADDONS_ENABLED.get())
-            return false;
-        return !"lore_addons".equals(configGroup) || CreRacesConfig.LORE_ADDONS_ENABLED.get();
+        return CreRacesConfig.RACE_ADDONS_ENABLED.get();
     }
 
     @Override
@@ -73,9 +62,9 @@ public class AddonTrait implements TraitRegistry.RaceTrait {
         }
     }
 
-    /** Shows or hides one addon and sets its tint; true if anything changed. */
+    /** Returns true if anything changed. */
     private boolean update(Player player, IAddons addons, String addonId) {
-        // Every trait on this addon reaches the same answer, so they never undo each other.
+        // The same for every trait with this addon, so they don't undo each other
         AddonTrait shown = firstShown(player, addonId);
         boolean activeChanges = (shown != null) != addons.getActiveAddons().contains(addonId);
         Integer wantedTint = shown != null ? AddonTints.tintOf(player, addonId) : null;
@@ -93,7 +82,7 @@ public class AddonTrait implements TraitRegistry.RaceTrait {
         return activeChanges || tintChanges;
     }
 
-    /** The first enabled addon trait naming this addon whose condition holds, or null if none does. */
+    /** The first trait for this addon that holds, or null. */
     @Nullable
     private static AddonTrait firstShown(Player player, String addonId) {
         for (TraitRegistry.RaceTrait trait : TraitDispatch.forPlayer(player)) {
@@ -104,7 +93,6 @@ public class AddonTrait implements TraitRegistry.RaceTrait {
         return null;
     }
 
-    /** Whether this trait applies now: its config group is on and its condition holds. */
     public boolean holds(Player player) {
         return isEnabled() && (condition == null || condition.evaluate(player, null, null, null));
     }
@@ -118,10 +106,6 @@ public class AddonTrait implements TraitRegistry.RaceTrait {
         return tint;
     }
 
-    public String getConfigGroup() {
-        return configGroup;
-    }
-
     @Nullable
     public Condition getCondition() {
         return condition;
@@ -130,13 +114,12 @@ public class AddonTrait implements TraitRegistry.RaceTrait {
     public static void register() {
         TraitRegistry.register(CreRaces.id("addon"), json -> {
             String tint = GsonHelper.getNullableString(json, "tint", null);
-            String configGroup = GsonHelper.getAsString(json, "config", "race_addons");
             Condition condition = ConditionRegistry.optional(json, "condition");
-            return new AddonTrait(addonIds(json), tint, condition, configGroup);
+            return new AddonTrait(addonIds(json), tint, condition);
         });
     }
 
-    /** "addon" is one addon id, or a list of them. */
+    /** Takes one addon or a list. */
     static List<String> addonIds(JsonObject json) {
         JsonElement addon = json.get("addon");
         if (addon == null) {

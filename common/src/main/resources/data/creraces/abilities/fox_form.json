@@ -12,7 +12,7 @@
             "type": "creraces:conditional",
             "condition": { "type": "creraces:flag", "flag": "morphed", "value": false },
             "if_true": [
-                { "type": "creraces:morph", "entity_type": "twilight_lib:{color}_fox" },
+                { "type": "creraces:morph", "entity_type": "twilight_lib:gray_fox", "tint": "{fur_tint}" },
                 { "type": "creraces:bind", "slot": "a1", "ability": "creraces:dash", "save_to": "human_a1" },
                 { "type": "creraces:modify_value", "state": "fox_form", "value": 1 },
                 {

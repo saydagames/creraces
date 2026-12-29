@@ -19,7 +19,7 @@ loom {
 }
 
 dependencies {
-    // We depend on fabric loader here to use the fabric @Environment annotations and get the mixin json properties
+    // For the Mixin classes
     modImplementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
     modApi "dev.architectury:architectury:${rootProject.property('1_20_1_architectury_version')}"
     implementation "com.google.code.findbugs:jsr305:3.0.2"
@@ -29,8 +29,9 @@ dependencies {
     modCompileOnly "mezz.jei:jei-1.20.1-common-api:15.2.0.27"
     modCompileOnly("curse.maven:terrablender-563928:6290448") { transitive = false }
     modCompileOnly("curse.maven:curios-309927:6418456") { transitive = false }
-    // The CurseForge mod jar (used at runtime by the loader modules below) only exposes its API
-    // classes as a jar-in-jar bundle Loom can't see at compile time, so compile against the
-    // standalone API artifact instead - same version, plain Mojang-mapped classes, no remapping.
+    // Only the API, since Loom can't compile against the one nested in the JourneyMap jar
     compileOnly "info.journeymap:journeymap-api-common:1.20.1-2.0.0"
+    // Forge's config classes for common code
+    compileOnly group: "fuzs.forgeconfigapiport", name: "forgeconfigapiport-common",
+            version: rootProject.property('1_20_1_forge_config_api_port_version')
 }

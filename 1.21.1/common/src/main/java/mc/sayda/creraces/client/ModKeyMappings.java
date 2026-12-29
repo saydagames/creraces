@@ -7,7 +7,7 @@ import net.minecraft.client.KeyMapping;
 import org.lwjgl.glfw.GLFW;
 
 public class ModKeyMappings {
-    private static final String CATEGORY = "category.creraces.general";
+    private static final String CATEGORY = "key.category.creraces.general";
     private static final int UNBOUND = InputConstants.UNKNOWN.getValue();
 
     public static final KeyMapping SKILL_WHEEL = key("skill_wheel", GLFW.GLFW_KEY_X);
@@ -19,6 +19,7 @@ public class ModKeyMappings {
     public static final KeyMapping MENU_GUI = key("menu_gui", GLFW.GLFW_KEY_I);
     public static final KeyMapping ESSENCE_BELT = key("essence_belt", UNBOUND);
     public static final KeyMapping WAYPOINT_TOGGLE = key("waypoint_toggle", UNBOUND);
+    public static final KeyMapping OPEN_SPELLBOOK = key("open_spellbook", UNBOUND);
 
     public static KeyMapping forSlot(AbilitySlot slot) {
         return switch (slot) {
@@ -30,7 +31,7 @@ public class ModKeyMappings {
         };
     }
 
-    /** A bit per ability slot ordinal whose key is bound, so race selection can fill those slots too. */
+    /** One bit per ability slot with a bound key, for filling slots at race selection. */
     public static int boundAbilitySlots() {
         int bound = 0;
         for (AbilitySlot slot : AbilitySlot.values()) {
@@ -55,5 +56,6 @@ public class ModKeyMappings {
         KeyMappingRegistry.register(MENU_GUI);
         KeyMappingRegistry.register(ESSENCE_BELT);
         KeyMappingRegistry.register(WAYPOINT_TOGGLE);
+        KeyMappingRegistry.register(OPEN_SPELLBOOK);
     }
 }

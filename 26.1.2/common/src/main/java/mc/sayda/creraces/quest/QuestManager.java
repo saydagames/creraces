@@ -1,0 +1,129 @@
+package mc.sayda.creraces.quest;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import dev.architectury.utils.GameInstance;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.network.SyncQuestsPacket;
+import mc.sayda.creraces.util.GsonHelper;
+import net.minecraft.network.chat.Component;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.packs.resources.ResourceManager;
+import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
+import net.minecraft.util.profiling.ProfilerFiller;
+
+import javax.annotation.Nonnull;
+import java.util.ArrayList;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+
+/** Loads quests from data/<namespace>/quests/ and syncs them. */
+public class QuestManager extends SimplePreparableReloadListener<Map<Identifier, JsonElement>> {
+    private static final String FOLDER = "quests";
+    private static volatile Map<Identifier, JsonElement> lastRawData = new HashMap<>();
+
+    public static SyncQuestsPacket createSyncPacket() {
+        Map<Identifier, String> data = new HashMap<>();
+        lastRawData.forEach((id, element) -> data.put(id, element.toString()));
+        return new SyncQuestsPacket(data);
+    }
+
+    @Override
+    @Nonnull
+    protected Map<Identifier, JsonElement> prepare(@Nonnull ResourceManager resourceManager,
+            @Nonnull ProfilerFiller profiler) {
+        CreRaces.LOGGER.info("QuestManager: Preparing data reload...");
+        return GsonHelper.getJsonFiles(resourceManager, FOLDER);
+    }
+
+    @Override
+    protected void apply(@Nonnull Map<Identifier, JsonElement> data, @Nonnull ResourceManager resourceManager,
+            @Nonnull ProfilerFiller profiler) {
+        CreRaces.LOGGER.info("QuestManager: Applying data reload ({} files found)", data.size());
+        lastRawData = data;
+        syncFromServer(data);
+
+        MinecraftServer server = GameInstance.getServer();
+        if (server != null) {
+            SyncQuestsPacket pkt = createSyncPacket();
+            for (ServerPlayer player : server.getPlayerList().getPlayers()) {
+                BoundaryHandler.syncQuestsToPlayer(player, pkt);
+            }
+        }
+    }
+
+    /** On the server after a reload, on clients when synced. */
+    public static void syncFromServer(Map<Identifier, JsonElement> data) {
+        List<Quest> quests = new ArrayList<>();
+
+        for (Map.Entry<Identifier, JsonElement> entry : data.entrySet()) {
+            Identifier id = entry.getKey();
+            if (!entry.getValue().isJsonObject()) continue;
+            try {
+                JsonObject json = entry.getValue().getAsJsonObject();
+
+                int tier = GsonHelper.getAsInt(json, "tier", 1);
+                String nameStr = GsonHelper.getAsString(json, "name", id.getPath());
+                String descStr = GsonHelper.getAsString(json, "description", "");
+                int durationDays = GsonHelper.getAsInt(json, "duration_days", 1);
+
+                Quest.Objective objective = parseObjective(id, json.getAsJsonObject("objective"));
+                if (objective == null) {
+                    CreRaces.LOGGER.error("Quest {} has an invalid or missing objective; skipping.", id);
+                    continue;
+                }
+
+                Quest quest = new Quest.Builder(id)
+                        .tier(tier)
+                        .name(Component.translatable(nameStr))
+                        .description(Component.translatable(descStr))
+                        .durationDays(durationDays)
+                        .objective(objective)
+                        .build();
+
+                quests.add(quest);
+            } catch (Exception e) {
+                // Skip broken quests, malformed JSON can throw all kinds of exceptions
+                CreRaces.LOGGER.error("Failed to load quest {}: ", id, e);
+            }
+        }
+
+        QuestRegistry.replaceAll(quests);
+        CreRaces.LOGGER.info("Loaded {} quests.", quests.size());
+    }
+
+    private static Quest.Objective parseObjective(Identifier questId, JsonObject obj) {
+        if (obj == null) return null;
+        String type = GsonHelper.getAsString(obj, "type", "");
+        String targetStr = GsonHelper.getAsString(obj, "target", "");
+        int count = GsonHelper.getAsInt(obj, "count", 1);
+        Quest.TargetRef target = Quest.TargetRef.parse(targetStr);
+        if (target.id == null) {
+            CreRaces.LOGGER.error("Quest {} objective has an invalid target: {}", questId, targetStr);
+            return null;
+        }
+
+        return switch (type) {
+            case "kill_entity" -> new Quest.KillEntityObjective(
+                    target.isTag ? null : target.id,
+                    target.isTag ? Quest.entityTag(target.id) : null,
+                    count);
+            case "mine_block" -> new Quest.MineBlockObjective(
+                    target.isTag ? null : target.id,
+                    target.isTag ? Quest.blockTag(target.id) : null,
+                    count);
+            case "collect_item" -> new Quest.CollectItemObjective(
+                    target.isTag ? null : target.id,
+                    target.isTag ? Quest.itemTag(target.id) : null,
+                    count);
+            default -> {
+                CreRaces.LOGGER.error("Quest {} has unknown objective type: {}", questId, type);
+                yield null;
+            }
+        };
+    }
+}

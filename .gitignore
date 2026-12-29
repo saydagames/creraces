@@ -28,6 +28,7 @@ desktop.ini
 
 # Game tests stay local
 */fabric/src/gametest/
+*/fabric/gametest.gradle
 */forge/src/gametest/
 */neoforge/src/gametest/
 
@@ -41,9 +42,15 @@ desktop.ini
 !/README.md
 *.txt
 !common/src/main/resources/META-INF/licenses/*.txt
+!common/src/main/resources/data/creraces/origins_bridge/materials/license.txt
 *.py
 *.ps1
 
 # Jars, except the Gradle wrapper
 *.jar
 !gradle/wrapper/gradle-wrapper.jar
+!26.1.2/gradle/wrapper/gradle-wrapper.jar
+
+# Local backups of code before large rewrites
+.backup/
+*.log

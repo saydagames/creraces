@@ -54,7 +54,7 @@ public class DryadExpansionPanelBlock extends Block {
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
             BlockHitResult hit) {
-        // Nothing to do yet; consuming the click stops held items from being used on the panel.
+        // Keeps held items from being used on the panel
         return InteractionResult.SUCCESS;
     }
 }

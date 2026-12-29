@@ -11,7 +11,8 @@ import net.minecraft.core.particles.SimpleParticleType;
 public class PoisonEmitterParticle extends TextureSheetParticle {
     private final SpriteSet spriteSet;
 
-    protected PoisonEmitterParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz, SpriteSet spriteSet) {
+    protected PoisonEmitterParticle(ClientLevel level, double x, double y, double z, double vx, double vy, double vz,
+            SpriteSet spriteSet) {
         super(level, x, y, z);
         this.spriteSet = spriteSet;
         this.setSize(0.2f, 0.2f);
@@ -44,7 +45,8 @@ public class PoisonEmitterParticle extends TextureSheetParticle {
         }
 
         @Override
-        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z, double xSpeed, double ySpeed, double zSpeed) {
+        public Particle createParticle(SimpleParticleType type, ClientLevel level, double x, double y, double z,
+                double xSpeed, double ySpeed, double zSpeed) {
             return new PoisonEmitterParticle(level, x, y, z, xSpeed, ySpeed, zSpeed, this.spriteSet);
         }
     }

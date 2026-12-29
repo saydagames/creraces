@@ -12,7 +12,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** S2C: a player's variables, sent to that player and to everyone tracking them. */
+/** S2C: a player's variables, for them and everyone tracking them. */
 public class SyncIncidentPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_incident");
 

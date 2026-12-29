@@ -1,0 +1,20 @@
+package mc.sayda.creraces.registry;
+
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.damagesource.DamageType;
+
+public class ModDamageTags {
+    public static final TagKey<DamageType> IS_PHYSICAL = TagKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath("creraces", "is_physical"));
+    public static final TagKey<DamageType> IS_MAGIC = TagKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath("creraces", "is_magic"));
+    public static final TagKey<DamageType> IS_TRUE = TagKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath("creraces", "is_true"));
+    public static final TagKey<DamageType> CANNOT_CRITICALLY_STRIKE = TagKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath("creraces", "cannot_critically_strike"));
+    /** Mobs killed by it drop cooked loot, as if burning. */
+    public static final TagKey<DamageType> SMELTS_LOOT = TagKey.create(Registries.DAMAGE_TYPE,
+            Identifier.fromNamespaceAndPath("creraces", "smelts_loot"));
+}

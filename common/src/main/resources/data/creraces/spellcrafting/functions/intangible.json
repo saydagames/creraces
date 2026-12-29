@@ -1,0 +1,6 @@
+{
+    "name": "spellcraft.creraces.function.intangible",
+    "timed": true,
+    "target": "area",
+    "actions": [{ "type": "creraces:phase_blocks", "duration": "$(duration_ticks)", "exclude": "$(blacklisted_blocks)" }]
+}

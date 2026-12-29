@@ -15,11 +15,11 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Puts the caster to sleep where they stand, without a bed, optionally setting their spawn there first. */
+/** Puts the caster to sleep without a bed. Can set their spawn. */
 public class SleepAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("sleep");
 
-    /** Tells the sleep mixins to skip their bed checks for this sleep; removed again when the player wakes. */
+    /** Makes the sleep mixins skip their checks for a bed. Removed on waking up. */
     private static final String FORCE_SLEEP_TAG = "creraces_force_sleep";
 
     private final boolean setSpawn;
@@ -36,7 +36,7 @@ public class SleepAction implements ActionRegistry.RaceAction {
         }
 
         BlockPos pos = player.blockPosition();
-        // Set before tagging: the mixins also cancel respawn changes while the tag is present.
+        // Before the tag, or the mixins would cancel it
         if (setSpawn && player instanceof ServerPlayer serverPlayer) {
             serverPlayer.setRespawnPosition(player.level().dimension(), pos, player.getYRot(), true, true);
         }
@@ -44,7 +44,7 @@ public class SleepAction implements ActionRegistry.RaceAction {
         player.addTag(FORCE_SLEEP_TAG);
         Either<Player.BedSleepingProblem, Unit> result = player.startSleepInBed(pos);
         if (result.left().isPresent()) {
-            // No sleep started, so nothing will ever clear the tag if it stays.
+            // Didn't fall asleep, so nothing else removes it
             player.removeTag(FORCE_SLEEP_TAG);
             Component message = result.left().get().getMessage();
             if (message != null) {

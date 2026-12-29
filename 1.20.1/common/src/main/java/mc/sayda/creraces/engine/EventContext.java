@@ -8,10 +8,9 @@ import javax.annotation.Nullable;
 import java.util.function.Supplier;
 
 /**
- * What happened to trigger the actions that are running: the damage of an on_hurt, the item of an
- * on_item_pickup, and so on. Traits set it around their conditions and actions; event: values and
- * the damage_type / event_item / event_ability conditions read it. Kept per thread rather than
- * passed through every action, and delayed actions capture it so they still see their event.
+ * The event that triggered the running actions, such as the damage for on_hurt or the item for
+ * on_item_pickup. Set by traits and read by event: values and event conditions. Delayed actions
+ * keep a copy.
  */
 public record EventContext(float damage, @Nullable DamageSource damageSource, ItemStack item,
         @Nullable ResourceLocation ability, float fallDistance) {
@@ -40,7 +39,7 @@ public record EventContext(float damage, @Nullable DamageSource damageSource, It
         return new EventContext(0, null, ItemStack.EMPTY, null, distance);
     }
 
-    /** Runs {@code body} with this context, restoring the previous one afterwards. */
+    /** Runs {@code body} with this event, then restores the previous one. */
     public <T> T call(Supplier<T> body) {
         EventContext previous = CURRENT.get();
         CURRENT.set(this);

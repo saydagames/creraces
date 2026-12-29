@@ -1,0 +1,26 @@
+{
+  "parent": "creraces:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:saddle"
+    },
+    "title": {
+      "translate": "advancements.creraces.public_transport.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.public_transport.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "carried": {
+      "trigger": "creraces:race_event",
+      "conditions": {
+        "event": "public_transport"
+      }
+    }
+  }
+}

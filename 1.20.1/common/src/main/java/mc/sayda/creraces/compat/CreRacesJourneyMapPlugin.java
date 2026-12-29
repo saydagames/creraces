@@ -17,18 +17,13 @@ import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 
 /**
- * Mirrors kitsune gate waypoints into JourneyMap, replacing this mod's HUD markers while JourneyMap
- * is present (see WaypointStore.shouldRenderHud). Only JourneyMap's own annotation scan loads this
- * class; nothing in the mod references it, so it never classloads without JourneyMap installed.
- *
- * Sync is one-way from the mod's client-side store. Waypoints are pushed as non-persistent and
- * diffed against JourneyMap's current set every time, and the group is looked up (or recreated)
- * on each sync rather than cached, because JourneyMap reloads its world data on its own schedule
- * and may drop either. WaypointStore re-runs the sync periodically so this settles on its own.
+ * Shows kitsune gates as JourneyMap waypoints instead of on the HUD (see
+ * WaypointStore.shouldRenderHud). Only JourneyMap may load this class.
+ * <p>JourneyMap can drop waypoints and groups when it loads its own data, so WaypointStore runs the
+ * sync every few seconds. Nothing is saved in JourneyMap.
  */
 @JourneyMapPlugin(apiVersion = "2.0.0")
 public class CreRacesJourneyMapPlugin implements IClientPlugin {
@@ -36,9 +31,7 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
     private static final String GROUP_NAME = "Gate Waypoints";
     private static final String ID_KEY = "creraces_id";
     private static final int STALE_COLOR = 0x888888;
-    /** The torii bell item texture, the same art the HUD marker draws. */
-    private static final ResourceLocation GATE_ICON = Objects
-            .requireNonNull(ResourceLocation.tryParse(MOD_ID + ":textures/item/tori_bell.png"));
+    private static final ResourceLocation GATE_ICON = CreRaces.id("textures/item/tori_bell.png");
     private static final int GATE_ICON_SIZE = 16;
 
     private IClientAPI api;
@@ -60,8 +53,7 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
         try {
             syncUnsafe(waypoints);
         } catch (Exception e) {
-            // Never let a JourneyMap-side failure reach the caller - WaypointStore invokes this
-            // synchronously from the client tick.
+            // Called from the client tick, don't let JourneyMap crash the game
             CreRaces.LOGGER.error("Failed to sync gate waypoints to JourneyMap", e);
         }
     }
@@ -72,8 +64,7 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
         }
         WaypointGroup group = resolveGroup();
 
-        // Match by our own id first, then by position, so a waypoint whose custom data was lost
-        // is adopted instead of duplicated.
+        // Match by id, then by position in case the custom data was lost
         Map<String, journeymap.api.v2.common.waypoint.Waypoint> byId = new HashMap<>();
         Map<String, journeymap.api.v2.common.waypoint.Waypoint> byPlace = new HashMap<>();
         for (journeymap.api.v2.common.waypoint.Waypoint existing : api.getWaypoints(MOD_ID)) {
@@ -99,7 +90,6 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
             if (created) {
                 jmWp = WaypointFactory.createWaypoint(MOD_ID, wp.pos(), wp.name(),
                         ResourceKey.create(Registries.DIMENSION, dimId), false);
-                // 1.21.1's JourneyMap API names this setIconResourceLoctaion (sic)
                 jmWp.setIconIdentifier(GATE_ICON);
                 jmWp.setIconTextureSize(GATE_ICON_SIZE, GATE_ICON_SIZE);
             }
@@ -120,13 +110,10 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
         }
     }
 
-    /**
-     * Brings one JourneyMap waypoint in line with the gate it mirrors. Returns whether anything
-     * changed, so an unchanged waypoint is not re-saved on every periodic sync.
-     */
+    /** Returns whether anything changed, so unchanged waypoints aren't saved again. */
     private static boolean apply(journeymap.api.v2.common.waypoint.Waypoint jmWp, Waypoint wp) {
         boolean stale = wp.isStale();
-        String name = stale ? wp.name() + " (gone)" : wp.name();
+        String name = wp.displayName();
         int rgb = stale ? STALE_COLOR : wp.color() & 0xFFFFFF;
         boolean changed = false;
 
@@ -152,9 +139,8 @@ public class CreRacesJourneyMapPlugin implements IClientPlugin {
     }
 
     /**
-     * Looks the group up fresh every time; recreates it if JourneyMap no longer knows it. Like the
-     * waypoints it is never saved: the first sync can run before JourneyMap has loaded its saved
-     * groups, so a saved group would gain a duplicate on every boot.
+     * Finds or creates the group. It isn't saved, since a sync before JourneyMap has loaded its
+     * groups would add another one each time.
      */
     private WaypointGroup resolveGroup() {
         WaypointGroup found = api.getWaypointGroupByName(MOD_ID, GROUP_NAME);

@@ -10,6 +10,8 @@ import dev.architectury.event.events.common.LifecycleEvent;
 import dev.architectury.event.events.common.PlayerEvent;
 import dev.architectury.event.events.common.TickEvent;
 import mc.sayda.creraces.ability.AbilityManager;
+import mc.sayda.creraces.ability.HexRecipeManager;
+import mc.sayda.creraces.block.LevitationShaft;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
@@ -21,22 +23,29 @@ import mc.sayda.creraces.engine.GlideTracker;
 import mc.sayda.creraces.engine.ProjectileHooks;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.TraitRegistry;
+import mc.sayda.creraces.engine.traits.EntitySetTrait;
+import mc.sayda.creraces.faith.Believers;
 import mc.sayda.creraces.global.GlobalDispatcher;
+import mc.sayda.creraces.item.OmamoriItem;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.power.ItemPowerManager;
+import mc.sayda.creraces.power.ItemPowerTracker;
 import mc.sayda.creraces.quest.QuestManager;
 import mc.sayda.creraces.quest.QuestSessionRegistry;
 import mc.sayda.creraces.quest.QuestTracker;
 import mc.sayda.creraces.race.AttributeIncidents;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceIncidents;
+import mc.sayda.creraces.race.RaceInventories;
 import mc.sayda.creraces.race.RaceManager;
 import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.race.ResourceTicker;
 import mc.sayda.creraces.race.SocialPassivesEvent;
 import mc.sayda.creraces.registry.ModAttributes;
-import mc.sayda.creraces.registry.ModEnchantments;
 import mc.sayda.creraces.registry.ModItems;
 import mc.sayda.creraces.registry.ModMobEffects;
+import mc.sayda.creraces.registry.ModTriggers;
+import mc.sayda.creraces.spellcraft.SpellcraftingManager;
 import mc.sayda.creraces.team.RaceTeamManager;
 import mc.sayda.creraces.territory.FactionLeaderManager;
 import mc.sayda.creraces.territory.TerritoryManager;
@@ -46,20 +55,20 @@ import mc.sayda.creraces.util.PocketManager;
 import mc.sayda.creraces.util.ReturnPoint;
 import mc.sayda.creraces.util.Scheduler;
 import mc.sayda.creraces.villager.GuildReceptionistOfferSync;
+import mc.sayda.creraces.worldgen.FairyRealmTrees;
 import mc.sayda.creraces.worldgen.ModWorldgen;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.network.protocol.game.ClientboundInitializeBorderPacket;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.InteractionHand;
+import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.monster.AbstractIllager;
@@ -68,20 +77,16 @@ import net.minecraft.world.entity.npc.Villager;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.border.WorldBorder;
 import org.slf4j.Logger;
 
-/**
- * Hooks the game's events (logins, deaths, ticks, clicks, hits, dimension changes) and hands them
- * to races, traits and abilities.
- */
+import javax.annotation.Nullable;
+
+/** Listens to the game's events and passes them on to races, traits and abilities. */
 public class IncidentResolver {
     private static final Logger LOGGER = LogUtils.getLogger();
-    private static final ResourceKey<Level> FAIRY_REALM =
-            ResourceKey.create(Registries.DIMENSION, ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "fairy_realm"));
 
     public static void init() {
         registerPlayerEvents();
@@ -92,20 +97,34 @@ public class IncidentResolver {
 
     private static void registerPlayerEvents() {
         PlayerEvent.PLAYER_JOIN.register(IncidentResolver::onIncidentBegin);
-        PlayerEvent.PLAYER_CLONE.register((oldPlayer, newPlayer, wonGame) -> onIncidentClone(oldPlayer, newPlayer, !wonGame));
+        PlayerEvent.PLAYER_CLONE.register((oldPlayer, newPlayer, wonGame) ->
+                onIncidentClone(oldPlayer, newPlayer, !wonGame));
         PlayerEvent.CHANGE_DIMENSION.register(IncidentResolver::onIncidentTransition);
         PlayerEvent.PLAYER_RESPAWN.register((player, conqueredEnd, removalReason) -> onRespawn(player));
-        // A swing at an entity: clones that copy attacks swing too. Fires before the hit, while the
-        // attack meter still holds the swing's charge.
+        // Clones that copy attacks swing too. Fires before the hit, while the attack meter is still charged.
         PlayerEvent.ATTACK_ENTITY.register((player, level, target, hand, hit) -> {
             if (!level.isClientSide()) {
                 CloneManager.copyAttack(player);
             }
             return EventResult.pass();
         });
+        PlayerEvent.PICKUP_ITEM_PRE.register((player, itemEntity, stack) -> {
+            LivingEntity thrower = itemEntity.getOwner() instanceof LivingEntity living ? living : null;
+            for (TraitRegistry.RaceTrait trait : TraitDispatch.forPlayer(player)) {
+                if (trait.cancelsPickup(player, stack, thrower)) {
+                    return EventResult.interruptFalse();
+                }
+            }
+            return EventResult.pass();
+        });
+        BlockEvent.BREAK.register((level, pos, state, player, experience) -> {
+            ItemStack tool = player.getMainHandItem();
+            TraitDispatch.runVoid("onBlockBreak", player, trait -> trait.onBlockBreak(player, pos, tool));
+            return EventResult.pass();
+        });
         PlayerEvent.PICKUP_ITEM_POST.register((player, itemEntity, stack) -> {
             if (player instanceof ServerPlayer sp) {
-                onIncidentPickup(sp, stack);
+                onIncidentPickup(sp, stack, itemEntity.getOwner() instanceof LivingEntity living ? living : null);
             }
         });
 
@@ -144,7 +163,7 @@ public class IncidentResolver {
             QuestSessionRegistry.clearAll();
             FactionLeaderManager.clear();
             PocketManager.onServerStop();
-            ModWorldgen.onServerStop();
+            FairyRealmTrees.onServerStop();
         });
     }
 
@@ -171,18 +190,20 @@ public class IncidentResolver {
                 onIncidentVictory(sp, entity);
             }
             GlobalDispatcher.onLivingDeath(entity, source);
+            EntitySetTrait.forget(entity);
             return EventResult.pass();
         });
 
+        // Both clicks are reported before vanilla turns spectators away.
         InteractionEvent.RIGHT_CLICK_ITEM.register((player, hand) -> {
-            if (player instanceof ServerPlayer sp) {
+            if (player instanceof ServerPlayer sp && !sp.isSpectator()) {
                 return onIncidentInteraction(sp, hand);
             }
             return CompoundEventResult.<ItemStack>pass();
         });
 
         InteractionEvent.RIGHT_CLICK_BLOCK.register((player, hand, pos, direction) -> {
-            if (player instanceof ServerPlayer sp) {
+            if (player instanceof ServerPlayer sp && !sp.isSpectator()) {
                 return onIncidentBlockInteraction(sp, hand, pos);
             }
             return EventResult.pass();
@@ -202,15 +223,33 @@ public class IncidentResolver {
             return EventResult.pass();
         });
 
-        // Guild Receptionist trade offers are injected here rather than in Villager's own
-        // trade list registration, since vanilla only ever activates 2 trades per level -
-        // syncing on interaction guarantees all 5 tiers are present the moment a player opens
-        // the trade GUI, regardless of the villager's current level.
         InteractionEvent.INTERACT_ENTITY.register((player, entity, hand) -> {
+            // Checked first, or a villager would open its trades instead.
+            ItemStack charm = player.getItemInHand(hand);
+            if (charm.is(ModItems.OMAMORI.get()) && entity instanceof LivingEntity mob
+                    && mob.getType().is(Believers.TAG)) {
+                if (player instanceof ServerPlayer sp) {
+                    OmamoriItem.offer(sp, mob, charm);
+                }
+                return EventResult.interruptTrue();
+            }
+            // Vanilla unlocks two trades per level, the receptionist should always show all five.
             if (player instanceof ServerPlayer && entity instanceof Villager villager) {
                 GuildReceptionistOfferSync.sync(villager);
             }
-            // Main hand only: the click comes through once per hand.
+            // The player clicked on has a say too (creraces:on_interacted_with).
+            if (player instanceof ServerPlayer && hand == InteractionHand.MAIN_HAND
+                    && entity instanceof Player clicked) {
+                ItemStack held = player.getItemInHand(hand);
+                boolean cancel = false;
+                for (TraitRegistry.RaceTrait trait : TraitDispatch.forPlayer(clicked)) {
+                    cancel |= trait.onInteractedWith(clicked, player, held);
+                }
+                if (cancel) {
+                    return EventResult.interruptFalse();
+                }
+            }
+            // The click comes through once per hand
             if (player instanceof ServerPlayer sp && hand == InteractionHand.MAIN_HAND
                     && entity instanceof LivingEntity target) {
                 return onIncidentEntityInteraction(sp, target);
@@ -220,7 +259,7 @@ public class IncidentResolver {
     }
 
     private static boolean isFairyRealm(ResourceKey<Level> dimension) {
-        return dimension.location().equals(FAIRY_REALM.location());
+        return dimension.equals(ModWorldgen.FAIRY_REALM);
     }
 
     private static boolean isPlayerLocked(ServerPlayer player) {
@@ -284,10 +323,7 @@ public class IncidentResolver {
         return EventResult.pass();
     }
 
-    /**
-     * A hit landed on the victim. Called from LivingEntityMixin once vanilla has applied the damage, so hits
-     * stopped by invulnerability frames or a shield never get here.
-     */
+    /** Called from LivingEntityMixin after the damage is applied, so blocked hits never get here. */
     public static void onHitLanded(LivingEntity victim, DamageSource source, float amount) {
         if (source.getEntity() instanceof ServerPlayer player) {
             onIncidentAttack(player, victim, source, amount);
@@ -301,7 +337,7 @@ public class IncidentResolver {
             return;
         }
 
-        // PlayerMixin cancels attacks from locked players too; this is the second line of defence
+        // PlayerMixin already cancels attacks from locked players, this catches the rest
         if (isPlayerLocked(player)) {
             return;
         }
@@ -314,7 +350,7 @@ public class IncidentResolver {
         }
     }
 
-    /** Runs before respawning resets the player's data, so on_death still sees their resources and states. */
+    /** Runs before the respawn resets the player's data. */
     private static void onIncidentDeath(ServerPlayer player, DamageSource source) {
         TraitDispatch.runVoid("onIncidentDeath", player, trait -> trait.onDeath(player, source));
         Race race = DataUtils.getVariables(player).map(vars -> RaceRegistry.get(vars.getRace())).orElse(null);
@@ -327,47 +363,39 @@ public class IncidentResolver {
         QuestTracker.onPlayerKill(killer, victim);
         TraitDispatch.runVoid("onIncidentVictory", killer, trait -> trait.onKill(killer, victim));
 
-        if (CreRacesConfig.COIN_DROP_ENABLED.get() && victim instanceof AbstractIllager) {
-            var taxingEnchant = ModEnchantments.get(killer.level(), ModEnchantments.TAXING);
-            int taxingLevel = taxingEnchant != null
-                    ? EnchantmentHelper.getEnchantmentLevel(taxingEnchant, killer)
-                    : 0;
-
-            float chance = 0.2f + (0.2f * taxingLevel);
-            if (killer.getRandom().nextFloat() < chance) {
-                // 20% chance for a Dime, 80% for a Penny (within the successful drop)
-                Item coin = killer.getRandom().nextFloat() < 0.2f
-                        ? ModItems.DIME.get()
-                        : ModItems.PENNY.get();
-
-                victim.spawnAtLocation(new ItemStack(coin));
-            }
+        // Illagers carry a little coin. Taxing works on loot drops instead, see TaxingDrops.
+        if (CreRacesConfig.COIN_DROP_ENABLED.get() && victim instanceof AbstractIllager
+                && killer.getRandom().nextFloat() < 0.2f) {
+            // A Dime one time in five, otherwise a Penny.
+            Item coin = killer.getRandom().nextFloat() < 0.2f ? ModItems.DIME.get() : ModItems.PENNY.get();
+            victim.spawnAtLocation(new ItemStack(coin));
         }
     }
 
-    private static void onIncidentPickup(ServerPlayer player, ItemStack stack) {
-        QuestTracker.onItemPickup(player, stack);
-        TraitDispatch.runVoid("onIncidentPickup", player, trait -> trait.onItemPickup(player, stack));
+    private static void onIncidentPickup(ServerPlayer player, ItemStack stack, @Nullable LivingEntity thrower) {
+        QuestTracker.recheckCollectProgress(player);
+        TraitDispatch.runVoid("onIncidentPickup", player, trait -> trait.onItemPickup(player, stack, thrower));
     }
 
     private static void onIncidentBegin(ServerPlayer player) {
         AttributeIncidents.eikiJudgment(player);
 
-        // Applies team removals for players kicked while offline (onClientRequestedSync repeats this)
+        // Kicked from a team while offline
         RaceTeamManager.handlePlayerJoin(player);
 
         // Race elements have to be re-applied on every login
         RaceIncidents.refreshPlayer(player);
+        // Also on login, for races chosen before the advancement existed
+        DataUtils.getVariables(player).filter(vars -> vars.hasChosenRace())
+                .ifPresent(vars -> ModTriggers.RACE_CHOSEN.trigger(player, vars.getRace().toString()));
 
-        // refreshPlayer just re-applied the race's base scale, which would undo the fairy realm's
-        // full-scale override for a player logging back in there
+        // refreshPlayer just set the race's own scale, but everyone is full size in the fairy realm
         if (isFairyRealm(player.level().dimension())) {
             // CHANGE_DIMENSION doesn't fire on a direct login, and the client needs ~20 ticks to load in
             prepareFairyRealm(player, player.serverLevel(), 20);
             applyFairyRealmScale(player);
         }
-        // Other players learn about this one, and this one about them, as they come into each
-        // other's view: see EntityMixin.creraces$syncToNewViewer.
+        // Other players are synced in EntityMixin.creraces$syncToNewViewer
     }
 
     public static void onClientRequestedSync(ServerPlayer player) {
@@ -376,35 +404,48 @@ public class IncidentResolver {
 
         BoundaryHandler.syncRacesToPlayer(player, RaceManager.createSyncPacket());
         BoundaryHandler.syncAbilitiesToPlayer(player, AbilityManager.createSyncPacket());
+        BoundaryHandler.syncItemPowersToPlayer(player, ItemPowerManager.createSyncPacket());
         BoundaryHandler.syncQuestsToPlayer(player, QuestManager.createSyncPacket());
+        BoundaryHandler.syncSpellcraftingToPlayer(player, SpellcraftingManager.createSyncPacket());
+        BoundaryHandler.syncResearchRecipesToPlayer(player, HexRecipeManager.createSyncPacket());
+        BoundaryHandler.sendMiniRules(player);
 
-        // Offline kicks and other pending team changes
         RaceTeamManager.handlePlayerJoin(player);
     }
 
-    private static void onIncidentTransition(ServerPlayer player, ResourceKey<Level> oldLevel, ResourceKey<Level> newLevel) {
+    private static void onIncidentTransition(ServerPlayer player, ResourceKey<Level> oldLevel,
+            ResourceKey<Level> newLevel) {
         BoundaryHandler.resyncVariables(player, player);
         ReturnPoint.forgetUnlessIn(player, newLevel);
 
         if (isFairyRealm(newLevel)) {
-            ServerLevel fairyLevel = player.server.getLevel(FAIRY_REALM);
+            ServerLevel fairyLevel = player.server.getLevel(ModWorldgen.FAIRY_REALM);
             if (fairyLevel != null) {
-                // CHANGE_DIMENSION fires before the client finishes loading the new level, so the
-                // border broadcast from setSize() misses them; a short delay lets it land.
+                // Vanilla sends the overworld's border after this event, so the realm's follows two ticks later
                 prepareFairyRealm(player, fairyLevel, 2);
             }
             applyFairyRealmScale(player);
         } else if (isFairyRealm(oldLevel)) {
             RaceIncidents.refreshPlayer(player);
+        } else {
+            DataUtils.getVariables(player).ifPresent(vars -> {
+                Race race = RaceRegistry.get(vars.getRace());
+                if (race != null && (race.hasDimensionScale(oldLevel) || race.hasDimensionScale(newLevel))) {
+                    RaceIncidents.applyScaleWithDimensionOverride(player, race);
+                }
+            });
         }
     }
 
-    /** Places the island trees on first entry and sends the realm's world border straight to the player. */
+    /** Grows the realm's missing trees and sends its world border to the player. */
     private static void prepareFairyRealm(ServerPlayer player, ServerLevel fairyLevel, int borderDelayTicks) {
-        ModWorldgen.placeFairyTreeIfNeeded(fairyLevel);
-        ModWorldgen.placeSeasonalTreesIfNeeded(fairyLevel);
+        FairyRealmTrees.growAll(fairyLevel);
 
+        // Vanilla copies the overworld's border to every other level, so this is set again each time
         WorldBorder border = fairyLevel.getWorldBorder();
+        border.setCenter(0, 0);
+        border.setSize(CreRacesConfig.FAIRY_REALM_BORDER_SIZE.get());
+        border.setWarningBlocks(20);
         Scheduler.delay(borderDelayTicks, () -> {
             if (player.isRemoved() || player.connection == null) return;
             player.connection.send(new ClientboundInitializeBorderPacket(border));
@@ -421,12 +462,12 @@ public class IncidentResolver {
     }
 
     private static void onIncidentClone(ServerPlayer oldPlayer, ServerPlayer newPlayer, boolean wasDeath) {
-        LOGGER.debug("IncidentResolver: onIncidentClone (wasDeath: {})", wasDeath);
+        RaceInventories.of(oldPlayer).moveTo(RaceInventories.of(newPlayer));
         DataUtils.getVariables(oldPlayer).ifPresent(oldVars -> {
-            LOGGER.debug("IncidentResolver: Found oldVars. Race: {}", oldVars.getRace());
             DataUtils.getVariables(newPlayer).ifPresent(newVars -> {
                 newVars.deserialize(oldVars.serialize());
-                LOGGER.debug("IncidentResolver: Copied oldVars to newVars. New Race: {}", newVars.getRace());
+                LOGGER.debug("Copied {}'s variables to their new player entity (race {}, death: {})",
+                        newPlayer.getScoreboardName(), newVars.getRace(), wasDeath);
 
                 if (wasDeath) {
                     newVars.resetOnDeath();
@@ -448,6 +489,8 @@ public class IncidentResolver {
 
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             ResourceTicker.tick(player);
+            ItemPowerTracker.tick(player);
+            LevitationShaft.tick(player);
             if (player.tickCount % 300 == 0) {
                 QuestTracker.tickQuests(player);
             }
@@ -457,13 +500,14 @@ public class IncidentResolver {
         }
 
         Scheduler.tick();
+        FairyRealmTrees.tick();
         GlideTracker.tick(server);
         RaceTeamManager.tick(server);
         TerritoryManager.get().tick(server);
         ChannelingManager.tick(server);
     }
 
-    /** Keeps a player who hasn't picked a race yet invulnerable and stunned, refreshed every tick. */
+    /** Keeps a player without a race invulnerable and stunned. */
     private static void holdUntilRaceChosen(ServerPlayer player) {
         DataUtils.getVariables(player).ifPresent(vars -> {
             if (vars.hasChosenRace()) {
@@ -490,20 +534,16 @@ public class IncidentResolver {
             vars.setRage(0);
             vars.setGrit(0);
 
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race != null && race.traits() != null) {
-                for (TraitRegistry.RaceTrait trait : race.traits()) {
-                    trait.onRespawn(player);
-                }
-            }
+            TraitDispatch.runVoid("onRespawn", player, trait -> trait.onRespawn(player));
 
+            Race race = RaceRegistry.get(vars.getRace());
             if (race != null && player.getRespawnPosition() == null) {
                 teleportToRaceRespawn(player, race);
             }
         });
     }
 
-    /** Races can define a default respawn point, used when the player has no bed or anchor spawn set. */
+    /** Sends the player to their race's spawn point if they have no bed or anchor. */
     private static void teleportToRaceRespawn(ServerPlayer player, Race race) {
         double[] pos = race.respawnPos();
         if (pos == null || pos.length < 3) {
@@ -511,9 +551,10 @@ public class IncidentResolver {
         }
         ServerLevel targetLevel = player.serverLevel();
         if (race.respawnDimension() != null) {
-            ServerLevel dimLevel = player.server.getLevel(ResourceKey.create(Registries.DIMENSION, race.respawnDimension()));
+            ServerLevel dimLevel = player.server.getLevel(ResourceKey.create(Registries.DIMENSION,
+                    race.respawnDimension()));
             if (dimLevel != null) targetLevel = dimLevel;
         }
-        player.teleportTo(targetLevel, pos[0], pos[1], pos[2], player.getYRot(), player.getXRot());
+        RaceIncidents.teleportToRaceSpot(player, targetLevel, pos[0], pos[1], pos[2]);
     }
 }

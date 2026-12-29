@@ -19,23 +19,19 @@ import javax.annotation.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
-/**
- * Shared plumbing for {@link SourceTrackedEffect}s. The applier's UUID is written to the target's
- * persistent data under {@link SourceTrackedEffect#SOURCE_KEY} when the effect is applied
- * (ApplyEffectAction, the poison emitters).
- */
+/** Damage for {@link SourceTrackedEffect}s. */
 @SuppressWarnings("null")
 final class SourcedEffectDamage {
     private SourcedEffectDamage() {
     }
 
-    /** The recorded applier, or null if none was recorded or it is no longer loaded. */
+    /** Null if there is no source or it isn't loaded. */
     @Nullable
     static Entity findSource(LivingEntity target) {
         return findSource(target, SourceTrackedEffect.SOURCE_KEY);
     }
 
-    /** The applier recorded under {@code key}, or null if none was recorded or it is no longer loaded. */
+    /** Null if there is no source or it isn't loaded. */
     @Nullable
     static Entity findSource(LivingEntity target, String key) {
         if (!(target instanceof IPersistentDataAccessor accessor) || !(target.level() instanceof ServerLevel level))
@@ -50,7 +46,6 @@ final class SourcedEffectDamage {
         }
     }
 
-    /** The source's Ability Power, or 0 when it has none. */
     static double abilityPowerOf(@Nullable Entity source) {
         if (!(source instanceof LivingEntity living))
             return 0.0;
@@ -60,14 +55,14 @@ final class SourcedEffectDamage {
         try {
             return living.getAttributeValue(abilityPower);
         } catch (IllegalArgumentException missingAttribute) {
-            // Only players are given Ability Power, so a mob source has none.
+            // Only players have Ability Power
             return 0.0;
         }
     }
 
     /**
-     * Hurts the target with a creraces damage type, credited to the source. Runs under DamageGuard so
-     * a damage tick doesn't fire the source's on-hit traits. Does nothing if the damage type isn't loaded.
+     * Damages the target with the source as the attacker. Uses DamageGuard to not trigger on-hit
+     * traits. Does nothing if the damage type is missing.
      */
     static void hurt(LivingEntity target, String damageTypePath, @Nullable Entity source, float amount) {
         ResourceKey<DamageType> key = ResourceKey.create(Registries.DAMAGE_TYPE,

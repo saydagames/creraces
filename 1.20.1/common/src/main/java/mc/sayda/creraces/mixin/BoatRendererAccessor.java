@@ -11,7 +11,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Map;
 
-/** Exposes BoatRenderer.boatResources so a single-texture boat skin can swap the OAK-slot entry. */
+/** For replacing the OAK boat's texture. */
 @Mixin(BoatRenderer.class)
 public interface BoatRendererAccessor {
     @Accessor("boatResources")

@@ -1,17 +1,17 @@
 {
     "type": "creraces:fairy_realm",
     "generator": {
-        "type": "creraces:fairy_realm",
-        "settings": "minecraft:overworld",
+        "type": "minecraft:noise",
+        "settings": "creraces:fairy_realm",
         "biome_source": {
             "type": "creraces:fairy_realm_biomes",
             "center": "creraces:fairy_tree",
-            "spring": "creraces:fairy_realm_spring",
-            "summer": "creraces:fairy_realm_summer",
-            "winter": "creraces:fairy_realm_winter",
-            "autumn": "creraces:fairy_realm_autumn",
-            "river": "minecraft:river",
-            "frozen_river": "minecraft:frozen_river"
+            "spring": "creraces:spring_forest",
+            "summer": "creraces:summer_forest",
+            "winter": "creraces:winter_forest",
+            "autumn": "creraces:autumn_forest",
+            "river": "creraces:river",
+            "frozen_river": "creraces:frozen_river"
         }
     }
 }

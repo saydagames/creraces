@@ -26,14 +26,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Gives an entity one "effect" or a list of "effects" ({effect, duration, amplifier}). A duration
- * of -1 is infinite. "increment_amplifier" stacks on top of an effect already present.
+ * Gives an entity one "effect" or a list of "effects". A duration of -1 is infinite, and
+ * "increment_amplifier" adds to an existing effect. Instant effects ignore the duration.
  */
 @SuppressWarnings("null")
 public class ApplyEffectAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("apply_effect");
 
-    /** One effect to apply; shared with the keep_effect trait. */
+    /** Also used by the keep_effect trait. */
     public record EffectData(MobEffect effect, ScalingValue duration, ScalingValue amplifier) {
         public static EffectData fromJson(JsonObject json) {
             ResourceLocation effectId = ResourceLocation.tryParse(GsonHelper.getAsString(json, "effect"));
@@ -45,7 +45,7 @@ public class ApplyEffectAction implements ActionRegistry.RaceAction {
                     ScalingValue.fromJson(json, "amplifier", 0.0));
         }
 
-        /** "effects" when present, else the single effect described by the object itself. */
+        /** Reads "effects", or the object itself as a single effect. */
         public static List<EffectData> listFromJson(JsonObject json) {
             List<EffectData> effects = new ArrayList<>();
             if (json.has("effects") && json.get("effects").isJsonArray()) {
@@ -117,17 +117,28 @@ public class ApplyEffectAction implements ActionRegistry.RaceAction {
             amplifier += existing.getAmplifier() + 1;
         }
 
-        if (data.effect() instanceof SourceTrackedEffect tracked) {
+        MobEffectInstance instance = new MobEffectInstance(data.effect(), duration, amplifier, ambient,
+                visible, showIcon);
+        MobEffect effect = data.effect();
+        if (effect.isInstantenous()) {
+            // Instant effects would run every tick, so apply them once like a splash potion
+            if (subject.canBeAffected(instance)) {
+                effect.applyInstantenousEffect(player, player, subject, amplifier, 1.0);
+            }
+            return;
+        }
+
+        if (effect instanceof SourceTrackedEffect tracked) {
             recordSource(player, subject, tracked);
         }
-        subject.addEffect(new MobEffectInstance(data.effect(), duration, amplifier, ambient, visible, showIcon));
+        subject.addEffect(instance);
     }
 
     private static void recordSource(Player player, LivingEntity entity, SourceTrackedEffect effect) {
         if (entity instanceof IPersistentDataAccessor accessor) {
             accessor.creraces$getPersistentData().putString(effect.sourceKey(), player.getUUID().toString());
         }
-        // A charmed player's client steers them, so it needs the source straight away.
+        // The client steers charmed players, so it needs the source
         if (entity instanceof ServerPlayer target) {
             BoundaryHandler.resyncVariables(target, target);
         }

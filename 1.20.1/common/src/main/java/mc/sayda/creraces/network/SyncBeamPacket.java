@@ -14,8 +14,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * S2C: a beam to draw. A held beam follows its caster's view until stopped, and comes again every
- * second while it lasts; a flash is a beam fired once, shown briefly where it was fired.
+ * S2C: a beam to draw. Held beams follow the caster's view until stopped and are sent again every
+ * second. A flash shows once, where it was fired.
  */
 public class SyncBeamPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_beam");
@@ -49,7 +49,7 @@ public class SyncBeamPacket {
         this.pierceBlocks = pierceBlocks;
     }
 
-    /** A held beam: {@code length} along the player's view turned by {@code yaw} and {@code pitch}. */
+    /** Points along the player's view, turned by {@code yaw} and {@code pitch}. */
     public static SyncBeamPacket held(UUID playerId, int color, float radius, float length, float yaw, float pitch,
             boolean pierceBlocks) {
         return new SyncBeamPacket(Kind.HELD, playerId, Vec3.ZERO, Vec3.ZERO, color, radius, length, yaw, pitch,
@@ -60,7 +60,7 @@ public class SyncBeamPacket {
         return new SyncBeamPacket(Kind.STOP, playerId, Vec3.ZERO, Vec3.ZERO, 0, 0, 0, 0, 0, false);
     }
 
-    /** A beam fired once from {@code start} to {@code end}. */
+    /** From {@code start} to {@code end}, shown once. */
     public static SyncBeamPacket flash(Vec3 start, Vec3 end, int color, float radius) {
         return new SyncBeamPacket(Kind.FLASH, new UUID(0, 0), start, end, color, radius, 0, 0, 0, false);
     }

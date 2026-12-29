@@ -18,16 +18,15 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Mermaid armor materials, one registry entry per colour: since 1.21 an ArmorMaterial is a
- * registered record. Durability isn't part of the material any more; each piece sets it through
- * Item.Properties.durability(), as vanilla's per-slot base times the material's multiplier.
+ * Mermaid armor materials, one per colour. ArmorMaterial has no durability in 1.21, ModItems sets
+ * it with durabilityFor().
  */
 public class ModArmorMaterials {
 
     public static final DeferredRegister<ArmorMaterial> ARMOR_MATERIALS =
             DeferredRegister.create(CreRaces.MODID, Registries.ARMOR_MATERIAL);
 
-    /** Vanilla's per-slot durability base, matching the old HEALTH_PER_SLOT constant. */
+    /** Vanilla's base durability per slot. */
     private static final Map<ArmorItem.Type, Integer> HEALTH_PER_SLOT = new EnumMap<>(ArmorItem.Type.class);
     static {
         HEALTH_PER_SLOT.put(ArmorItem.Type.BOOTS, 13);
@@ -50,7 +49,7 @@ public class ModArmorMaterials {
     public static final RegistrySupplier<ArmorMaterial> YELLOW = ARMOR_MATERIALS.register("yellow_mermaidarmor",
             () -> build(1, 3, 5, 2, 25, SoundEvents.ARMOR_EQUIP_GOLD, 0.0F, 0.0F, "yellow_mermaidarmor"));
 
-    /** Defense values are given boots/leggings/chestplate/helmet, matching the old slotProtections order. */
+    /** In the order boots, leggings, chestplate, helmet. */
     private static ArmorMaterial build(int boots, int leggings, int chestplate, int helmet, int enchantmentValue,
             Holder<SoundEvent> equipSound,
             float toughness, float knockbackResistance, String layerName) {
@@ -71,7 +70,7 @@ public class ModArmorMaterials {
                 knockbackResistance);
     }
 
-    /** Total durability for a slot, replacing the old ArmorMaterial.getDurabilityForType. */
+    /** Durability of a piece. */
     public static int durabilityFor(ArmorItem.Type type, int multiplier) {
         return HEALTH_PER_SLOT.getOrDefault(type, 13) * multiplier;
     }

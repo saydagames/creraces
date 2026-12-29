@@ -10,17 +10,16 @@ import net.minecraft.world.level.biome.Climate;
 import java.util.stream.Stream;
 
 /**
- * Assigns the season biomes to four quadrants split on block coordinates.
- * River/moat corridors are detected via {@link FairyRealmChunkGenerator#isWater} so the
- * biome assignment always agrees with where the chunk generator actually places water.
+ * Biomes of the fairy realm, one season for each quarter. Uses {@link FairyRealmTerrain}, to match
+ * the terrain.
  *
- *   Island center         -> center (fairy_tree)
- *   NE (x>=0, z<0)        -> spring  (fairy_realm_spring, a cherry grove)
- *   SE (x>=0, z>=0)       -> summer  (fairy_realm_summer, a forest)
- *   NW (x<0,  z<0)        -> winter  (fairy_realm_winter, a snowy taiga)
- *   SW (x<0,  z>=0)       -> autumn  (fairy_realm_autumn, a forest with orange leaves)
+ *   Island      fairy_tree
+ *   North-east  spring_forest (cherry grove)
+ *   South-east  summer_forest (forest)
+ *   North-west  winter_forest (snowy taiga)
+ *   South-west  autumn_forest (oaks in autumn colours)
  *
- * Water zones in the winter quadrant (NW) return frozen_river; elsewhere river.
+ * Water is river, or frozen_river on the winter side.
  */
 public class FairyRealmBiomeSource extends BiomeSource {
 
@@ -45,8 +44,7 @@ public class FairyRealmBiomeSource extends BiomeSource {
     );
 
     public FairyRealmBiomeSource(Holder<Biome> center, Holder<Biome> spring, Holder<Biome> summer,
-                                  Holder<Biome> winter, Holder<Biome> autumn,
-                                  Holder<Biome> river, Holder<Biome> frozenRiver) {
+            Holder<Biome> winter, Holder<Biome> autumn, Holder<Biome> river, Holder<Biome> frozenRiver) {
         this.center = center;
         this.spring = spring;
         this.summer = summer;
@@ -68,23 +66,23 @@ public class FairyRealmBiomeSource extends BiomeSource {
 
     @Override
     public Holder<Biome> getNoiseBiome(int x, int y, int z, Climate.Sampler sampler) {
-        // Biome coords are 1/4 of block coords
-        int bx = x << 2;
-        int bz = z << 2;
+        // The middle of the 4 block wide cell
+        int bx = (x << 2) + 2;
+        int bz = (z << 2) + 2;
 
-        if (FairyRealmChunkGenerator.isIsland(bx, bz)) {
+        if (FairyRealmTerrain.isIsland(bx, bz)) {
             return center;
         }
 
-        // Use the same geometry as the chunk generator so biomes match actual water placement
-        if (FairyRealmChunkGenerator.isWater(bx, bz)) {
-            return (bx < 0 && bz < 0) ? frozenRiver : river;
+        FairyRealmTerrain.Season season = FairyRealmTerrain.seasonAt(bx, bz);
+        if (FairyRealmTerrain.isWater(bx, bz)) {
+            return season == FairyRealmTerrain.Season.WINTER ? frozenRiver : river;
         }
-
-        // Seasonal quadrant assignment
-        if (bx >= 0 && bz < 0) return spring;   // NE
-        if (bx >= 0)            return summer;   // SE
-        if (bz < 0)             return winter;   // NW
-        return autumn;                            // SW
+        return switch (season) {
+            case SPRING -> spring;
+            case SUMMER -> summer;
+            case WINTER -> winter;
+            case AUTUMN -> autumn;
+        };
     }
 }

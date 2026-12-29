@@ -1,0 +1,78 @@
+package mc.sayda.creraces.engine.actions;
+
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.engine.ActionRegistry;
+import mc.sayda.creraces.engine.AreaShape;
+import mc.sayda.creraces.registry.ModGameRules;
+import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.BlockItem;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.block.state.BlockState;
+
+import javax.annotation.Nullable;
+
+/**
+ * Smelts blocks and dropped items in an area. Blocks only change if the result is also a block,
+ * such as sand to glass. Changing blocks needs the race_griefing game rule.
+ */
+@SuppressWarnings("null")
+public class SmeltBlocksAction implements ActionRegistry.RaceAction {
+    private final AreaShape area;
+
+    private SmeltBlocksAction(AreaShape area) {
+        this.area = area;
+    }
+
+    @Override
+    public boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
+            @Nullable BlockPos interactPos) {
+        if (!(player.level() instanceof ServerLevel level)) {
+            return true;
+        }
+        AreaShape.Placed placed = area.place(player, target, slot, interactPos, CreRacesConfig.AOE_MAX_RADIUS.get());
+        if (placed == null) {
+            return false;
+        }
+        boolean smeltedAny = false;
+        boolean griefing = ModGameRules.allowsRaceGriefing(level);
+        if (griefing) {
+            for (BlockPos pos : placed.blocks()) {
+                BlockState state = level.getBlockState(pos);
+                if (state.isAir() || state.hasBlockEntity()) {
+                    continue;
+                }
+                ItemStack result = SmeltItemAction.smelted(new ItemStack(state.getBlock()), level);
+                if (result.getItem() instanceof BlockItem smeltedBlock) {
+                    level.setBlockAndUpdate(pos, smeltedBlock.getBlock().defaultBlockState());
+                    smeltedAny = true;
+                }
+            }
+        }
+        // A dot's bounds are too small, so use the whole blocks
+        for (ItemEntity item : level.getEntitiesOfClass(ItemEntity.class, placed.bounds().inflate(1),
+                item -> placed.contains(item.position()))) {
+            ItemStack result = SmeltItemAction.smelted(item.getItem(), level);
+            if (!result.isEmpty()) {
+                int count = Math.min(result.getCount() * item.getItem().getCount(), result.getMaxStackSize());
+                item.setItem(result.copyWithCount(count));
+                smeltedAny = true;
+            }
+        }
+        if (!griefing && !smeltedAny) {
+            player.sendOverlayMessage(Component.translatable("msg.creraces.race_griefing_disabled"));
+        }
+        return smeltedAny;
+    }
+
+    public static void register() {
+        ActionRegistry.register(CreRaces.id("smelt_blocks"), json ->
+                new SmeltBlocksAction(AreaShape.fromJson(json, 3.0)));
+    }
+}

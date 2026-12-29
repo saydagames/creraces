@@ -12,7 +12,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.function.Supplier;
 
-/** S2C: plays the totem-style item activation animation on the client. */
+/** S2C: plays the item animation of totems. */
 public class ShowItemAnimationPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "show_item_animation");
 

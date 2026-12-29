@@ -15,9 +15,8 @@ import net.minecraft.world.level.levelgen.structure.pools.StructureTemplatePool;
 import java.util.Optional;
 
 /**
- * Jigsaw structure that places with Y=0 at (worldSurface - surfaceOffset).
- * Set surfaceOffset=3 when the NBT ground layer is at local Y=3 so the
- * grass aligns with terrain instead of floating 3 blocks above it.
+ * A jigsaw structure moved down by "surface_offset" blocks. JigsawPlacement already puts it one
+ * block into the ground, so grass at y=2 in the template needs an offset of 1.
  */
 public class SurfaceOffsetJigsawStructure extends Structure {
 

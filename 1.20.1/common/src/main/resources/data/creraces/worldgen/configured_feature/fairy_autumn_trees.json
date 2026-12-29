@@ -1,0 +1,12 @@
+{
+    "type": "minecraft:random_selector",
+    "config": {
+        "default": "creraces:fairy_autumn_oak",
+        "features": [
+            {
+                "chance": 0.3,
+                "feature": "creraces:fairy_autumn_fancy_oak"
+            }
+        ]
+    }
+}

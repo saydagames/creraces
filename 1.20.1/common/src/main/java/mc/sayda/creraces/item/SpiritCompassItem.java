@@ -18,10 +18,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * A lodestone-style needle. Sneak-ringing a finished torii bell while holding one binds it to
- * that gate. Right-clicking reads out the current binding without changing it. The needle spins
- * while unbound or while the holder is in a different dimension than the bound gate, and
- * otherwise points at it.
+ * A compass to a torii gate. Sneak-ring a finished bell to bind it, right-click to read it. Spins
+ * if unbound or in another dimension.
  */
 public class SpiritCompassItem extends Item {
     private static final String TAG_HAS_TARGET = "HasTarget";
@@ -34,7 +32,7 @@ public class SpiritCompassItem extends Item {
         super(properties);
     }
 
-    /** Binds this stack to a gate. Called from the torii bell on a sneak-ring. */
+    /** Called by the torii bell. */
     public static void bindTo(ItemStack stack, Level level, BlockPos pos) {
         CompoundTag tag = stack.getOrCreateTag();
         tag.putInt(TAG_X, pos.getX());
@@ -44,12 +42,9 @@ public class SpiritCompassItem extends Item {
         tag.putBoolean(TAG_HAS_TARGET, true);
     }
 
-    /**
-     * Model predicate value for the needle, 0.0-1.0, on vanilla's compass scale: 0 is straight
-     * ahead and 0.25 is to the right.
-     */
+    /** From 0 to 1 as for vanilla's compass: 0 is ahead and 0.25 to the right. */
     public static float needleAngle(ItemStack stack, @Nullable Level level, @Nullable Entity holder) {
-        // A compass in an item frame has no holder, so it reads the frame's facing, as vanilla does.
+        // Item frames use their own facing, like vanilla
         Entity entity = holder != null ? holder : stack.getEntityRepresentation();
         if (entity == null) {
             return 0f;
@@ -62,7 +57,7 @@ public class SpiritCompassItem extends Item {
         }
         double dx = tag.getInt(TAG_X) + 0.5 - entity.getX();
         double dz = tag.getInt(TAG_Z) + 0.5 - entity.getZ();
-        // atan2 measures from east while yaw 0 faces south, hence the quarter turn
+        // atan2 starts at east and yaw at south, hence the quarter turn
         double bearing = Math.atan2(dz, dx) / (Math.PI * 2) - 0.25;
         double facing = entity.getVisualRotationYInDegrees() / 360.0;
         return Mth.positiveModulo((float) (bearing - facing), 1.0F);
@@ -74,7 +69,7 @@ public class SpiritCompassItem extends Item {
         return tag != null && tag.getBoolean(TAG_HAS_TARGET);
     }
 
-    /** Read-only: prints the current binding to the action bar without changing it. */
+    /** Shows what the compass is bound to. */
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
@@ -91,7 +86,8 @@ public class SpiritCompassItem extends Item {
             tooltip.add(Component.translatable("item.creraces.spirit_compass.tracking",
                     tag.getInt(TAG_X), tag.getInt(TAG_Y), tag.getInt(TAG_Z))
                     .withStyle(ChatFormatting.GRAY));
-            tooltip.add(Component.translatable("item.creraces.spirit_compass.tracking_dim", tag.getString(TAG_DIMENSION))
+            tooltip.add(Component.translatable("item.creraces.spirit_compass.tracking_dim",
+                    tag.getString(TAG_DIMENSION))
                     .withStyle(ChatFormatting.DARK_GRAY));
         } else {
             tooltip.add(Component.translatable("item.creraces.spirit_compass.unbound")

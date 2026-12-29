@@ -7,13 +7,7 @@ import net.minecraft.world.item.ItemStack;
 
 import java.util.Optional;
 
-/**
- * Isolates all direct references to Trinkets' API in their own class, so the class is only ever
- * loaded (and TrinketsApi resolved) when Trinkets is confirmed present. Referencing TrinketsApi
- * directly from CreRacesFabric's beltFinder lambda would throw NoClassDefFoundError as soon as the
- * lambda ran on a Trinkets-less install, since nothing else in that class forced Trinkets to be a
- * hard dependency.
- */
+/** Finds an Essence Belt in a Trinkets slot. Only load this class if Trinkets is installed. */
 public class TrinketsBeltCompat {
     public static Optional<ItemStack> findBelt(Player player) {
         return TrinketsApi.getTrinketComponent(player)

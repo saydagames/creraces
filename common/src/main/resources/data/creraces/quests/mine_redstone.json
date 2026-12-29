@@ -5,7 +5,7 @@
   "duration_days": 4,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:redstone_ore",
+    "target": "#c:ores/redstone",
     "count": 24
   }
 }

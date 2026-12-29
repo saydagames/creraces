@@ -15,11 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Matches entities against a list of entity ids and/or #tags, e.g. a global handler's
- * whitelist/blacklist. An empty matcher matches nothing, so a blacklist can be checked
- * unconditionally and an empty/missing whitelist can be treated as "allow all" by the caller.
- */
+/** Matches entities against a list of ids and #tags. Empty lists match nothing. */
 public final class EntityMatcher {
     private static final EntityMatcher EMPTY = new EntityMatcher(Set.of(), List.of());
 

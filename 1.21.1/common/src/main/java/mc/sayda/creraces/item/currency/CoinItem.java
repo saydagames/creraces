@@ -18,8 +18,8 @@ import javax.annotation.Nonnull;
 import java.util.List;
 
 /**
- * A coin that cashes itself in: using one adds its value to the player's coin balance, and a
- * stack of more than one is cashed in a coin per tick while it sits in the inventory.
+ * A coin that adds its value to the player's balance when used. Stacks in the inventory do this by
+ * themselves, one coin per tick.
  */
 public class CoinItem extends Item {
     private final int value;
@@ -29,6 +29,10 @@ public class CoinItem extends Item {
         super(properties);
         this.value = value;
         this.descriptionKey = descriptionKey;
+    }
+
+    public int value() {
+        return value;
     }
 
     @Override
@@ -69,9 +73,7 @@ public class CoinItem extends Item {
             level.playSound(null, player.getX(), player.getY(), player.getZ(),
                     ModSounds.COIN_PICKUP_1.get(), SoundSource.PLAYERS, 1.0f, 1.0f);
 
-            // Removes 1 across the whole inventory (matches Classic), not just from this stack,
-            // otherwise every separate stack of the coin independently decays down to 1 instead
-            // of the player ending up with exactly 1 coin total.
+            // Take any coin like Classic did, or each stack would keep its last one
             player.getInventory().clearOrCountMatchingItems(
                     s -> s.getItem() == stack.getItem(), 1, player.inventoryMenu.getCraftSlots());
         });

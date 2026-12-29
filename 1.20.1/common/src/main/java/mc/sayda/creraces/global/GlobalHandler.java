@@ -23,10 +23,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * A parsed {@code data/creraces/globals/*.json} handler: an event trigger, optional
- * whitelist/blacklist against the event's subject entity, an actor-resolution order, and
- * either an ordinary condition/actions block or reused {@link TraitRegistry.RaceTrait} blocks
- * (for player-scoped triggers, applied to every player rather than run once per event).
+ * A handler from {@code data/<namespace>/globals/*.json}. Has triggers, filters for the entity, who
+ * counts as the actor, and a condition and actions. Traits in the file apply to every player.
  */
 public final class GlobalHandler {
     private static final Set<String> RESERVED_KEYS = Set.of(
@@ -137,11 +135,7 @@ public final class GlobalHandler {
         return null;
     }
 
-    /**
-     * Iterates level.players() manually rather than Level.getNearestPlayer, which applies
-     * NO_CREATIVE_OR_SPECTATOR and would skip exactly the creative-mode player most likely to
-     * be testing this.
-     */
+    /** The nearest player within actor_radius, including spectators. */
     @Nullable
     private Player nearestPlayer(LivingEntity subject) {
         if (!(subject.level() instanceof ServerLevel level)) {
@@ -233,16 +227,11 @@ public final class GlobalHandler {
         return sources;
     }
 
-    /**
-     * Same discovery convention as RaceManager: any non-reserved top-level key whose value is
-     * an array of trait objects becomes a list of player-scoped traits.
-     */
+    /** Like in RaceManager, any other key without a namespace is a trait category. */
     private static List<TraitRegistry.RaceTrait> parseTraits(JsonObject json, ResourceLocation id) {
         List<TraitRegistry.RaceTrait> traits = new ArrayList<>();
         for (var entry : json.entrySet()) {
             String key = entry.getKey();
-            // Unprefixed, non-reserved keys are trait categories - the same convention
-            // RaceManager uses, so a namespaced key is never mistaken for one.
             if (key.contains(":") || RESERVED_KEYS.contains(key)) {
                 continue;
             }

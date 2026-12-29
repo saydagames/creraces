@@ -15,10 +15,9 @@ import java.util.HashSet;
 import java.util.Set;
 
 /**
- * Grants race passives, written with the same keys as in a race file, while the condition holds:
- * "creraces:unaffected_by_lava": true for a fire form, say. Switches and lists add to the race's
- * own, and a number or interval replaces it. The server checks the condition and syncs which
- * grants hold, so the client sees them too. RacePassives.of reads the result.
+ * Gives race passives while the condition holds, with the same keys as in a race file. Lists and
+ * switches add to the race's own, numbers replace them. The server syncs which ones are active.
+ * Read by RacePassives.of.
  */
 public class PassivesTrait implements TraitRegistry.RaceTrait {
     private static final int CONDITION_CHECK_INTERVAL = 5;
@@ -55,7 +54,7 @@ public class PassivesTrait implements TraitRegistry.RaceTrait {
         return passives;
     }
 
-    /** The passive keys this trait names; the rest are left to the race. */
+    /** The passives this trait sets. */
     public Set<String> keys() {
         return keys;
     }

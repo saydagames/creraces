@@ -64,7 +64,7 @@ public class EssenceCauldronBlock extends BaseEntityBlock {
         BooleanOp.ONLY_FIRST
     );
 
-    // Height of the liquid surface above the block's base for each LEVEL value, in blocks
+    // Height of the liquid for each LEVEL, in blocks
     private static final double[] SURFACE_Y = { 0, 7.0/16, 9.0/16, 12.0/16, 15.0/16 };
 
     public static final MapCodec<EssenceCauldronBlock> CODEC = simpleCodec(EssenceCauldronBlock::new);
@@ -107,114 +107,107 @@ public class EssenceCauldronBlock extends BaseEntityBlock {
 
     @Override
     public ItemInteractionResult useItemOn(ItemStack held, BlockState state, Level level, BlockPos pos, Player player,
-                                           InteractionHand hand, BlockHitResult hit) {
+            InteractionHand hand, BlockHitResult hit) {
+        if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be)) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        Exchange exchange = exchangeFor(state, be.getEssenceType(), held);
+        if (exchange == null) {
+            return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        }
+        if (!level.isClientSide) {
+            apply(level, pos, be, exchange);
+            player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, exchange.result()));
+        }
+        return ItemInteractionResult.sidedSuccess(level.isClientSide);
+    }
+
+    /** Uses {@code held} on the cauldron for a dispenser and returns what it gets back. Null if nothing happened. */
+    @Nullable
+    public static ItemStack useFromDispenser(Level level, BlockPos pos, ItemStack held) {
+        BlockState state = level.getBlockState(pos);
+        if (!(state.getBlock() instanceof EssenceCauldronBlock)
+                || !(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be)) {
+            return null;
+        }
+        Exchange exchange = exchangeFor(state, be.getEssenceType(), held);
+        if (exchange == null) {
+            return null;
+        }
+        apply(level, pos, be, exchange);
+        return exchange.result();
+    }
+
+    /** The result of using an item on the cauldron. */
+    private record Exchange(BlockState state, @Nullable EssenceType essence, ItemStack result, SoundEvent sound,
+            Holder<GameEvent> event) {
+    }
+
+    /** Null if {@code held} does nothing here. */
+    @Nullable
+    private static Exchange exchangeFor(BlockState state, @Nullable EssenceType essence, ItemStack held) {
         int lvl = state.getValue(LEVEL);
         boolean hasEssence = state.getValue(HAS_ESSENCE);
 
         // Water bucket: fill completely
         if (held.is(Items.WATER_BUCKET)) {
-            if (lvl >= MAX_LEVEL || hasEssence) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                be.setEssenceType(null);
-                transfer(level, pos, state.setValue(LEVEL, MAX_LEVEL).setValue(HAS_ESSENCE, false),
-                        player, hand, held, new ItemStack(Items.BUCKET), SoundEvents.BUCKET_EMPTY, GameEvent.FLUID_PLACE);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return lvl >= MAX_LEVEL || hasEssence ? null
+                    : new Exchange(state.setValue(LEVEL, MAX_LEVEL).setValue(HAS_ESSENCE, false), null,
+                            new ItemStack(Items.BUCKET), SoundEvents.BUCKET_EMPTY, GameEvent.FLUID_PLACE);
         }
 
         // Water bottle: add 1 level
         if (held.is(Items.POTION) && isWaterPotion(held)) {
-            if (lvl >= MAX_LEVEL || hasEssence) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                transfer(level, pos, state.setValue(LEVEL, lvl + 1).setValue(HAS_ESSENCE, false),
-                        player, hand, held, new ItemStack(Items.GLASS_BOTTLE), SoundEvents.BOTTLE_EMPTY, GameEvent.FLUID_PLACE);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            return lvl >= MAX_LEVEL || hasEssence ? null
+                    : new Exchange(state.setValue(LEVEL, lvl + 1).setValue(HAS_ESSENCE, false), essence,
+                            new ItemStack(Items.GLASS_BOTTLE), SoundEvents.BOTTLE_EMPTY, GameEvent.FLUID_PLACE);
         }
 
         // Empty bucket: collect a full essence cauldron, or drain any amount of water
-        if (held.is(Items.BUCKET) && lvl > 0) {
-            if (hasEssence && lvl != MAX_LEVEL) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                EssenceType essenceType = be.getEssenceType();
-                ItemStack bucket = essenceType != null
-                        ? EssenceBucketItem.of(essenceType, held)
-                        : new ItemStack(Items.WATER_BUCKET);
-                be.setEssenceType(null);
-                transfer(level, pos, state.setValue(LEVEL, 0).setValue(HAS_ESSENCE, false),
-                        player, hand, held, bucket, SoundEvents.BUCKET_FILL, GameEvent.FLUID_PICKUP);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+        if (held.is(Items.BUCKET)) {
+            if (lvl <= 0 || hasEssence && lvl != MAX_LEVEL) return null;
+            ItemStack bucket = essence != null ? EssenceBucketItem.of(essence, held)
+                    : new ItemStack(Items.WATER_BUCKET);
+            return new Exchange(state.setValue(LEVEL, 0).setValue(HAS_ESSENCE, false), null, bucket,
+                    SoundEvents.BUCKET_FILL, GameEvent.FLUID_PICKUP);
         }
 
         // Essence bucket: fill an empty cauldron completely
         if (held.getItem() instanceof EssenceBucketItem) {
-            if (lvl > 0) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                EssenceType bucketType = EssenceBucketItem.getEssenceType(held);
-                if (bucketType == null) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                ItemStack emptyBucket = new ItemStack(Items.BUCKET);
-                EssenceBucketItem.transferDisplay(held, emptyBucket);
-                be.setEssenceType(bucketType);
-                transfer(level, pos, state.setValue(LEVEL, MAX_LEVEL).setValue(HAS_ESSENCE, true),
-                        player, hand, held, emptyBucket, SoundEvents.BUCKET_EMPTY, GameEvent.FLUID_PLACE);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            EssenceType bucketType = EssenceBucketItem.getEssenceType(held);
+            if (lvl > 0 || bucketType == null) return null;
+            ItemStack emptyBucket = new ItemStack(Items.BUCKET);
+            EssenceBucketItem.transferDisplay(held, emptyBucket);
+            return new Exchange(state.setValue(LEVEL, MAX_LEVEL).setValue(HAS_ESSENCE, true), bucketType, emptyBucket,
+                    SoundEvents.BUCKET_EMPTY, GameEvent.FLUID_PLACE);
         }
 
         // Glass bottle: collect 1 level of essence or water
         if (held.is(Items.GLASS_BOTTLE)) {
-            if (lvl <= 0) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                EssenceType type = be.getEssenceType();
-                ItemStack bottle = type == null
-                        ? waterPotion()
-                        : new ItemStack(EssenceRegistry.BOTTLES.get(type).get());
-                int newLvl = lvl - 1;
-                if (newLvl <= 0) be.setEssenceType(null);
-                transfer(level, pos, state.setValue(LEVEL, newLvl).setValue(HAS_ESSENCE, type != null && newLvl > 0),
-                        player, hand, held, bottle, SoundEvents.BOTTLE_FILL, GameEvent.FLUID_PICKUP);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            if (lvl <= 0) return null;
+            ItemStack bottle = essence == null ? waterPotion()
+                    : new ItemStack(EssenceRegistry.BOTTLES.get(essence).get());
+            int newLvl = lvl - 1;
+            return new Exchange(state.setValue(LEVEL, newLvl).setValue(HAS_ESSENCE, essence != null && newLvl > 0),
+                    newLvl > 0 ? essence : null, bottle, SoundEvents.BOTTLE_FILL, GameEvent.FLUID_PICKUP);
         }
 
-        // Essence bottle: pour back into an empty cauldron or one holding the same essence
+        // Essence bottle: pour into an empty cauldron or one with the same essence
         if (held.getItem() instanceof EssenceBottleItem bottleItem) {
-            if (lvl >= MAX_LEVEL) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-            if (!level.isClientSide) {
-                if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be))
-                    return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                EssenceType cauldronType = be.getEssenceType();
-                EssenceType bottleType = bottleItem.getEssenceType();
-                if (cauldronType != null && cauldronType != bottleType) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
-                if (cauldronType == null && lvl > 0) return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION; // holds water
-                be.setEssenceType(bottleType);
-                transfer(level, pos, state.setValue(LEVEL, lvl + 1).setValue(HAS_ESSENCE, true),
-                        player, hand, held, new ItemStack(Items.GLASS_BOTTLE), SoundEvents.BOTTLE_EMPTY, GameEvent.FLUID_PLACE);
-            }
-            return ItemInteractionResult.sidedSuccess(level.isClientSide);
+            EssenceType bottleType = bottleItem.getEssenceType();
+            if (lvl >= MAX_LEVEL || essence != null && essence != bottleType || essence == null && lvl > 0) return null;
+            return new Exchange(state.setValue(LEVEL, lvl + 1).setValue(HAS_ESSENCE, true), bottleType,
+                    new ItemStack(Items.GLASS_BOTTLE), SoundEvents.BOTTLE_EMPTY, GameEvent.FLUID_PLACE);
         }
 
-        return ItemInteractionResult.PASS_TO_DEFAULT_BLOCK_INTERACTION;
+        return null;
     }
 
-    /** Commits a server-side fill or drain: the new cauldron state, the swapped held item, and its feedback. */
-    private static void transfer(Level level, BlockPos pos, BlockState newState, Player player, InteractionHand hand,
-            ItemStack held, ItemStack result, SoundEvent sound, Holder<GameEvent> event) {
-        level.setBlock(pos, newState, Block.UPDATE_ALL);
-        player.setItemInHand(hand, ItemUtils.createFilledResult(held, player, result));
-        level.playSound(null, pos, sound, SoundSource.BLOCKS, 1f, 1f);
-        level.gameEvent(null, event, pos);
+    private static void apply(Level level, BlockPos pos, EssenceCauldronBlockEntity be, Exchange exchange) {
+        be.setEssenceType(exchange.essence());
+        level.setBlock(pos, exchange.state(), Block.UPDATE_ALL);
+        level.playSound(null, pos, exchange.sound(), SoundSource.BLOCKS, 1f, 1f);
+        level.gameEvent(null, exchange.event(), pos);
     }
 
     private static boolean isWaterPotion(ItemStack stack) {
@@ -226,7 +219,7 @@ public class EssenceCauldronBlock extends BaseEntityBlock {
         return PotionContents.createItemStack(Items.POTION, Potions.WATER);
     }
 
-    /** A shard thrown into heated water turns the whole cauldron into that essence. */
+    /** A shard thrown into heated water turns it into that essence. */
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (level.isClientSide) return;
@@ -242,8 +235,7 @@ public class EssenceCauldronBlock extends BaseEntityBlock {
         if (!(level.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be)) return;
         if (be.getEssenceType() != null) return;
 
-        // Update the block state right away so the tint handler reads HAS_ESSENCE from the state
-        // rather than stale block entity data.
+        // Set right away for the tint handler
         be.setEssenceType(shardItem.getEssenceType());
         level.setBlock(pos, state.setValue(HAS_ESSENCE, true), Block.UPDATE_ALL);
         level.playSound(null, pos, SoundEvents.FIRE_EXTINGUISH, SoundSource.BLOCKS, 0.5f, 1.8f);

@@ -8,8 +8,6 @@ pluginManagement {
     }
 }
 
-// includeBuild('../twilight-lib')
-
 rootProject.name = 'creraces'
 
 include '1.21.1:common'

@@ -13,7 +13,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** S2C: the research table's essence grid, pushed to an open research table screen. */
+/** S2C: the essence grid of the open research table. */
 public class SyncHexGridPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "sync_hex_grid");
 

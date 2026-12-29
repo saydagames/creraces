@@ -1,0 +1,7 @@
+{
+    "name": "spellcraft.creraces.function.light",
+    "timed": true,
+    "can_last_forever": true,
+    "target": "area",
+    "actions": [{ "type": "creraces:place_block", "block": "creraces:light_orb", "lifetime": "$(duration_ticks)" }]
+}

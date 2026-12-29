@@ -18,8 +18,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Flips a persistent state between on_value and off_value, running on_enable or on_disable. The
- * state is "self" (the casting ability's own state, the default) or a state id.
+ * Switches a state between on_value and off_value and runs on_enable or on_disable. Uses the
+ * ability's own state by default.
  */
 public class ToggleStateAction implements ActionRegistry.RaceAction {
 
@@ -51,7 +51,7 @@ public class ToggleStateAction implements ActionRegistry.RaceAction {
 
         double on = onValue.evaluate(player, target, slot, interactPos);
         double off = offValue.evaluate(player, target, slot, interactPos);
-        // Only an exact "on" counts as on, so anything in between (e.g. left over from a crash) turns it on.
+        // Anything else than exactly "on" counts as off
         boolean currentlyOn = Math.abs(vars.getPersistentState(id) - on) < EPSILON;
         vars.setPersistentState(id, currentlyOn ? off : on);
         boolean success = ActionRegistry.runChain(currentlyOn ? onDisable : onEnable, player, target, slot,

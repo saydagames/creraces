@@ -11,12 +11,11 @@ import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import javax.annotation.Nullable;
 
 /**
- * Keeps its target looking at whoever applied it, unable to hurt them or walk away from them. A
- * charmed mob walks up to the source and waits there; a player's view and movement are handled on
- * their own client by CharmClient. While the source is gone the effect does nothing.
+ * Makes the target look at its source and stay near it, unable to hurt it. Mobs are steered here,
+ * players by CharmClient. Does nothing while the source is gone.
  */
 public class CharmedEffect extends MobEffect implements SourceTrackedEffect {
-    /** Kept apart from the shared key, so a later bleed from someone else doesn't move the charm. */
+    /** Separate from the shared key, or a bleed from someone else would change the charm's source. */
     public static final String CHARM_SOURCE_KEY = "creraces:charm_source";
     private static final double FOLLOW_DISTANCE = 2.5;
 
@@ -33,7 +32,7 @@ public class CharmedEffect extends MobEffect implements SourceTrackedEffect {
         return entity.hasEffect(ModMobEffects.CHARMED);
     }
 
-    /** Server only: whoever charmed the entity, or null if it isn't charmed or they are gone. */
+    /** Server only. Null if there is no charm or its source is gone. */
     @Nullable
     private static Entity sourceOf(LivingEntity entity) {
         if (!isCharmed(entity)) {
@@ -47,7 +46,7 @@ public class CharmedEffect extends MobEffect implements SourceTrackedEffect {
         return source != null && sourceOf(entity) == source;
     }
 
-    /** Runs after a mob's goals have picked their moves, so the charm overrides them. */
+    /** Runs after the mob's goals to override them. */
     public static void steer(Mob mob) {
         Entity source = sourceOf(mob);
         if (source == null) {

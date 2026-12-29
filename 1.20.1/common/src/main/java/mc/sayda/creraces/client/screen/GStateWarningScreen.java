@@ -10,14 +10,11 @@ import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
 
-/**
- * Asked before a player leaves the Automatic appearance: addons made for one appearance may not
- * suit the other. Drawn on the popup art over the screen that asked, which it returns to.
- */
+/** Asks before the player leaves the Automatic appearance, since addons may not suit the other one. */
 @SuppressWarnings("null")
 public class GStateWarningScreen extends Screen {
     private static final ResourceLocation POPUP = new ResourceLocation("creraces", "textures/screens/popup.png");
-    // The popup art's size, its dark text panel and its button strip, in pixels of popup.png.
+    // In pixels of popup.png
     private static final int WIDTH = 240;
     private static final int HEIGHT = 100;
     private static final int TEXT_TOP = 8;
@@ -26,7 +23,6 @@ public class GStateWarningScreen extends Screen {
     private static final int BUTTON_Y = 74;
     private static final int BUTTON_WIDTH = 110;
     private static final int BUTTON_HEIGHT = 20;
-    /** Above the screen behind, which is drawn first. */
     private static final float Z_ABOVE = 400.0F;
 
     private final Screen parent;
@@ -43,14 +39,15 @@ public class GStateWarningScreen extends Screen {
 
     @Override
     protected void init() {
-        // The screen behind is drawn too, so it follows a resize as well.
+        // Resize the screen behind as well
         this.parent.init(this.minecraft, this.width, this.height);
         this.leftPos = (this.width - WIDTH) / 2;
         this.topPos = (this.height - HEIGHT) / 2;
         this.message = MultiLineLabel.create(this.font, Component.translatable("gui.creraces.gstate_warning.message"),
                 TEXT_WIDTH);
 
-        this.addRenderableWidget(Button.builder(Component.translatable("gui.creraces.gstate_warning.acknowledge"), b -> {
+        this.addRenderableWidget(Button.builder(Component.translatable("gui.creraces.gstate_warning.acknowledge"),
+                b -> {
             this.onAcknowledge.run();
             this.onClose();
         }).bounds(this.leftPos + 7, this.topPos + BUTTON_Y, BUTTON_WIDTH, BUTTON_HEIGHT).build());
@@ -62,7 +59,7 @@ public class GStateWarningScreen extends Screen {
 
     @Override
     public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // The screen behind, without hover effects, then everything here on top of it.
+        // Without hover effects
         this.parent.render(graphics, -1, -1, partialTick);
         graphics.pose().pushPose();
         graphics.pose().translate(0.0F, 0.0F, Z_ABOVE);

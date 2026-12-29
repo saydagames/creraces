@@ -1,0 +1,23 @@
+{
+    "required": true,
+    "package": "mc.sayda.creraces.neoforge.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "minVersion": "0.8",
+    "mixins": [
+        "LargeBucketLoaderMixin",
+        "DedicatedServerConsoleAccessor",
+        "FairyFluidTypeMixin",
+        "FairySourceSplashMixin",
+        "IgnoredFluidsMixin",
+        "LivingEntityTravelInvoker",
+        "SlotFluidTypesMixin"
+    ],
+    "client": [
+        "SlotPredictionSnapshotMixin",
+        "SlotViewHitEffectsMixin",
+        "WorldOpenFlowsMixin"
+    ],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

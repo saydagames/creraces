@@ -28,30 +28,27 @@ import java.util.Set;
 import java.util.UUID;
 import java.util.WeakHashMap;
 
-/** Keeps track of each player's clones and has them repeat what the player does. Server side. */
+/** Tracks players' clones and makes them repeat what the player does. Server only. */
 @SuppressWarnings("null")
 public final class CloneManager {
-    /** Each owner's live clones. Weak, so clones dropped with their chunk don't linger here. */
+    /** Clones by owner. Weak sets, for unloaded chunks. */
     private static final Map<UUID, Set<CloneEntity>> CLONES = new HashMap<>();
-    /** The reach of a clone's copied melee swing, as a player's. */
+    /** Same as a player's. */
     private static final double MELEE_REACH = 3.0;
-    /** How far a clone looks for the block it aims at, as AbilityIncidents does for the player. */
+    /** Same as in AbilityIncidents. */
     private static final double BLOCK_REACH = 5.0;
 
     private CloneManager() {
     }
 
-    /** Forgets every clone when the server stops. */
     public static void clearAll() {
         CLONES.clear();
     }
 
-    /** Called once a new clone is in the level. */
     public static void track(CloneEntity clone, Player owner) {
         CLONES.computeIfAbsent(owner.getUUID(), id -> Collections.newSetFromMap(new WeakHashMap<>())).add(clone);
     }
 
-    /** The owner's clones that are still around; costs nothing for a player without any. */
     public static List<CloneEntity> clonesOf(Player owner) {
         Set<CloneEntity> clones = CLONES.get(owner.getUUID());
         if (clones == null) {
@@ -69,7 +66,7 @@ public final class CloneManager {
         clonesOf(owner).forEach(Entity::discard);
     }
 
-    /** The owner cast an ability: each clone that copies abilities casts it too, from where it stands. */
+    /** Makes the owner's clones cast the ability too, from where they stand. */
     public static void replayAbility(Player owner, Ability ability, @Nullable AbilitySlot slot) {
         if (!ability.copiedByClones() || ability.onActivate() == null) {
             return;
@@ -84,9 +81,8 @@ public final class CloneManager {
     }
 
     /**
-     * The owner swung at an entity: each clone that copies attacks hits whatever is in front of it,
-     * for the owner's attack damage at the swing's charge. The owner deals the hit, so it counts as
-     * theirs (on_hit traits, crits, kill credit).
+     * Makes the owner's clones attack what is in front of them. The owner deals the damage, so
+     * on_hit traits and kill credit work.
      */
     public static void copyAttack(Player owner) {
         float charge = owner.getAttackStrengthScale(0.5f);
@@ -104,7 +100,7 @@ public final class CloneManager {
         }
     }
 
-    /** The first entity in a clone's reach it may hit: not its owner, nor anyone the owner can't hurt. */
+    /** The first entity in reach that the owner can hurt. */
     @Nullable
     private static LivingEntity meleeTarget(Player owner, CloneEntity clone) {
         Vec3 eye = clone.getEyePosition();
@@ -117,11 +113,12 @@ public final class CloneManager {
         return hit != null ? (LivingEntity) hit.getEntity() : null;
     }
 
-    /** The space in front of the block face a clone looks at, like an ability's "block" position. */
+    /** The block in front of the face the clone looks at, like the "block" position. */
     @Nullable
     private static BlockPos aimedBlock(CloneEntity clone) {
         Vec3 eye = clone.getEyePosition();
-        BlockHitResult hit = clone.level().clip(new ClipContext(eye, eye.add(clone.getViewVector(1f).scale(BLOCK_REACH)),
+        BlockHitResult hit = clone.level()
+                .clip(new ClipContext(eye, eye.add(clone.getViewVector(1f).scale(BLOCK_REACH)),
                 ClipContext.Block.OUTLINE, ClipContext.Fluid.NONE, clone));
         return hit.getType() == HitResult.Type.BLOCK ? hit.getBlockPos().relative(hit.getDirection()) : null;
     }

@@ -17,7 +17,7 @@ public class TowelItem extends Item {
 
     @Override
     public UseAnim getUseAnimation(ItemStack stack) {
-        return UseAnim.CROSSBOW; // CROSSBOW anim plays the "pull-back" charge without showing a crossbow or arrow
+        return UseAnim.CROSSBOW; // Pulls back like a crossbow, but doesn't show one
     }
 
     @Override
@@ -36,7 +36,7 @@ public class TowelItem extends Item {
     public ItemStack finishUsingItem(ItemStack stack, Level level, LivingEntity entity) {
         if (!level.isClientSide() && entity instanceof Player player) {
             var effect = ModMobEffects.SOGGY;
-            if (effect != null && player.hasEffect(effect)) {
+            if (player.hasEffect(effect)) {
                 player.removeEffect(effect);
                 stack.hurtAndBreak(1, player, LivingEntity.getSlotForHand(player.getUsedItemHand()));
             }

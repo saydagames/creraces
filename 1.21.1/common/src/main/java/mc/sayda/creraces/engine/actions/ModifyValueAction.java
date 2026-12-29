@@ -18,22 +18,22 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 
 /**
- * Changes a stored number of the caster (or of the target with "entity": "target"). The number is
- * named by its kind: "resource" (see Resources), "state" or "cooldown" (an id, or "self" for the
- * casting ability; cooldowns are in ticks). "operation" is set (default), add or multiply by "value".
- * With "fail_if_insufficient", a result below 0 fails the action and changes nothing, which is how
- * costs are paid. "persistent" keeps a state across deaths.
+ * Changes a number of the caster or target: a "resource" (see Resources), a "state" or a "cooldown"
+ * in ticks, where "self" is the casting ability. "operation" is set, add, multiply, at_least or
+ * at_most. "fail_if_insufficient" makes it fail if the result is below 0, for costs. "persistent"
+ * states are kept on death.
  */
 @SuppressWarnings("null")
 public class ModifyValueAction implements ActionRegistry.RaceAction {
-    private enum Operation { SET, ADD, MULTIPLY }
+    private enum Operation { SET, ADD, MULTIPLY, AT_LEAST, AT_MOST }
 
     private enum Kind { RESOURCE, STATE, COOLDOWN }
 
     private final Kind kind;
-    /** The resource name, or the state or cooldown id as written. */
+    /** As written in the JSON. */
     private final String name;
     @Nullable
     private final Resources.Resource resource;
@@ -73,10 +73,12 @@ public class ModifyValueAction implements ActionRegistry.RaceAction {
             return true;
         }
 
-        // States and cooldowns belong to players; the id's "self" is the caster's casting ability.
+        // "self" is the caster's ability
+        if (!(subject instanceof Player subjectPlayer)) {
+            return true;
+        }
         ResourceLocation id = IdRef.resolve(name, player, slot);
-        IPlayerVariables vars = subject instanceof Player subjectPlayer
-                ? DataUtils.getVariables(subjectPlayer).orElse(null) : null;
+        IPlayerVariables vars = DataUtils.getVariables(subjectPlayer).orElse(null);
         if (id == null || vars == null) {
             return true;
         }
@@ -93,7 +95,7 @@ public class ModifyValueAction implements ActionRegistry.RaceAction {
         } else {
             vars.setCooldown(id, (int) Math.max(0, next));
         }
-        BoundaryHandler.resyncVariables((Player) subject, (Player) subject);
+        BoundaryHandler.resyncVariables(subjectPlayer, subjectPlayer);
         return true;
     }
 
@@ -102,18 +104,21 @@ public class ModifyValueAction implements ActionRegistry.RaceAction {
             case SET -> incoming;
             case ADD -> current + incoming;
             case MULTIPLY -> current * incoming;
+            case AT_LEAST -> Math.max(current, incoming);
+            case AT_MOST -> Math.min(current, incoming);
         };
     }
 
     public static void register() {
         ActionRegistry.register(CreRaces.id("modify_value"), json -> {
             Kind kind = kind(json);
-            String name = GsonHelper.getAsString(json, kind.name().toLowerCase());
+            String name = GsonHelper.getAsString(json, kind.name().toLowerCase(Locale.ROOT));
             Resources.Resource resource = null;
             if (kind == Kind.RESOURCE) {
                 resource = Resources.get(name);
                 if (resource == null) {
-                    throw new IllegalArgumentException("unknown resource '" + name + "'; known: " + Resources.knownNames());
+                    throw new IllegalArgumentException("unknown resource '" + name + "'; known: "
+                            + Resources.knownNames());
                 }
             } else if (!name.equals("self") && IdRef.parse(name) == null) {
                 throw new IllegalArgumentException("malformed id '" + name + "'");
@@ -123,7 +128,10 @@ public class ModifyValueAction implements ActionRegistry.RaceAction {
                 case "set" -> Operation.SET;
                 case "add" -> Operation.ADD;
                 case "multiply" -> Operation.MULTIPLY;
-                default -> throw new IllegalArgumentException("unknown operation '" + operationName + "' (set, add, multiply)");
+                case "at_least" -> Operation.AT_LEAST;
+                case "at_most" -> Operation.AT_MOST;
+                default -> throw new IllegalArgumentException(
+                        "unknown operation '" + operationName + "' (set, add, multiply, at_least, at_most)");
             };
             return new ModifyValueAction(kind, name, resource,
                     ScalingValue.fromJson(json, "value", 0.0),
@@ -134,11 +142,11 @@ public class ModifyValueAction implements ActionRegistry.RaceAction {
         });
     }
 
-    /** Exactly one of "resource", "state" and "cooldown" names the number. */
+    /** Needs exactly one of "resource", "state" and "cooldown". */
     private static Kind kind(JsonObject json) {
         Kind found = null;
         for (Kind kind : Kind.values()) {
-            if (json.has(kind.name().toLowerCase())) {
+            if (json.has(kind.name().toLowerCase(Locale.ROOT))) {
                 if (found != null) {
                     throw new IllegalArgumentException("give only one of \"resource\", \"state\" and \"cooldown\"");
                 }

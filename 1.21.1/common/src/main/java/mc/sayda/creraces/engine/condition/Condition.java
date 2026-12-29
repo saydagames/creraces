@@ -7,11 +7,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * A check that actions and traits can be gated on. The built-in types are registered in
- * {@link ConditionRegistry} and grouped into EntityConditions, PlayerConditions, WorldConditions,
- * BlockConditions and EventConditions.
- */
+/** A check for actions and traits. {@link ConditionRegistry} has the built-in types. */
 @FunctionalInterface
 public interface Condition {
     boolean evaluate(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,

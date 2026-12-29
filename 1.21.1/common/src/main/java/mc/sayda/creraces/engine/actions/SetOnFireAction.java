@@ -11,7 +11,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Sets an entity (the target unless "entity" says "self") on fire for "duration" ticks. */
+/** Sets an entity on fire for "duration" ticks. */
 public class SetOnFireAction implements ActionRegistry.RaceAction {
     private final ScalingValue duration;
     private final EntitySelector entity;
@@ -28,7 +28,7 @@ public class SetOnFireAction implements ActionRegistry.RaceAction {
         if (victim == null) {
             return true;
         }
-        // Vanilla's ignite keeps a fire that is already burning longer.
+        // Includes Fire Protection, and keeps a longer fire
         victim.igniteForTicks((int) duration.evaluate(player, target, slot, interactPos));
         return true;
     }

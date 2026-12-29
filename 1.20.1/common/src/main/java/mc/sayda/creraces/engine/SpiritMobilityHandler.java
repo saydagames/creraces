@@ -30,8 +30,8 @@ public class SpiritMobilityHandler {
     private static final double MAX_SPIRIT_FALL_SPEED = 0.4;
 
     /**
-     * Ticked from LivingEntityMixin. Caps how fast spirits fall (on both sides), and on the server
-     * keeps the spirit-realm speed and double-jump modifiers in step with the realm state.
+     * Called by LivingEntityMixin. Limits how fast spirits fall, and gives speed and a double jump
+     * in the spirit realm.
      */
     public static void tick(LivingEntity entity) {
         if (isOnSpiritPlane(entity)) {
@@ -66,9 +66,9 @@ public class SpiritMobilityHandler {
     }
 
     /**
-     * Whether spirit-plane rules (visibility, targeting, damage and fall immunity) apply to this entity
-     * right now. For players that is being in the spirit realm, not being a spirit: a human in the realm
-     * is on the plane, a fairy outside it is not. Mobs have no realm state of their own, so spirit mobs count.
+     * Whether the entity follows the spirit realm's rules for visibility, targeting, damage and
+     * falling. For players this means being in the spirit realm, even if they aren't spirits. Mobs
+     * need the creraces:spirit or creraces:in_spirit_realm tag.
      */
     public static boolean isOnSpiritPlane(LivingEntity entity) {
         if (entity instanceof Player player) {

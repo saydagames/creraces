@@ -11,6 +11,13 @@
     "creraces:resource_type": "mana",
     "creraces:gstate": "female",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 3,
+        "toughness": 2,
+        "crowd_control": 1,
+        "mobility": 2,
+        "utility": 2
+    },
     "creraces:lava_vision": true,
     "creraces:unaffected_by_lava": true,
     "creraces:regeneration_multiplier": 1.1,
@@ -217,12 +224,5 @@
     ],
     "cosmetics": [{ "type": "creraces:addon", "addon": "oread_body" }],
     "creraces:wiki_page": "Oread",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": -38,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 250,
-    "creraces:name_tex_x": 46,
-    "creraces:name_tex_y": -34,
-    "creraces:name_tex_w": 72,
     "creraces:bg_texture": "creraces:textures/screens/selection_fire_bg.png"
 }

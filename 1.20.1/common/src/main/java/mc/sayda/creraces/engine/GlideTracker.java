@@ -10,21 +10,19 @@ import java.util.Map;
 import java.util.UUID;
 
 /**
- * Shows a player in the elytra gliding pose after a dash, until they land or touch liquid. Only the
- * look changes: they move exactly as they would without it. A dash can start on the ground or
- * underwater, so the pose waits briefly for the player to reach open air.
+ * Shows the elytra pose after a dash until the player lands or touches liquid. Movement doesn't
+ * change. Dashes can start on the ground or underwater, so it waits a moment for open air.
  */
 public final class GlideTracker {
     private static final int OPEN_AIR_WAIT_TICKS = 20;
     private static final int GLIDING = -1;
 
-    /** Per player: ticks left to reach open air, or GLIDING. Only the server thread touches this. */
+    /** Ticks left to reach open air, or GLIDING. Server thread only. */
     private static final Map<UUID, Integer> GLIDES = new HashMap<>();
 
     private GlideTracker() {
     }
 
-    /** Forgets every glide when the server stops. */
     public static void clearAll() {
         GLIDES.clear();
     }
@@ -64,7 +62,7 @@ public final class GlideTracker {
         return glide.getValue() <= 0;
     }
 
-    /** Sent to everyone, so nobody keeps drawing the pose for a player who flew out of range. */
+    /** Sent to everyone, in case the player left someone's view. */
     private static void show(MinecraftServer server, UUID playerId, boolean gliding) {
         SyncAnimationPacket packet = new SyncAnimationPacket(playerId, SyncAnimationPacket.GLIDING, gliding);
         BoundaryHandler.sendToAll(server, SyncAnimationPacket.ID, packet::encode);
@@ -74,7 +72,7 @@ public final class GlideTracker {
         return !player.onGround() && !player.isPassenger() && !player.getAbilities().flying && !touchesLiquid(player);
     }
 
-    /** Read from the world, as isInWater stays false for races that ignore the fluid's physics. */
+    /** Not isInWater, which is false for races that ignore the fluid. */
     private static boolean touchesLiquid(ServerPlayer player) {
         return !player.level().getFluidState(player.blockPosition()).isEmpty();
     }

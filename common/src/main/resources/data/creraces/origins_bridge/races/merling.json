@@ -1,0 +1,122 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.merling.name",
+    "creraces:description": "Merlings belong to the sea. They breathe, see and swim well underwater, but dry out on land.",
+    "creraces:icon": "minecraft:cod",
+    "creraces:portrait": "minecraft:cod",
+    "creraces:difficulty": 3,
+    "creraces:index": 1300,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "creraces:starting_abilities": [
+        "origins:water_vision"
+    ],
+    "creraces:is_aquatic": true,
+    "water_breathing": [
+        {
+            "id": "origins:water_breathing/0",
+            "type": "creraces:passives",
+            "creraces:can_breathe_in_water": true,
+            "creraces:can_breathe_on_land": false
+        }
+    ],
+    "water_vision": [
+        {
+            "id": "origins:water_vision/0",
+            "type": "creraces:on_select",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "origins:water_vision",
+                    "value": 1,
+                    "persistent": true
+                }
+            ]
+        },
+        {
+            "id": "origins:water_vision/1",
+            "type": "creraces:passives",
+            "creraces:water_vision": true,
+            "condition": {
+                "type": "creraces:compare",
+                "value": "state:origins:water_vision",
+                "operator": "==",
+                "to": 1
+            }
+        },
+        {
+            "id": "origins:water_vision/2",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:night_vision",
+            "amplifier": 0,
+            "visible": false,
+            "show_icon": false,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:compare",
+                        "value": "state:origins:water_vision",
+                        "operator": "==",
+                        "to": 1
+                    },
+                    {
+                        "type": "creraces:in_water",
+                        "entity": "self"
+                    }
+                ]
+            }
+        }
+    ],
+    "aqua_affinity": [
+        {
+            "id": "origins:aqua_affinity/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "twilight_lib:mining_penalty",
+            "value": -1,
+            "operation": "add_value",
+            "condition": {
+                "type": "creraces:in_water",
+                "entity": "self"
+            }
+        }
+    ],
+    "swim_speed": [
+        {
+            "id": "origins:swim_speed/0",
+            "type": "creraces:passives",
+            "creraces:liquid_speed_multiplier": 2.5
+        }
+    ],
+    "like_water": [
+        {
+            "id": "origins:like_water/0",
+            "type": "creraces:aquatic_movement",
+            "neutral_buoyancy": true
+        }
+    ],
+    "air_from_potions": [
+        {
+            "id": "origins:air_from_potions/0",
+            "type": "creraces:on_item_use",
+            "condition": {
+                "type": "creraces:event_item",
+                "item": "minecraft:potion"
+            },
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "resource": "air",
+                    "operation": "add",
+                    "value": 60
+                }
+            ]
+        }
+    ],
+    "conduit_power_on_land": [
+        {
+            "id": "origins:conduit_power_on_land/0",
+            "type": "creraces:passives",
+            "creraces:conduit_power_on_land": true
+        }
+    ]
+}

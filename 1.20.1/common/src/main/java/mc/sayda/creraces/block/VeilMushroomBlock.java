@@ -32,8 +32,7 @@ public class VeilMushroomBlock extends BaseEntityBlock {
         return SHAPE;
     }
 
-    // Placed like a BushBlock, but breaks with drops a tick later instead of vanishing outright
-
+    // Same ground as a BushBlock, but breaks a tick later
     protected boolean mayPlaceOn(BlockState groundState, BlockGetter level, BlockPos pos) {
         return groundState.is(BlockTags.DIRT) || groundState.is(Blocks.FARMLAND);
     }

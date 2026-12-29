@@ -34,11 +34,8 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import javax.annotation.Nullable;
 
 /**
- * A 3-wide x 2-tall wall placed all at once around the clicked block, like ResearchTableBlock's
- * two-part placement. The clicked position becomes column 0 / row 0 (bottom-left as seen by the
- * placing player) and the wall extends along FACING.getClockWise() and upwards. The bottom-middle
- * cell has no geometry and is never placed (see isOptional()). Each cell stores its own
- * FACING/COL/ROW, so any cell can work out the whole layout without scanning.
+ * A 3x2 wall placed all at once. COL and ROW count from the bottom left as the placing player sees
+ * it. The bottom middle cell is empty and never placed.
  */
 public class QuestBoardBlock extends Block {
 
@@ -56,33 +53,30 @@ public class QuestBoardBlock extends Block {
                 .setValue(FACING, Direction.NORTH).setValue(COL, 0).setValue(ROW, 0));
     }
 
-    // Unrotated geometry of the Blockbench models, clipped to each cell's own 0-16 Y range. The
-    // post boxes are quest_board_post as authored; the middle column is the crossbar of an
-    // upside-down U, so only its top cell (row 1) has geometry.
+    // Boxes from the Blockbench models, split per cell. The middle column is only the crossbar at the top
     private static final double[][] POST_ROW0 = {
-            {10, 0, 6, 14, 1, 10},      // foot
-            {11, 1, 7, 13, 16, 9},      // post, clipped to this cell's height
+            {10, 0, 6, 14, 1, 10},
+            {11, 1, 7, 13, 16, 9}, // post
     };
     private static final double[][] POST_ROW1 = {
-            {11, 0, 7, 13, 16, 9},      // post continuation, fills this cell's full height
-            {0, 0, 7.5, 11, 15, 8.5},   // board panel continuation
+            {11, 0, 7, 13, 16, 9}, // post
+            {0, 0, 7.5, 11, 15, 8.5}, // board
     };
     private static final double[][] PANEL_ROW1 = {
             {0, 0, 7.5, 16, 15, 8.5},
     };
 
-    // Indexed [facing steps clockwise from north][col][row].
+    // [turns clockwise from north][col][row]
     private static final VoxelShape[][][] SHAPES = buildShapes();
 
     private static VoxelShape[][][] buildShapes() {
         VoxelShape[][][] shapes = new VoxelShape[4][WIDTH][HEIGHT];
         for (int steps = 0; steps < 4; steps++) {
-            // Same rotations as the blockstate file: col 2 uses the post model as-is, while col 0
-            // and the panel are turned a further 180 degrees.
+            // Same rotations as the blockstate: col 0 and the panel are turned another 180 degrees
             int flipped = (steps + 2) % 4;
             shapes[steps][0][0] = rotatedUnion(POST_ROW0, flipped);
             shapes[steps][0][1] = rotatedUnion(POST_ROW1, flipped);
-            shapes[steps][1][0] = Shapes.empty(); // never placed, see isOptional()
+            shapes[steps][1][0] = Shapes.empty();
             shapes[steps][1][1] = rotatedUnion(PANEL_ROW1, flipped);
             shapes[steps][2][0] = rotatedUnion(POST_ROW0, steps);
             shapes[steps][2][1] = rotatedUnion(POST_ROW1, steps);
@@ -98,7 +92,7 @@ public class QuestBoardBlock extends Block {
         return shape;
     }
 
-    /** Rotates a box {@code steps} x 90deg clockwise (viewed from above) around the cell's vertical center. */
+    /** Rotates a box clockwise around the middle of the cell. */
     private static VoxelShape rotatedBox(double x1, double y1, double z1, double x2, double y2, double z2, int steps) {
         double rx1 = x1, rz1 = z1, rx2 = x2, rz2 = z2;
         for (int i = 0; i < steps; i++) {
@@ -135,8 +129,7 @@ public class QuestBoardBlock extends Block {
         builder.add(FACING, COL, ROW);
     }
 
-    // Keeps FACING in sync with structure rotation, since originPos/masterPos/isIntact derive a
-    // cell's neighbors from FACING+COL+ROW alone.
+    // originPos and isIntact read the layout from FACING
     @Override
     public BlockState rotate(BlockState state, Rotation rotation) {
         return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
@@ -151,12 +144,12 @@ public class QuestBoardBlock extends Block {
         return state.getValue(COL) == MASTER_COL && state.getValue(ROW) == 0;
     }
 
-    /** The bottom-middle cell has no visible geometry (the crossbar sits at the top), so it's never required/placed. */
+    /** The bottom middle cell is never placed. */
     private static boolean isOptional(int col, int row) {
         return col == 1 && row == 0;
     }
 
-    /** The bottom-left (col 0, row 0) position of the wall this cell belongs to. */
+    /** The bottom left cell of this wall. */
     public static BlockPos originPos(BlockState state, BlockPos pos) {
         Direction sideDir = state.getValue(FACING).getClockWise();
         return pos.relative(sideDir, -state.getValue(COL)).below(state.getValue(ROW));
@@ -168,7 +161,7 @@ public class QuestBoardBlock extends Block {
         return origin.relative(sideDir, MASTER_COL);
     }
 
-    /** True if every required cell (all but the optional bottom-middle) still holds a quest board block. */
+    /** Whether every required cell is still there. */
     public static boolean isIntact(Level level, BlockState state, BlockPos pos) {
         BlockPos origin = originPos(state, pos);
         Direction sideDir = state.getValue(FACING).getClockWise();
@@ -205,7 +198,8 @@ public class QuestBoardBlock extends Block {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
+            ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (level.isClientSide()) return;
 
@@ -254,7 +248,7 @@ public class QuestBoardBlock extends Block {
         }
 
         QuestBoardOffers.open(sp, masterPos(state, pos));
-        // Client-reconstructed menus start taken[]/locked[] all-false, so force a resync on open.
+        // The client's menu starts with nothing marked as taken or locked
         QuestBoardStateSyncPacket.resyncIfOpen(sp);
         return InteractionResult.CONSUME;
     }

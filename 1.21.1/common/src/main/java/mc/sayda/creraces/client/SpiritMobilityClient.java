@@ -29,8 +29,7 @@ public class SpiritMobilityClient {
                 return;
 
             DataUtils.getVariables(player).ifPresent(vars -> {
-                var doubleJumpAttr = ModAttributes.DOUBLE_JUMP;
-                int maxAirJumps = doubleJumpAttr != null ? (int) player.getAttributeValue(doubleJumpAttr) : 0;
+                int maxAirJumps = (int) player.getAttributeValue(ModAttributes.DOUBLE_JUMP);
 
                 boolean isJumpKeyDown = minecraft.options.keyJump.isDown();
                 boolean onGround = player.onGround();
@@ -43,8 +42,7 @@ public class SpiritMobilityClient {
                     player.setDeltaMovement(vel.x, 0.42, vel.z);
 
                     BoundaryHandler.sendDoubleJump();
-                    // The server plays the flap for everyone except this player, so play it here
-                    // too; doing it locally also keeps it in step with the jump.
+                    // The server doesn't send the sound to this player
                     player.playSound(SoundEvents.ENDER_DRAGON_FLAP, 0.5f, 1.5f);
 
                     for (int i = 0; i < 10; ++i) {
@@ -52,10 +50,10 @@ public class SpiritMobilityClient {
                         double speedY = player.getRandom().nextGaussian() * 0.02D;
                         double speedZ = player.getRandom().nextGaussian() * 0.02D;
                         player.level().addParticle(ParticleTypes.CLOUD,
-                                player.getX() + (double) (player.getRandom().nextFloat() * player.getBbWidth() * 2.0F)
+                                player.getX() + (double) (player.getRandom().nextFloat() * player.getBbWidth() * 2.0f)
                                         - (double) player.getBbWidth(),
                                 player.getY(),
-                                player.getZ() + (double) (player.getRandom().nextFloat() * player.getBbWidth() * 2.0F)
+                                player.getZ() + (double) (player.getRandom().nextFloat() * player.getBbWidth() * 2.0f)
                                         - (double) player.getBbWidth(),
                                 speedX, speedY, speedZ);
                     }

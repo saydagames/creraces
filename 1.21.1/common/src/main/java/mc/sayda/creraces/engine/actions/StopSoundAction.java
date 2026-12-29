@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Stops a sound for the caster and everyone tracking them. */
+/** Stops a sound for the caster and everyone near them. */
 public class StopSoundAction implements ActionRegistry.RaceAction {
     private final ResourceLocation soundId;
     private final SoundSource source;

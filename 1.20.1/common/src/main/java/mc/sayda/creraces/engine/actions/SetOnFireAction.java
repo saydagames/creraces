@@ -12,7 +12,7 @@ import net.minecraft.world.item.enchantment.ProtectionEnchantment;
 
 import javax.annotation.Nullable;
 
-/** Sets an entity (the target unless "entity" says "self") on fire for "duration" ticks. */
+/** Sets an entity on fire for "duration" ticks. */
 public class SetOnFireAction implements ActionRegistry.RaceAction {
     private final ScalingValue duration;
     private final EntitySelector entity;
@@ -29,7 +29,7 @@ public class SetOnFireAction implements ActionRegistry.RaceAction {
         if (victim == null) {
             return true;
         }
-        // Fire Protection shortens it, as with any other fire; a fire already burning longer is kept.
+        // Include Fire Protection, and keep a longer fire
         int ticks = ProtectionEnchantment.getFireAfterDampener(victim,
                 (int) duration.evaluate(player, target, slot, interactPos));
         if (ticks > victim.getRemainingFireTicks()) {

@@ -21,21 +21,19 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Links the caster to the target for a duration. While linked, "actions" run every interval; the
- * tether completes (on_complete) when the duration runs out and breaks (on_break) if the target
- * gets further away than "range". An aoe or raycast around it picks whom to tether. Tethers are
- * ticked through {@link #tickTethers}.
+ * Links the caster and target for a time. Runs "actions" every "interval", then "on_complete", or
+ * "on_break" if the target gets further away than "range". Ticked by {@link #tickTethers}.
  */
 public class TetherAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("tether");
 
-    // Sent in the sync packet to tell the client to clear a tether visual.
+    // Tells the client to remove the tether
     private static final ResourceLocation NO_TEXTURE = ResourceLocation.fromNamespaceAndPath("minecraft", "air");
 
-    /** A tether's visual is resent this often; the client drops one it hasn't heard about for 50 ticks. */
+    /** The client removes tethers after 50 ticks without an update. */
     private static final int VISUAL_REFRESH_TICKS = 20;
 
-    /** Caster UUID -> (target UUID -> tether). */
+    /** By caster, then target. */
     private static final Map<UUID, Map<UUID, TetherData>> ACTIVE_TETHERS = new ConcurrentHashMap<>();
 
     private final ScalingValue duration;
@@ -87,7 +85,7 @@ public class TetherAction implements ActionRegistry.RaceAction {
                 targetId, add, texture.toString(), width, effects).encode(buf));
     }
 
-    /** Advances every tether of this caster by one tick; called once per player tick. */
+    /** Called once per player tick. */
     public static void tickTethers(Player caster) {
         if (caster.level().isClientSide()) {
             return;
@@ -113,7 +111,7 @@ public class TetherAction implements ActionRegistry.RaceAction {
             }
 
             data.ticksAlive++;
-            // Resent now and then for players who start watching the caster mid-tether.
+            // For players that came into view
             if (data.ticksAlive % VISUAL_REFRESH_TICKS == 0) {
                 sync(caster, entry.getKey(), true, data.texture, data.width, data.effects);
             }
@@ -136,7 +134,7 @@ public class TetherAction implements ActionRegistry.RaceAction {
         ACTIVE_TETHERS.clear();
     }
 
-    /** Drops all of a caster's tethers and clears their visuals. Server side only: in singleplayer the client shares this map. */
+    /** Server only, since the client shares this map in singleplayer. */
     public static void clearTethersFor(Player caster) {
         if (caster == null || caster.level().isClientSide()) {
             return;
@@ -173,7 +171,7 @@ public class TetherAction implements ActionRegistry.RaceAction {
         final LivingEntity targetEntity;
         @Nullable
         final AbilitySlot slot;
-        /** The event the tether started from, kept for the actions it runs later. */
+        /** The event that started it, for later actions. */
         final EventContext event;
         final ResourceLocation texture;
         final float width;

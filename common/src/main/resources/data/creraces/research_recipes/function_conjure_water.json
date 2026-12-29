@@ -1,0 +1,12 @@
+{
+  "function": "creraces:conjure_water",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "water" },
+    { "q":  1, "r":  0, "essence": "arcane" },
+    { "q":  1, "r": -1, "essence": "arcane" },
+    { "q":  0, "r": -1, "essence": "arcane" },
+    { "q": -1, "r":  0, "essence": "arcane" },
+    { "q": -1, "r":  1, "essence": "arcane" },
+    { "q":  0, "r":  1, "essence": "arcane" }
+  ]
+}

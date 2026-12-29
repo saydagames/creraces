@@ -5,7 +5,7 @@
   "duration_days": 3,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:iron_ore",
+    "target": "#c:ores/iron",
     "count": 20
   }
 }

@@ -20,8 +20,8 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Changes the block already at "position": its "state" properties and block entity "data" (see
- * BlockDataEdit). An unloaded chunk is loaded for it unless "load_chunk" is false.
+ * Changes the "state" and "data" of the block at "position" (see BlockDataEdit). Loads its chunk
+ * unless "load_chunk" is false. Needs the raceGriefing game rule.
  */
 @SuppressWarnings("null")
 public class UpdateBlockAction implements ActionRegistry.RaceAction {
@@ -64,7 +64,8 @@ public class UpdateBlockAction implements ActionRegistry.RaceAction {
         }
         if (!dataEdits.isEmpty()) {
             BlockEntity blockEntity = level.getBlockEntity(pos);
-            if (blockEntity != null && BlockDataEdit.applyAll(dataEdits, blockEntity, player, target, slot, interactPos)) {
+            if (blockEntity != null && BlockDataEdit.applyAll(dataEdits, blockEntity, player, target, slot,
+                    interactPos)) {
                 level.sendBlockUpdated(pos, oldState, newState, Block.UPDATE_ALL);
             }
         }

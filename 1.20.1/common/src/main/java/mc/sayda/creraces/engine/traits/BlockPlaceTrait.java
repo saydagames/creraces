@@ -9,22 +9,39 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Runs when the player places a "block" (an id or #tag), with it as the "block" position. The block
- * stays placed either way; a completed run only stops other place handlers from running.
- */
+import javax.annotation.Nullable;
+
+/** Runs when the player places "block", or any block without it. "cancel" stops it from being placed. */
 public class BlockPlaceTrait extends EventTrait {
+    @Nullable
     private final String block;
+    private final boolean cancel;
 
     BlockPlaceTrait(JsonObject json) {
         super(json, null);
-        this.block = GsonHelper.getAsString(json, "block");
+        this.block = GsonHelper.getNullableString(json, "block", null);
+        this.cancel = GsonHelper.getAsBoolean(json, "cancel", false);
+    }
+
+    private boolean matches(BlockState state) {
+        return block == null || BlockDefinitionMatcher.matches(state, block);
     }
 
     @Override
     public boolean onBlockPlace(Player player, BlockPos pos, BlockState state) {
-        return BlockDefinitionMatcher.matches(state, block) && hasActions()
-                && fire(player, null, pos, EventContext.NONE);
+        return !cancel && matches(state) && hasActions() && fire(player, null, pos, EventContext.NONE);
+    }
+
+    @Override
+    public boolean refusesBlockPlace(Player player, BlockPos pos, BlockState state) {
+        if (!cancel || !matches(state) || !allows(player, null, pos, EventContext.NONE)) {
+            return false;
+        }
+        // The client cancels too, but only the server runs the actions
+        if (!player.level().isClientSide()) {
+            fire(player, null, pos, EventContext.NONE);
+        }
+        return true;
     }
 
     public static void register() {

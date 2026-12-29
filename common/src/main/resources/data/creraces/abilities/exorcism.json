@@ -1,0 +1,27 @@
+{
+    "creraces:name": "ability.creraces.exorcism.name",
+    "creraces:description": "ability.creraces.exorcism.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/totem_of_undying.png",
+    "creraces:cost": 50,
+    "creraces:cooldown": 300,
+    "creraces:actions": [
+        {
+            "type": "creraces:raycast",
+            "range": 8,
+            "targets": ["all"],
+            "condition": { "type": "creraces:possessed" },
+            "fail_if_empty": true,
+            "actions": [
+                { "type": "creraces:end_possession", "reveal_spirit": true, "stun_ticks": 60 },
+                { "type": "creraces:play_sound", "sound": "minecraft:block.beacon.deactivate", "pitch": 1.5 },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:end_rod",
+                    "count": 25,
+                    "spread": 0.6
+                }
+            ]
+        }
+    ]
+}

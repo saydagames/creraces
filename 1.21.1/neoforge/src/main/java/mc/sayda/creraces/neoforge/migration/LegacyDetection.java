@@ -13,22 +13,17 @@ import java.io.Reader;
 import java.io.Writer;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Objects;
 
 /**
- * Detects a leftover CreRaces Classic world (Forge SavedData files this rewrite never writes)
- * and tracks whether the one-time migration prompt has already been answered for this world.
- *
- * The answer lives in its own plain-text file, <world>/creraces/migration.json, so a server owner
- * can force the prompt to run again by deleting one obviously-named file.
- *
- * Path-based overloads exist because in singleplayer the decision is made client side (see
- * LegacyWorldLoadGate) before an integrated server object exists.
+ * Finds worlds from CreRaces Classic by a file only Classic saves, and stores whether to migrate
+ * them in {@code <world>/creraces/migration.json}. Delete that to be asked again. The Path
+ * overloads are for singleplayer, where it's asked before there is a server (see
+ * LegacyWorldLoadGate).
  */
 public final class LegacyDetection {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final String MARKER_FILE = "migration.json";
-    /** Classic's MapVariables SavedData; its presence proves Classic once ran on this world. */
+    /** Saved data that only Classic has. */
     private static final String CLASSIC_MAPVARS_FILE = "creraces_mapvars.dat";
 
     private LegacyDetection() {}
@@ -49,7 +44,7 @@ public final class LegacyDetection {
         return readChoice(worldRoot) != null;
     }
 
-    /** Returns the previously written choice ("migrate"/"skip"), or null if there is none or it can't be read. */
+    /** "migrate", "skip", or null if there is no choice yet. */
     @Nullable
     public static String readChoice(MinecraftServer server) {
         return readChoiceFromFile(WorldDataPaths.resolve(server, MARKER_FILE));
@@ -72,7 +67,7 @@ public final class LegacyDetection {
         }
     }
 
-    /** choice is "migrate" or "skip". Aborting never writes a marker, so the prompt shows again next time. */
+    /** {@code choice} is "migrate" or "skip". Aborting doesn't save anything, so it asks again next time. */
     public static void writeMarker(MinecraftServer server, String choice) {
         writeMarkerToFile(WorldDataPaths.resolve(server, MARKER_FILE), choice);
     }
@@ -93,6 +88,6 @@ public final class LegacyDetection {
     }
 
     private static Path worldRoot(MinecraftServer server) {
-        return server.getWorldPath(Objects.requireNonNull(LevelResource.ROOT));
+        return server.getWorldPath(LevelResource.ROOT);
     }
 }

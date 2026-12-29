@@ -17,7 +17,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import java.util.LinkedHashSet;
 import java.util.Set;
 
-/** Adds RacePackProvider to every pack repository, for both resource packs and data packs. */
+/** Adds RacePackProvider, for resource and data packs. */
 @Mixin(PackRepository.class)
 public class PackRepositoryMixin {
 
@@ -33,7 +33,7 @@ public class PackRepositoryMixin {
             try {
                 this.sources.add(provider);
             } catch (UnsupportedOperationException e) {
-                // Vanilla keeps the sources in an immutable set, so swap in a mutable copy.
+                // Vanilla's set is immutable
                 Set<RepositorySource> mutableSources = new LinkedHashSet<>(this.sources);
                 mutableSources.add(provider);
                 this.sources = mutableSources;
@@ -44,8 +44,8 @@ public class PackRepositoryMixin {
     }
 
     /**
-     * PackRepository doesn't store its PackType, so infer it from the call stack. Server data
-     * repositories are created via ServerPacksSource, even on the client.
+     * PackRepository doesn't know its type, so check the call stack. Data packs go through
+     * ServerPacksSource, on the client too.
      */
     @Unique
     private static PackType creraces$detectPackType() {

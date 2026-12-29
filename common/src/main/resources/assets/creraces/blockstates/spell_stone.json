@@ -1,0 +1,10 @@
+{
+    "variants": {
+        "facing=up": { "model": "creraces:block/spell_stone" },
+        "facing=down": { "model": "creraces:block/spell_stone", "x": 180 },
+        "facing=north": { "model": "creraces:block/spell_stone", "x": 90 },
+        "facing=south": { "model": "creraces:block/spell_stone", "x": 90, "y": 180 },
+        "facing=west": { "model": "creraces:block/spell_stone", "x": 90, "y": 270 },
+        "facing=east": { "model": "creraces:block/spell_stone", "x": 90, "y": 90 }
+    }
+}

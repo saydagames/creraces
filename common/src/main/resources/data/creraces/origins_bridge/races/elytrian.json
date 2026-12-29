@@ -1,0 +1,181 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.elytrian.name",
+    "creraces:description": "Elytrians were born to fly. They glide on their own wings and strike hard from the air, but heavy armor and low ceilings weigh on them.",
+    "creraces:icon": "minecraft:elytra",
+    "creraces:portrait": "minecraft:elytra",
+    "creraces:difficulty": 1,
+    "creraces:index": 1103,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "creraces:starting_abilities": [
+        "origins:launch_into_air"
+    ],
+    "elytra": [
+        {
+            "id": "origins:elytra/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "twilight_lib:elytra_flight",
+            "value": 1,
+            "operation": "add_value"
+        }
+    ],
+    "aerial_combatant": [
+        {
+            "id": "origins:aerial_combatant/0",
+            "type": "creraces:on_hit",
+            "targets": [
+                "all"
+            ],
+            "condition": {
+                "type": "creraces:flying",
+                "entity": "self"
+            },
+            "actions": [
+                {
+                    "type": "creraces:damage",
+                    "source": "self",
+                    "entity": "target",
+                    "amount": {
+                        "scales_with": "event:damage",
+                        "factor": 1
+                    }
+                }
+            ]
+        }
+    ],
+    "light_armor": [
+        {
+            "id": "origins:light_armor/0",
+            "type": "creraces:passives",
+            "creraces:max_armor": {
+                "head": 2,
+                "chest": 5,
+                "legs": 4,
+                "feet": 1
+            }
+        }
+    ],
+    "claustrophobia": [
+        {
+            "id": "origins:claustrophobia/0",
+            "type": "creraces:on_tick",
+            "interval": 10,
+            "actions": [
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:not",
+                        "condition": {
+                            "type": "creraces:can_place_block",
+                            "position": {
+                                "from": "self",
+                                "y": 2.2
+                            }
+                        }
+                    },
+                    "if_true": [
+                        {
+                            "type": "creraces:modify_value",
+                            "state": "origins:claustrophobia",
+                            "operation": "add",
+                            "value": 1
+                        }
+                    ],
+                    "if_false": [
+                        {
+                            "type": "creraces:modify_value",
+                            "state": "origins:claustrophobia",
+                            "operation": "add",
+                            "value": -1
+                        }
+                    ]
+                },
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:compare",
+                        "value": "state:origins:claustrophobia",
+                        "operator": ">",
+                        "to": 361
+                    },
+                    "if_true": [
+                        {
+                            "type": "creraces:modify_value",
+                            "state": "origins:claustrophobia",
+                            "value": 361
+                        }
+                    ]
+                },
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:compare",
+                        "value": "state:origins:claustrophobia",
+                        "operator": "<",
+                        "to": -20
+                    },
+                    "if_true": [
+                        {
+                            "type": "creraces:modify_value",
+                            "state": "origins:claustrophobia",
+                            "value": -20
+                        }
+                    ]
+                },
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:compare",
+                        "value": "state:origins:claustrophobia",
+                        "operator": ">",
+                        "to": 0
+                    },
+                    "if_true": [
+                        {
+                            "type": "creraces:apply_effect",
+                            "entity": "self",
+                            "ambient": true,
+                            "visible": false,
+                            "effects": [
+                                {
+                                    "effect": "minecraft:weakness",
+                                    "duration": {
+                                        "scales_with": "state:origins:claustrophobia",
+                                        "factor": 10
+                                    }
+                                },
+                                {
+                                    "effect": "minecraft:slowness",
+                                    "duration": {
+                                        "scales_with": "state:origins:claustrophobia",
+                                        "factor": 10
+                                    }
+                                }
+                            ]
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "more_kinetic_damage": [
+        {
+            "id": "origins:more_kinetic_damage/0",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 1.5,
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    {
+                        "type": "creraces:damage_type",
+                        "damage_type": "#minecraft:is_fall"
+                    },
+                    {
+                        "type": "creraces:damage_type",
+                        "damage_type": "minecraft:fly_into_wall"
+                    }
+                ]
+            }
+        }
+    ]
+}

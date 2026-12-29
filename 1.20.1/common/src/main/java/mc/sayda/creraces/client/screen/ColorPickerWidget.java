@@ -13,21 +13,21 @@ import java.util.Locale;
 import java.util.function.IntConsumer;
 
 /**
- * A saturation/brightness field with a hue strip under it. Clicking or dragging in either hands the
- * picked color (0xRRGGBB) to the listener on every move; when to save it is up to the owning screen.
+ * A saturation and brightness field with a hue strip below it. The listener gets the colour
+ * (0xRRGGBB) on every change.
  */
 @SuppressWarnings("null")
 public class ColorPickerWidget extends AbstractWidget {
     private static final int HUE_STRIP_HEIGHT = 6;
     private static final int STRIP_GAP = 3;
-    /** Mth.hsvToRgb only handles hues below 1. */
+    /** Mth.hsvToRgb needs a hue below 1. */
     private static final float MAX_HUE = 0.9999f;
 
     private final IntConsumer onPick;
     private float hue;
     private float saturation;
     private float brightness;
-    /** Set by where a drag starts, so it keeps steering the same part after the cursor leaves it. */
+    /** Keeps dragging the same part when the cursor leaves it. */
     private boolean draggingHue;
 
     public ColorPickerWidget(int x, int y, int width, int height, int rgb, Component message, IntConsumer onPick) {
@@ -40,7 +40,7 @@ public class ColorPickerWidget extends AbstractWidget {
         return Mth.hsvToRgb(hue, saturation, brightness) & 0xFFFFFF;
     }
 
-    /** Moves the markers to this color without telling the listener. */
+    /** Doesn't call the listener. */
     public void setRgb(int rgb) {
         float r = (rgb >> 16 & 0xFF) / 255f;
         float g = (rgb >> 8 & 0xFF) / 255f;
@@ -49,19 +49,18 @@ public class ColorPickerWidget extends AbstractWidget {
         float delta = max - Math.min(r, Math.min(g, b));
         brightness = max;
         saturation = max > 0 ? delta / max : 0;
-        // A grey has no hue of its own, so the strip stays where it was
+        // Greys have no hue, so keep the old one
         if (delta > 0) {
             float sector = max == r ? (g - b) / delta : max == g ? (b - r) / delta + 2 : (r - g) / delta + 4;
             hue = Math.min(Mth.positiveModulo(sector / 6f, 1f), MAX_HUE);
         }
     }
 
-    /** "#RRGGBB" for a color, ignoring any alpha. */
     public static String toHex(int rgb) {
         return String.format(Locale.ROOT, "#%06X", rgb & 0xFFFFFF);
     }
 
-    /** Reads "#RRGGBB" or "RRGGBB"; null for anything else, including a half-typed value. */
+    /** Accepts "#RRGGBB" and "RRGGBB", null for anything else. */
     @Nullable
     public static Integer parseHex(String text) {
         String digits = text.startsWith("#") ? text.substring(1) : text;
@@ -90,7 +89,7 @@ public class ColorPickerWidget extends AbstractWidget {
         int fieldBottom = fieldBottom();
         int stripTop = stripTop();
 
-        // Saturation runs left to right and brightness top to bottom, drawn a column at a time
+        // One column at a time
         for (int i = 0; i < width; i++) {
             float s = i / (float) (width - 1);
             g.fillGradient(left + i, top, left + i + 1, fieldBottom,
@@ -111,7 +110,7 @@ public class ColorPickerWidget extends AbstractWidget {
 
     @Override
     public void onClick(double mouseX, double mouseY) {
-        // A click in the gap goes to whichever part is nearer
+        // Clicks in the gap go to the nearer part
         draggingHue = mouseY >= fieldBottom() + STRIP_GAP / 2.0;
         pickAt(mouseX, mouseY);
     }
@@ -132,7 +131,7 @@ public class ColorPickerWidget extends AbstractWidget {
         onPick.accept(rgb());
     }
 
-    // A color field doesn't click like a button
+    // No click sound
     @Override
     public void playDownSound(SoundManager soundManager) {
     }

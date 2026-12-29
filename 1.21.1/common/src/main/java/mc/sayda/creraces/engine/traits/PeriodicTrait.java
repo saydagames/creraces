@@ -7,12 +7,7 @@ import mc.sayda.creraces.engine.TraitRegistry;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
-import java.util.Optional;
-
-/**
- * Base class for server-side traits that run every {@code interval} ticks. The countdown lives in
- * the player's trait timers under the trait id, so every player has their own.
- */
+/** Runs every {@code interval} ticks on the server. */
 public abstract class PeriodicTrait implements TraitRegistry.RaceTrait {
     protected final ScalingValue interval;
     protected final ResourceLocation traitId;
@@ -27,10 +22,9 @@ public abstract class PeriodicTrait implements TraitRegistry.RaceTrait {
         if (player.level().isClientSide())
             return;
 
-        Optional<IPlayerVariables> varsOpt = DataUtils.getVariables(player);
-        if (varsOpt.isEmpty())
+        IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
+        if (vars == null)
             return;
-        IPlayerVariables vars = varsOpt.get();
 
         int currentTimer = vars.getTraitTimers().getOrDefault(traitId, 0);
 
@@ -38,16 +32,15 @@ public abstract class PeriodicTrait implements TraitRegistry.RaceTrait {
             if (shouldExecute(player, vars)) {
                 execute(player, vars);
             }
-            // Reset the timer regardless of whether execution happened so that
-            // shouldExecute is only called every interval ticks, not every tick.
-            int intVal = (int) interval.evaluate(player, null);
-            vars.setTraitTimer(traitId, Math.max(0, intVal - 1));
+            // Also restart if it didn't run, to check only once per interval
+            int ticks = (int) interval.evaluate(player, null);
+            vars.setTraitTimer(traitId, Math.max(0, ticks - 1));
         } else {
             vars.setTraitTimer(traitId, currentTimer - 1);
         }
     }
 
-    /** Checked each time the timer runs out; returning false skips this cycle. */
+    /** Return false to skip this time. */
     protected abstract boolean shouldExecute(Player player, IPlayerVariables vars);
 
     protected abstract void execute(Player player, IPlayerVariables vars);

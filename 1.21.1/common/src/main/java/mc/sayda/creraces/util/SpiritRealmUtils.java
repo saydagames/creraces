@@ -5,16 +5,15 @@ import mc.sayda.creraces.network.BoundaryHandler;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
-/** Shared spirit realm transition, used by the JSON set_flag action, the Torii Bell and the realm effects. */
+/** Entering and leaving the spirit realm. */
 public final class SpiritRealmUtils {
 
     private SpiritRealmUtils() {
     }
 
     /**
-     * Moves the player in or out of the spirit realm and resyncs visibility.
-     * The return point is recorded on the way in only, so a repeated entry never overwrites it.
-     * Returns true when the state actually changed.
+     * Also syncs who can see the player. The return point is only set when entering. Returns
+     * whether anything changed.
      */
     public static boolean setInSpiritRealm(Player player, boolean next) {
         return DataUtils.getVariables(player).map(vars -> {
@@ -34,7 +33,7 @@ public final class SpiritRealmUtils {
         }).orElse(false);
     }
 
-    /** Carries every other player within radius of the origin to the same state. */
+    /** Moves all other players in the radius as well. */
     public static void applyToNearby(Player origin, double radius, boolean next) {
         if (radius <= 0) {
             return;

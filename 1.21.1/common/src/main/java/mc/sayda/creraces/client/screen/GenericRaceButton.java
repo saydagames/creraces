@@ -7,7 +7,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import javax.annotation.Nonnull;
 
-/** Race menu button: the shared three-frame button texture with a centred text label. */
+/** The race menu's button texture with a label. */
 public class GenericRaceButton extends TextureButton {
     private static final ResourceLocation BUTTON_TEX = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/screens/atlas/button.png");

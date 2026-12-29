@@ -1,0 +1,29 @@
+{
+    "name": "spellcraft.creraces.area.cone",
+    "preview": "cone",
+    "size": { "default": 6, "step": 1, "min": 2, "max": 16 },
+    "origin_height": 1.5,
+    "placement": ["relative"],
+    "geometry": { "position": "$(origin)", "shape": "cone", "radius": "$(size)", "angle": 60 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "cone",
+            "radius": "$(size)",
+            "angle": 60,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "cone",
+        "length": "$(size)",
+        "angle": 60,
+        "spacing": 0.4
+    }
+}

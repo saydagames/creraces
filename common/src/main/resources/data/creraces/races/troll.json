@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.troll.name",
+    "creraces:state": "unfinished",
     "creraces:index": 15,
     "creraces:scale": { "base": 1.2 },
     "creraces:description": "race.creraces.troll.description",
@@ -7,6 +8,13 @@
     "creraces:splash": "creraces:textures/screens/troll_splash.png",
     "creraces:resource_type": "rage",
     "creraces:difficulty": 1,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 3,
+        "crowd_control": 2,
+        "mobility": 1,
+        "utility": 1
+    },
     "creraces:allowed_food_types": ["meat", "#minecraft:fishes"],
     "base_stats": [
         {
@@ -160,12 +168,5 @@
     "creraces:starting_abilities": ["creraces:adrenaline_rush", "creraces:troll_pillar"],
     "creraces:portrait": "creraces:textures/screens/troll_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/troll_text.png",
-    "creraces:wiki_page": "Troll",
-    "creraces:splash_x": -2,
-    "creraces:splash_y": -14,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 200,
-    "creraces:name_tex_x": 54,
-    "creraces:name_tex_w": 68,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Troll"
 }

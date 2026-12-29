@@ -1,0 +1,10 @@
+{
+  "area": "creraces:beam",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "arcane" },
+    { "q":  1, "r":  0, "essence": "light" },
+    { "q":  2, "r":  0, "essence": "light" },
+    { "q":  3, "r":  0, "essence": "light" },
+    { "q":  4, "r":  0, "essence": "light" }
+  ]
+}

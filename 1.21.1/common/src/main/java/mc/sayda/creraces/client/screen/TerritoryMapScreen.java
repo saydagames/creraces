@@ -29,24 +29,23 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * Chunk map of territory claims around the player, drawn over a terrain texture baked from the
- * server's colour samples. Left click claims, right click unclaims, middle drag pans.
+ * A chunk map of the claims around the player, on top of terrain colours from the server. Left
+ * click claims, right click unclaims and middle drag moves the map.
  */
 @SuppressWarnings("null")
 public class TerritoryMapScreen extends Screen {
     private static final ResourceLocation TERRAIN_TEX_ID =
             ResourceLocation.fromNamespaceAndPath("creraces", "dynamic/territory_terrain");
 
-    /** Pixels per chunk. */
     private static final int CELL = 10;
-    /** Client ticks a claim result stays on screen (4 seconds). */
+    /** 4 seconds. */
     private static final int RESULT_DISPLAY_TICKS = 80;
     private static final int[][] NEIGHBOUR_OFFSETS = { { -1, 0 }, { 1, 0 }, { 0, -1 }, { 0, 1 } };
 
-    // Parchment brown behind anything the terrain sample does not cover.
+    // Where there is no terrain
     private static final int COLOR_MAP_BG = 0xFF8B7355;
 
-    // Claim fills are translucent so the terrain shows through.
+    // Translucent, to show the terrain
     private static final int COLOR_OWN = 0xAA4CAF50;
     private static final int COLOR_ALLIED = 0xAA2196F3;
     private static final int COLOR_ENEMY = 0xAAF44336;
@@ -54,12 +53,11 @@ public class TerritoryMapScreen extends Screen {
     private static final int COLOR_PLAYER = 0xFFFFFFFF;
     private static final int COLOR_CLAIMABLE = 0x55FFFFFF;
 
-    // Borders are darker and opaque to mark where a territory ends.
     private static final int BORDER_OWN = 0xFF2E7D32;
     private static final int BORDER_ALLIED = 0xFF0D47A1;
     private static final int BORDER_ENEMY = 0xFF7F0000;
 
-    // Kept across screen instances, so reopening the map shows the last data straight away.
+    // Static, to show the last data when reopened
     private static List<TerritoryDataPacket.ChunkInfo> cachedChunks = new ArrayList<>();
     private static Set<Long> cachedBiomeClaimable = new HashSet<>();
     private static TerrainSamplePacket lastTerrain = null;
@@ -69,15 +67,15 @@ public class TerritoryMapScreen extends Screen {
     private Map<Long, TerritoryDataPacket.ChunkInfo> chunkLookup = new HashMap<>();
     private Set<Long> claimableChunks = new HashSet<>();
 
-    /** The player's chunk when the map was opened; the view is centred on it plus the pan offset. */
+    /** The player's chunk when the map was opened. */
     private int playerCX;
     private int playerCZ;
 
-    /** Pan offset in chunks. */
+    /** In chunks. */
     private int offsetX = 0;
     private int offsetZ = 0;
 
-    // Middle-drag panning. The base offset is saved at the start so separate drags add up.
+    // Middle drag, with the offset it started at
     private boolean dragging = false;
     private double dragStartX;
     private double dragStartZ;
@@ -87,7 +85,7 @@ public class TerritoryMapScreen extends Screen {
     private TerritoryManager.ClaimResultType lastResult = null;
     private int resultTimer = 0;
 
-    // Map panel, laid out by init() to a whole number of cells.
+    // Set by init(), a whole number of cells
     private int mapLeft;
     private int mapTop;
     private int mapW;
@@ -146,7 +144,6 @@ public class TerritoryMapScreen extends Screen {
 
     @Override
     protected void init() {
-        // An eighth of the width as margin on each side keeps the map from swamping the screen.
         int hMargin = Math.max(20, width / 8);
         mapLeft = hMargin;
         mapTop = 24;
@@ -185,14 +182,14 @@ public class TerritoryMapScreen extends Screen {
         }
 
         int legendY = mapTop + mapH + 8;
-        renderLegend(g, legendY);
-        renderCoins(g, legendY);
+        int legendEnd = renderLegend(g, legendY);
+        renderCoins(g, legendEnd, legendY);
         renderClaimResult(g);
 
         super.render(g, mx, my, dt);
     }
 
-    /** Draws the visible part of the baked terrain in one blit, if the sample covers the whole view. */
+    /** Only if the sample covers the whole view. */
     private void renderTerrain(GuiGraphics g) {
         if (terrainTexture == null || lastTerrain == null) {
             return;
@@ -206,7 +203,7 @@ public class TerritoryMapScreen extends Screen {
         }
     }
 
-    /** Claim fills, faction borders, claimable hints and the player marker for every visible chunk. */
+    /** Claims, their borders, claimable chunks and the player. */
     private void renderChunkOverlays(GuiGraphics g) {
         int halfW = cellsW / 2;
         int halfH = cellsH / 2;
@@ -229,9 +226,11 @@ public class TerritoryMapScreen extends Screen {
                     }
                     int bc = borderColorFor(info.relation);
                     if (isDifferentOwner(ChunkPos.asLong(cx, cz - 1), info)) g.fill(px, pz, px + CELL, pz + 1, bc);
-                    if (isDifferentOwner(ChunkPos.asLong(cx, cz + 1), info)) g.fill(px, pz + CELL - 1, px + CELL, pz + CELL, bc);
+                    if (isDifferentOwner(ChunkPos.asLong(cx, cz + 1), info))
+                        g.fill(px, pz + CELL - 1, px + CELL, pz + CELL, bc);
                     if (isDifferentOwner(ChunkPos.asLong(cx - 1, cz), info)) g.fill(px, pz, px + 1, pz + CELL, bc);
-                    if (isDifferentOwner(ChunkPos.asLong(cx + 1, cz), info)) g.fill(px + CELL - 1, pz, px + CELL, pz + CELL, bc);
+                    if (isDifferentOwner(ChunkPos.asLong(cx + 1, cz), info))
+                        g.fill(px + CELL - 1, pz, px + CELL, pz + CELL, bc);
                 } else if (claimableChunks.contains(key)) {
                     g.fill(px, pz, px + CELL, pz + CELL, COLOR_CLAIMABLE);
                 }
@@ -261,23 +260,24 @@ public class TerritoryMapScreen extends Screen {
         g.renderTooltip(font, tip, mx, my);
     }
 
-    private void renderLegend(GuiGraphics g, int y) {
+    /** Returns the y below the legend. */
+    private int renderLegend(GuiGraphics g, int y) {
         int x = mapLeft;
         x = drawLegendEntry(g, x, y, COLOR_OWN, "own", 35);
         x = drawLegendEntry(g, x, y, COLOR_ALLIED, "allied", 50);
         x = drawLegendEntry(g, x, y, COLOR_MAP_BG, "neutral", 55);
         x = drawLegendEntry(g, x, y, COLOR_ENEMY, "enemy", 48);
 
-        // Anchor chunks: the claimable swatch with the dormant stripes over it.
+        // Anchor chunks, with the stripes of a dormant claim
         g.fill(x, y, x + 8, y + 8, COLOR_CLAIMABLE);
         drawDormantStripes(g, x, y, 8);
         g.drawString(font, legendLabel("anchor"), x + 10, y, 0xCCCCCC, false);
         x += 50;
 
-        drawLegendEntry(g, x, y, COLOR_CLAIMABLE, "claimable", 0);
+        return drawLegendEntry(g, x, y, COLOR_CLAIMABLE, "claimable", 10 + font.width(legendLabel("claimable")));
     }
 
-    /** Draws one swatch and label, returning where the next entry starts. */
+    /** A swatch with its label. Returns the x of the next entry. */
     private int drawLegendEntry(GuiGraphics g, int x, int y, int color, String labelKey, int width) {
         g.fill(x, y, x + 8, y + 8, color);
         g.drawString(font, legendLabel(labelKey), x + 10, y, 0xCCCCCC, false);
@@ -288,13 +288,15 @@ public class TerritoryMapScreen extends Screen {
         return Component.translatable("screen.creraces.territory_map.legend." + key);
     }
 
-    private void renderCoins(GuiGraphics g, int y) {
+    /** On the right of the map, moved down if the legend is in the way. */
+    private void renderCoins(GuiGraphics g, int legendEnd, int y) {
         if (minecraft == null || minecraft.player == null) {
             return;
         }
         double coins = DataUtils.getVariables(minecraft.player).map(IPlayerVariables::getCoins).orElse(0.0);
         Component coinText = Component.translatable("screen.creraces.territory_map.coins", (int) coins);
-        g.drawString(font, coinText, mapLeft + mapW - font.width(coinText), y, 0xFFD700, false);
+        int x = mapLeft + mapW - font.width(coinText);
+        g.drawString(font, coinText, x, x > legendEnd + 4 ? y : y + 11, 0xFFD700, false);
     }
 
     private void renderClaimResult(GuiGraphics g) {
@@ -312,10 +314,15 @@ public class TerritoryMapScreen extends Screen {
                     CreRacesConfig.TERRITORY_CLAIM_COST_PER_CHUNK.get());
             case OUT_OF_RANGE -> Component.translatable("msg.creraces.territory.out_of_range");
             case NOT_LEADER -> Component.translatable("msg.creraces.faction.not_leader");
+            case TERRITORY_DISABLED -> Component.translatable("msg.creraces.territory.disabled");
             default -> null;
         };
         if (msg != null) {
-            g.drawCenteredString(font, msg, width / 2, height - 38, 0xFFFFFF);
+            // Over the map, the legend is right below it
+            int y = mapTop + mapH - 14;
+            int half = font.width(msg) / 2 + 4;
+            g.fill(width / 2 - half, y - 3, width / 2 + half, y + 11, 0xCC000000);
+            g.drawCenteredString(font, msg, width / 2, y, 0xFFFFFF);
         }
     }
 
@@ -352,23 +359,25 @@ public class TerritoryMapScreen extends Screen {
 
         if (btn == GLFW.GLFW_MOUSE_BUTTON_LEFT) {
             if (info != null) {
-                // Already claimed, so the answer is known without a server round trip.
+                // Already claimed, no need to ask the server
                 showResult(info.relation == TerritoryDataPacket.Relation.OWN
                         ? TerritoryManager.ClaimResultType.INSIDE_OWN_TERRITORY
                         : TerritoryManager.ClaimResultType.ENEMY_TERRITORY);
             } else {
-                // The server checks biome, range and coins, then answers through onClaimResponse.
-                BoundaryHandler.sendClaimChunk(new ClaimChunkPacket(chunkX, chunkZ, ClaimChunkPacket.ClaimAction.CLAIM));
+                // The answer comes back in onClaimResponse
+                BoundaryHandler.sendClaimChunk(new ClaimChunkPacket(chunkX, chunkZ,
+                        ClaimChunkPacket.ClaimAction.CLAIM));
             }
             return true;
         }
 
-        // Anchor chunks are protected here; they can only be removed in the world.
+        // Anchor chunks can only be removed in the world
         if (btn == GLFW.GLFW_MOUSE_BUTTON_RIGHT && info != null && info.relation == TerritoryDataPacket.Relation.OWN) {
             if (info.dormant) {
                 showResult(TerritoryManager.ClaimResultType.ANCHOR_CHUNK);
             } else {
-                BoundaryHandler.sendClaimChunk(new ClaimChunkPacket(chunkX, chunkZ, ClaimChunkPacket.ClaimAction.UNCLAIM));
+                BoundaryHandler.sendClaimChunk(new ClaimChunkPacket(chunkX, chunkZ,
+                        ClaimChunkPacket.ClaimAction.UNCLAIM));
             }
             return true;
         }
@@ -415,7 +424,7 @@ public class TerritoryMapScreen extends Screen {
         return playerCZ + offsetZ + (int) (my - mapTop) / CELL - cellsH / 2;
     }
 
-    /** Bakes lastTerrain into a texture, CELL pixels per chunk, so the map is a single blit per frame. */
+    /** Draws lastTerrain into a texture with CELL pixels per chunk. */
     private static void rebuildTerrainTexture() {
         terrainDirty = false;
         if (lastTerrain == null) {
@@ -427,7 +436,7 @@ public class TerritoryMapScreen extends Screen {
         int texH = lastTerrain.height * CELL;
 
         NativeImage img = new NativeImage(NativeImage.Format.RGBA, texW, texH, false);
-        // Unloaded sub-samples keep this parchment fill.
+        // For unloaded parts
         img.fillRect(0, 0, texW, texH, argbToAbgr(COLOR_MAP_BG));
 
         for (int rz = 0; rz < lastTerrain.height; rz++) {
@@ -439,7 +448,7 @@ public class TerritoryMapScreen extends Screen {
                         if (packed == 0) {
                             continue;
                         }
-                        // MapColor's packed colours come back ABGR, which is what setPixelRGBA expects.
+                        // MapColor packs its colours as ABGR, like setPixelRGBA
                         int abgr = TerrainSamplePacket.packedToArgb(packed);
                         int ipx = rx * CELL + sx * subCell;
                         int ipy = rz * CELL + sy * subCell;
@@ -461,7 +470,7 @@ public class TerritoryMapScreen extends Screen {
         mc.getTextureManager().register(TERRAIN_TEX_ID, terrainTexture);
     }
 
-    /** NativeImage stores pixels as ABGR, so a GUI (ARGB) colour needs red and blue swapped. */
+    /** NativeImage uses ABGR. */
     private static int argbToAbgr(int argb) {
         return (argb & 0xFF00FF00) | ((argb >> 16) & 0xFF) | ((argb & 0xFF) << 16);
     }
@@ -479,7 +488,7 @@ public class TerritoryMapScreen extends Screen {
             claimableChunks = cachedBiomeClaimable;
             return;
         }
-        // Without a list from the server, any unclaimed chunk next to own territory counts.
+        // Without a list from the server, unclaimed chunks next to own ones
         Set<Long> result = new HashSet<>();
         for (TerritoryDataPacket.ChunkInfo info : chunkLookup.values()) {
             if (info.relation != TerritoryDataPacket.Relation.OWN) {
@@ -513,15 +522,10 @@ public class TerritoryMapScreen extends Screen {
         };
     }
 
-    private boolean isDifferentOwner(long neighborKey, TerritoryDataPacket.ChunkInfo info) {
-        TerritoryDataPacket.ChunkInfo neighbor = chunkLookup.get(neighborKey);
-        if (neighbor == null) {
-            return true;
-        }
-        if (neighbor.relation != info.relation) {
-            return true;
-        }
-        return !neighbor.factionName.equals(info.factionName);
+    private boolean isDifferentOwner(long neighbourKey, TerritoryDataPacket.ChunkInfo info) {
+        TerritoryDataPacket.ChunkInfo neighbour = chunkLookup.get(neighbourKey);
+        return neighbour == null || neighbour.relation != info.relation
+                || !neighbour.factionName.equals(info.factionName);
     }
 
     private static void drawDormantStripes(GuiGraphics g, int x, int y, int size) {
@@ -530,7 +534,7 @@ public class TerritoryMapScreen extends Screen {
         }
     }
 
-    /** Two-tone wood border drawn just outside the given panel bounds. */
+    /** A two-tone border around the panel. */
     static void drawWoodFrame(GuiGraphics g, int left, int top, int width, int height) {
         for (int inset = 4; inset >= 1; inset--) {
             int color = inset % 2 == 0 ? 0xFF3D2008 : 0xFF7A4A1E;
@@ -543,7 +547,7 @@ public class TerritoryMapScreen extends Screen {
         return false;
     }
 
-    // No backdrop, as on 1.20.1. Screen.render() calls this itself on 1.21, and vanilla's would blur the view.
+    // Vanilla's would blur the world
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

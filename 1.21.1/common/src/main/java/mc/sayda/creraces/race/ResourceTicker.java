@@ -9,8 +9,12 @@ import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry.RaceAction;
 import mc.sayda.creraces.engine.TraitDispatch;
+import mc.sayda.creraces.engine.WorldState;
 import mc.sayda.creraces.engine.actions.BeamAction;
 import mc.sayda.creraces.engine.actions.TetherAction;
+import mc.sayda.creraces.engine.traits.EntitySetTrait;
+import mc.sayda.creraces.faith.Faith;
+import mc.sayda.creraces.item.UmbrellaItem;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.registry.ModAttributes;
 import mc.sayda.creraces.registry.ModEnchantments;
@@ -25,33 +29,31 @@ import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 
 import javax.annotation.Nullable;
-import java.util.Optional;
 
 /**
- * Per-tick race upkeep. Runs on both sides so the client can predict resources and cooldowns
- * between syncs; auto-run abilities, sunlight, hunger passives and syncing are server-only.
+ * Per-tick updates for races, on both sides to predict resources and cooldowns. Abilities,
+ * sunlight, hunger, armor rules and syncing are only on the server.
  */
 public class ResourceTicker {
-
     public static void tick(Player player) {
         if (!player.isAlive())
             return;
 
-        Optional<IPlayerVariables> varsOpt = DataUtils.getVariables(player);
-        if (varsOpt.isEmpty())
+        IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
+        if (vars == null)
             return;
-
-        IPlayerVariables vars = varsOpt.get();
 
         ResourceLocation raceId = vars.getRace();
-        if (raceId == null || raceId.equals(RaceRegistry.NONE))
+        Race race = raceId == null || raceId.equals(RaceRegistry.NONE) ? null : RaceRegistry.get(raceId);
+        if (race == null) {
+            if (TraitDispatch.reachesPlayersWithoutRace()) {
+                tickWithoutRace(player, vars);
+            }
             return;
+        }
 
-        Race race = RaceRegistry.get(raceId);
-        if (race == null)
-            return;
-
-        vars.sakuyaTimeLeap();
+        vars.sakuyaTimeControl();
+        vars.setRaceAgeTicks(vars.getRaceAgeTicks() + 1);
 
         if (!tickResourcePools(player, vars))
             return;
@@ -60,16 +62,17 @@ public class ResourceTicker {
         TetherAction.tickTethers(player);
 
         if (player instanceof ServerPlayer serverPlayer && player.tickCount % 5 == 0) {
-            // A race scale that follows a state or resource keeps up with it.
+            // Scales can depend on states or resources
             RaceIncidents.rescaleIfChanged(serverPlayer, race);
         }
 
         if (player instanceof ServerPlayer serverPlayer && player.tickCount % 20 == 0) {
-            // Re-evaluated every second so conditional and scaling modifiers stay current.
+            // Every second, for conditional and scaling modifiers
             AttributeIncidents.eikiJudgment(serverPlayer);
+            checkNewDay(serverPlayer, vars);
+            Faith.upkeep(serverPlayer, vars);
 
-            // Only what changed: the client predicts resources itself, and full syncs are sent
-            // on join, respawn, cast and combat resource events.
+            // Without resources, which the client predicts. Sudden changes send a full sync
             BoundaryHandler.syncOwnChanges(serverPlayer);
         }
 
@@ -80,17 +83,58 @@ public class ResourceTicker {
             runAutoAbilities(player, vars);
         }
 
-        if (player.level().isClientSide())
-            return;
+        if (!player.level().isClientSide()) {
+            tickPassives(player, vars);
+        }
+    }
 
+    /** Only traits of globals and item powers. */
+    private static void tickWithoutRace(Player player, IPlayerVariables vars) {
+        if (player instanceof ServerPlayer serverPlayer && player.tickCount % 20 == 0) {
+            AttributeIncidents.eikiJudgment(serverPlayer);
+            BoundaryHandler.syncOwnChanges(serverPlayer);
+        }
+        TraitDispatch.runVoid("ResourceTicker", player, trait -> trait.tick(player));
+        if (!player.level().isClientSide()) {
+            tickPassives(player, vars);
+        }
+    }
+
+    /** Tick effects of the passives, on the server. */
+    private static void tickPassives(Player player, IPlayerVariables vars) {
+        if (player instanceof ServerPlayer serverPlayer) {
+            EntitySetTrait.expire(serverPlayer, vars);
+        }
         Race.Passives passives = RacePassives.of(player);
         tickSunlightBurn(player, passives);
         applyHungerAndSprintPassives(player, passives);
+        if (player.tickCount % 10 == 0 && player instanceof ServerPlayer serverPlayer) {
+            ArmorRules.takeOffForbidden(serverPlayer, passives);
+        }
+        if (player.tickCount % 20 == 0) {
+            RaceInventories.returnUnclaimed(player);
+        }
+        if (passives.cannotGlide() && player.isFallFlying()) {
+            player.stopFallFlying();
+        }
     }
 
     /**
-     * Applies per-tick regeneration and, once the post-activity grace period has passed, decay.
-     * Returns false if a resource attribute is missing, which ends the whole tick early.
+     * Runs on_new_day when the day has changed. The first check after joining only stores the day,
+     * same if time was turned back.
+     */
+    public static void checkNewDay(ServerPlayer player, IPlayerVariables vars) {
+        long today = WorldState.currentDay(player.server.overworld());
+        long lastDay = vars.getLastDay();
+        vars.setLastDay(today);
+        if (lastDay != IPlayerVariables.NO_DAY && today > lastDay) {
+            TraitDispatch.runVoid("onNewDay", player, trait -> trait.onNewDay(player));
+        }
+    }
+
+    /**
+     * Regenerates mana and energy, and decays grit and rage out of combat. Returns false if an
+     * attribute is missing, which skips the rest of the tick.
      */
     private static boolean tickResourcePools(Player player, IPlayerVariables vars) {
         var maxManaAttr = ModAttributes.resolve(ModAttributes.MAX_MANA);
@@ -139,7 +183,7 @@ public class ResourceTicker {
         if (abilityId == null)
             return;
 
-        // Running dry already ended the channel this tick, so its duration is left alone.
+        // Without resources the channel has already ended
         if (!drainChannelCost(player, vars, race, abilityId)) {
             tickChannelDuration(player, vars, abilityId);
         }
@@ -147,8 +191,9 @@ public class ResourceTicker {
         BeamAction.tickExecution(player, abilityId);
     }
 
-    /** Drains the channel's cost from the race's own resource. Returns true if that ended the channel. */
-    private static boolean drainChannelCost(Player player, IPlayerVariables vars, Race race, ResourceLocation abilityId) {
+    /** Returns true if this ended the channel. */
+    private static boolean drainChannelCost(Player player, IPlayerVariables vars, Race race,
+            ResourceLocation abilityId) {
         double drain = vars.getActiveAbilityDrain();
         if (drain <= 0)
             return false;
@@ -162,7 +207,7 @@ public class ResourceTicker {
         return true;
     }
 
-    /** Returns true if the pool is empty after draining. */
+    /** Returns true if it's empty afterwards. */
     private static boolean drainResource(IPlayerVariables vars, ResourceType type, double amount) {
         return switch (type) {
             case MANA -> {
@@ -195,11 +240,12 @@ public class ResourceTicker {
             return;
         vars.setActiveAbilityDuration(remaining - 1);
         if (remaining == 1) {
-            deactivateAbility(player, vars, abilityId, AbilityRegistry.get(abilityId), vars.getSlotForAbility(abilityId));
+            deactivateAbility(player, vars, abilityId, AbilityRegistry.get(abilityId),
+                    vars.getSlotForAbility(abilityId));
         }
     }
 
-    /** Innate and passive abilities in any slot re-run their on_activate actions on a fixed interval. */
+    /** Runs on_activate of innate and passive abilities, in an interval. */
     private static void runAutoAbilities(Player player, IPlayerVariables vars) {
         for (AbilitySlot slot : AbilitySlot.values()) {
             ResourceLocation abilityId = vars.getAbilityInSlot(slot);
@@ -218,7 +264,7 @@ public class ResourceTicker {
         }
     }
 
-    /** Whether a passive may run now. Its on_deactivate runs once when the condition stops holding. */
+    /** Also runs on_deactivate once when the condition stops being true. */
     private static boolean passiveConditionHolds(Player player, IPlayerVariables vars, Ability ability,
             ResourceLocation abilityId, AbilitySlot slot) {
         boolean holds = ability.condition().evaluate(player, null, slot, null);
@@ -238,7 +284,7 @@ public class ResourceTicker {
     private static void tickSunlightBurn(Player player, Race.Passives passives) {
         int interval = passives.sunlightBurnInterval();
         if (interval < 0 || !player.level().isDay() || player.level().isRaining()
-                || !player.level().canSeeSky(player.blockPosition()))
+                || !player.level().canSeeSky(player.blockPosition()) || UmbrellaItem.shelters(player))
             return;
         if (isImmuneToSunlight(player, passives))
             return;
@@ -251,8 +297,9 @@ public class ResourceTicker {
             return;
         }
 
-        // A helmet takes the sunlight instead of the wearer and wears down unless it is protected.
-        if (interval > 0 && player.tickCount % interval == 0 && helmet.isDamageableItem() && !hasSunProtection(player)) {
+        // Helmets protect from sunlight, but take damage
+        if (interval > 0 && player.tickCount % interval == 0 && helmet.isDamageableItem()
+                && !hasSunProtection(player)) {
             helmet.setDamageValue(helmet.getDamageValue() + 1);
             if (helmet.getDamageValue() >= helmet.getMaxDamage()) {
                 player.onEquippedItemBroken(helmet.getItem(), EquipmentSlot.HEAD);
@@ -261,7 +308,7 @@ public class ResourceTicker {
         }
     }
 
-    /** Sunlight only sets a player alight, so a race that fire cannot hurt never burns in it. */
+    /** Sunlight sets players on fire, so fire immunity protects from it. */
     private static boolean isImmuneToSunlight(Player player, Race.Passives passives) {
         return passives.immuneToDamageTypes().contains("minecraft:on_fire")
                 || passives.unaffectedByLava()

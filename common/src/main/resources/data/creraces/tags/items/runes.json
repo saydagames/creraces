@@ -1,0 +1,10 @@
+{
+    "replace": false,
+    "values": [
+        "creraces:rune_clear",
+        "creraces:rune_fire",
+        "creraces:rune_water",
+        "creraces:rune_earth",
+        "creraces:rune_air"
+    ]
+}

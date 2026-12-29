@@ -1,0 +1,26 @@
+{
+  "parent": "creraces:nine_tails",
+  "display": {
+    "icon": {
+      "item": "minecraft:nether_star"
+    },
+    "title": {
+      "translate": "advancements.creraces.tenko.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.tenko.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "tenko": {
+      "trigger": "creraces:race_event",
+      "conditions": {
+        "event": "tenko"
+      }
+    }
+  }
+}

@@ -1,0 +1,16 @@
+{
+    "actions": [
+        {
+            "type": "creraces:conditional",
+            "condition": { "type": "creraces:compare", "value": "state:taint_roll", "to": "$(roll)" },
+            "if_true": [
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "$(effect)",
+                    "duration": 160,
+                    "amplifier": "state:taint_strength"
+                }
+            ]
+        }
+    ]
+}

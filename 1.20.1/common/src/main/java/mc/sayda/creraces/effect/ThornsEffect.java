@@ -7,19 +7,15 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
-import java.util.Objects;
 
-/**
- * Thorny aura. LivingEntityMixin hits each attacker back for {@link #retaliationDamage}; this class
- * holds that formula and draws the particles.
- */
+/** Hurts attackers, through LivingEntityMixin. */
 public class ThornsEffect extends MobEffect {
 
     public ThornsEffect() {
         super(MobEffectCategory.BENEFICIAL, 0x006400);
     }
 
-    /** A quarter of the damage taken per level: 25% at level I, 50% at level II, and so on. */
+    /** 25% of the damage taken per level. */
     public static float retaliationDamage(float damageTaken, int amplifier) {
         return damageTaken * 0.25f * (1 + amplifier);
     }
@@ -36,8 +32,8 @@ public class ThornsEffect extends MobEffect {
         double y = entity.getY() + entity.getBbHeight() * 0.5;
         double z = entity.getZ();
 
-        serverLevel.sendParticles(Objects.requireNonNull(ParticleTypes.HAPPY_VILLAGER),    x, y,             z, 3, 1.0, 1.2, 1.0, 0.02);
-        serverLevel.sendParticles(Objects.requireNonNull(ParticleTypes.COMPOSTER),         x, entity.getY(), z, 2, 0.7, 0.35, 0.7, 0.01);
-        serverLevel.sendParticles(Objects.requireNonNull(ParticleTypes.SPORE_BLOSSOM_AIR), x, y + 0.4,      z, 4, 0.9, 0.8, 0.9, 0.01);
+        serverLevel.sendParticles(ParticleTypes.HAPPY_VILLAGER, x, y, z, 3, 1.0, 1.2, 1.0, 0.02);
+        serverLevel.sendParticles(ParticleTypes.COMPOSTER, x, entity.getY(), z, 2, 0.7, 0.35, 0.7, 0.01);
+        serverLevel.sendParticles(ParticleTypes.SPORE_BLOSSOM_AIR, x, y + 0.4, z, 4, 0.9, 0.8, 0.9, 0.01);
     }
 }

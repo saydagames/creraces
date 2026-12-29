@@ -1,0 +1,71 @@
+{
+  "parent": "block/block",
+  "textures": {
+    "top": "creraces:block/donation_box_top",
+    "side": "creraces:block/donation_box_side",
+    "front": "creraces:block/donation_box_front",
+    "particle": "creraces:block/donation_box_side"
+  },
+  "elements": [
+    {
+      "from": [
+        0,
+        0,
+        1
+      ],
+      "to": [
+        15,
+        10,
+        15
+      ],
+      "faces": {
+        "south": {
+          "uv": [
+            0,
+            6,
+            15,
+            16
+          ],
+          "texture": "#front"
+        },
+        "north": {
+          "uv": [
+            1,
+            6,
+            16,
+            16
+          ],
+          "texture": "#side"
+        },
+        "up": {
+          "uv": [
+            0,
+            1,
+            15,
+            15
+          ],
+          "texture": "#top"
+        },
+        "down": {
+          "uv": [
+            0,
+            1,
+            15,
+            15
+          ],
+          "texture": "#side",
+          "cullface": "down"
+        },
+        "east": {
+          "uv": [
+            1,
+            6,
+            15,
+            16
+          ],
+          "texture": "#side"
+        }
+      }
+    }
+  ]
+}

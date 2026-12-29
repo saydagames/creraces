@@ -1,0 +1,12 @@
+{
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": [" A ", "BLB", "PPP"],
+    "key": {
+        "A": { "item": "minecraft:amethyst_shard" },
+        "B": { "item": "minecraft:book" },
+        "L": { "item": "minecraft:lapis_lazuli" },
+        "P": { "tag": "minecraft:planks" }
+    },
+    "result": { "id": "creraces:spellcrafting_table", "count": 1 }
+}

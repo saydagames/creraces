@@ -15,9 +15,9 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Draws a clone as its owner. The owner's own renderer does the drawing, with the clone's facing and
- * hurt flash lent to the owner for that one draw, so skin, armour, held items and Twilight Lib addons
- * all match. A clone whose owner this client can't see falls back to a plain player model.
+ * Draws a clone with its owner's renderer, so skin, equipment and addons match. The clone's
+ * rotation and hurt flash are copied to the owner for the draw. Without the owner around it is a
+ * plain player model.
  */
 @SuppressWarnings("null")
 public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel<CloneEntity>> {
@@ -44,7 +44,7 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         }
     }
 
-    /** Crouching lowers a player's model; the clone follows its owner's renderer there too. */
+    /** From the owner's renderer, since crouching moves the model. */
     @Override
     public Vec3 getRenderOffset(CloneEntity clone, float partialTick) {
         Player owner = clone.owner();
@@ -58,7 +58,7 @@ public class CloneRenderer extends LivingEntityRenderer<CloneEntity, PlayerModel
         return DefaultPlayerSkin.getDefaultSkin();
     }
 
-    /** The rotations and hurt flash a renderer reads from an entity; BodyRenderer lends them the same way. */
+    /** Also used by BodyRenderer. */
     record Facing(float yRot, float yRotO, float xRot, float xRotO, float bodyRot, float bodyRotO,
             float headRot, float headRotO, int hurtTime) {
         static Facing of(LivingEntity entity) {

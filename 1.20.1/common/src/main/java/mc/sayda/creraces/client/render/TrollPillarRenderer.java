@@ -7,7 +7,6 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.client.renderer.entity.MobRenderer;
 import net.minecraft.resources.ResourceLocation;
 
-/** Draws the {@link TrollPillarEntity} with its {@link TrollPillarModel} in black stone bricks. */
 public class TrollPillarRenderer extends MobRenderer<TrollPillarEntity, TrollPillarModel<TrollPillarEntity>> {
 
     private static final ResourceLocation TEXTURE = new ResourceLocation("creraces",

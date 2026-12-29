@@ -12,9 +12,8 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * Brings the caster's race attribute modifiers and size up to date at once, instead of at the next
- * regular check. Put it right after changing a state they scale with, before anything that reads
- * them, such as healing to full.
+ * Updates the caster's race modifiers and size right away. Use it after changing a state they
+ * depend on, for example before healing to full.
  */
 public class RefreshStatsAction implements ActionRegistry.RaceAction {
     @Override

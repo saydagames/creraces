@@ -20,15 +20,12 @@ import javax.annotation.Nullable;
 import java.util.function.IntUnaryOperator;
 
 /**
- * Air for races that don't breathe like a human. A race breathes open air unless
- * creraces:can_breathe_on_land is false, and also water with can_breathe_underwater or
- * can_breathe_in_water, or lava with can_breathe_in_lava. For such a race these rules replace
- * vanilla's outright: every loader changes
- * air through setAirSupply during baseTick, so LivingEntityMixin has that ignored for the player and
- * runs the rules once baseTick is done. They run on both sides, so the client's air bar matches.
+ * Breathing for races that don't breathe like humans, set by the can_breathe passives. These rules
+ * replace vanilla's: LivingEntityMixin ignores vanilla's air changes for the player during baseTick
+ * and applies them afterwards. Runs on both sides for the air bar.
  */
 public final class Breathing {
-    /** The entity whose vanilla air changes are ignored right now; client and server tick on their own threads. */
+    /** The entity whose vanilla air changes are ignored, per thread. */
     private static final ThreadLocal<LivingEntity> TAKEN_OVER = new ThreadLocal<>();
 
     private enum Medium { AIR, WATER, LAVA }
@@ -36,17 +33,17 @@ public final class Breathing {
     private Breathing() {
     }
 
-    /** As baseTick starts: takes air over from vanilla for players whose race breathes differently. */
+    /** Called when baseTick starts. */
     public static void beginBaseTick(LivingEntity entity) {
         TAKEN_OVER.set(entity.isAlive() && passives(entity) != null ? entity : null);
     }
 
-    /** Whether a setAirSupply call is vanilla's breathing for an entity this class has taken over. */
+    /** Whether a setAirSupply call should be ignored. */
     public static boolean ignoresVanillaAir(Entity entity) {
         return TAKEN_OVER.get() == entity;
     }
 
-    /** As baseTick ends: applies the race's rules, with vanilla's own drain (Respiration) and refill. */
+    /** Called when baseTick ends, with vanilla's own drain (Respiration) and refill. */
     public static void endBaseTick(LivingEntity entity, IntUnaryOperator drain, IntUnaryOperator refill) {
         if (TAKEN_OVER.get() != entity) {
             return;
@@ -68,7 +65,7 @@ public final class Breathing {
             return;
         }
 
-        // Open air drains at the race's land rate; a liquid it can't breathe drains as fast as water does.
+        // Air drains at the race's own rate, liquids as fast as water does
         int interval = medium == Medium.AIR ? Math.max(1, passives.landSuffocationInterval()) : 1;
         if (player.tickCount % interval == 0) {
             air = drain.applyAsInt(air);
@@ -91,13 +88,12 @@ public final class Breathing {
         }
         boolean waterBreathing = MobEffectUtil.hasWaterBreathing(player);
         return switch (medium) {
-            // Asks the player, so undead races never drown here either, as with vanilla undead.
+            // Asks the player too, since undead don't drown
             case WATER -> player.canBreatheUnderwater() || waterBreathing;
-            // Lava never drowns anyone in vanilla, so air breathers keep breathing in it.
+            // Lava doesn't drown anyone in vanilla
             case LAVA -> passives.canBreatheInLava() || passives.canBreatheOnLand();
-            // A race that can't breathe air holds on under the matching effect: Water Breathing for water,
-            // Fire Resistance for lava. Its eyes can only be in water here inside a bubble column. With
-            // can_breathe_in_water or lava breathing, standing in the liquid (or rain, for water) is enough.
+            // Water Breathing and Fire Resistance also help on land, as does standing in the liquid
+            // or in rain. The eyes can only be in water here inside a bubble column
             case AIR -> passives.canBreatheOnLand()
                     || passives.canBreatheUnderwater() && (waterBreathing || player.isEyeInFluid(FluidTags.WATER))
                     || passives.canBreatheInWater()
@@ -108,9 +104,8 @@ public final class Breathing {
     }
 
     /**
-     * Whether the turtle helmet should treat the player as underwater. Vanilla tops up Water Breathing
-     * while the head is out of water, for a dive. A race that breathes water but not air gets the
-     * reverse: the helmet charges underwater and lasts its 10 seconds on land.
+     * Whether the turtle helmet should act as if the player is underwater. It tops up Water
+     * Breathing out of water, so for races that only breathe water this is reversed.
      */
     public static boolean turtleHelmetSeesWater(Player player, boolean eyesInWater) {
         Race.Passives passives = passives(player);
@@ -118,7 +113,7 @@ public final class Breathing {
         return breathesOnlyWater ? !eyesInWater : eyesInWater;
     }
 
-    /** What the player's eyes are in. As in vanilla, a bubble column counts as air. */
+    /** What the player's eyes are in. Bubble columns count as air, as in vanilla. */
     private static Medium medium(Player player) {
         if (player.isEyeInFluid(FluidTags.LAVA)) {
             return Medium.LAVA;
@@ -131,8 +126,8 @@ public final class Breathing {
     }
 
     /**
-     * Whether the fluid fills the block at the player's feet or waist. Read from the world rather than
-     * isInWater/isInLava, which stay false for races that ignore the fluid's physics.
+     * Whether the player's feet or waist are in the fluid. Not isInWater/isInLava, which are always
+     * false for races that ignore the fluid.
      */
     private static boolean touches(Player player, TagKey<Fluid> fluid) {
         BlockPos waist = BlockPos.containing(player.getX(), player.getY() + player.getBbHeight() / 2, player.getZ());
@@ -140,7 +135,7 @@ public final class Breathing {
                 || player.level().getFluidState(waist).is(fluid);
     }
 
-    /** Vanilla's burst of bubbles when a drowning hit lands; only the client shows them. */
+    /** Like in vanilla when drowning. */
     private static void spawnDrowningBubbles(Player player) {
         RandomSource random = player.getRandom();
         Vec3 motion = player.getDeltaMovement();
@@ -153,7 +148,7 @@ public final class Breathing {
         }
     }
 
-    /** The race passives of a player whose breathing differs from a human's, otherwise null. */
+    /** Null for players that breathe like humans. */
     @Nullable
     private static Race.Passives passives(LivingEntity entity) {
         if (!(entity instanceof Player player)) {

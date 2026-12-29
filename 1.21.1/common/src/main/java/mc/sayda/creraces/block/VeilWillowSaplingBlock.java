@@ -14,8 +14,8 @@ import net.minecraft.world.level.LevelAccessor;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.world.level.block.BaseEntityBlock;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.BonemealableBlock;
 import net.minecraft.world.level.block.RenderShape;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.grower.TreeGrower;
@@ -91,7 +91,7 @@ public class VeilWillowSaplingBlock extends BaseEntityBlock implements Bonemeala
 
     private void advanceTree(ServerLevel level, BlockPos pos, BlockState state, RandomSource random) {
         if (state.getValue(STAGE) == 0) {
-            level.setBlock(pos, state.cycle(STAGE), 4);
+            level.setBlock(pos, state.cycle(STAGE), Block.UPDATE_INVISIBLE);
         } else {
             treeGrower.growTree(level, level.getChunkSource().getGenerator(), pos, state, random);
         }

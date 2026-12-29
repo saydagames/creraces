@@ -1,0 +1,29 @@
+{
+    "name": "spellcraft.creraces.area.ring",
+    "preview": "ring",
+    "size": { "default": 5, "step": 1, "min": 2, "max": 16 },
+    "origin_height": 0,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": "$(origin)", "shape": "ring", "radius": "$(size)", "height": 2, "width": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "ring",
+            "radius": "$(size)",
+            "height": 2,
+            "width": 1,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "circle",
+        "radius": "$(size)",
+        "spacing": 0.25
+    }
+}

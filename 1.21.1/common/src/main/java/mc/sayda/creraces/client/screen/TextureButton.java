@@ -9,10 +9,8 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nonnull;
 
 /**
- * Button drawn from a plain texture holding its normal, hovered and disabled frames stacked
- * {@code hoverVOffset} pixels apart, the way vanilla's ImageButton worked on 1.20.1. ImageButton
- * now only takes GUI atlas sprites, which would mean authoring sprite JSON for every button
- * texture the mod ships.
+ * A button with its normal, hovered and disabled frames in one texture, {@code hoverVOffset} pixels
+ * apart. Works like vanilla's ImageButton on 1.20.1, which only takes GUI sprites since.
  */
 public class TextureButton extends Button {
 

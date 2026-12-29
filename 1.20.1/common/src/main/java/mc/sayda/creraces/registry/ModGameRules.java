@@ -18,7 +18,8 @@ public class ModGameRules {
             GameRules.BooleanValue.create(true, (server, rule) ->
                 BoundaryHandler.broadcastSpiritFlameGamerule(rule.get()))
     );
+
     public static void init() {
-        // Forces class loading
+        // Loads this class to register the rules above
     }
 }

@@ -2,7 +2,9 @@
   "values": [
     "creraces:dryad_leaves",
     "creraces:dryad_leaves_flowering",
-    "creraces:dryad_leaves_fruit",
-    "creraces:veil_willow_leaves"
+    "creraces:veil_willow_leaves",
+    "creraces:autumn_leaves_orange",
+    "creraces:autumn_leaves_red",
+    "creraces:autumn_leaves_yellow"
   ]
 }

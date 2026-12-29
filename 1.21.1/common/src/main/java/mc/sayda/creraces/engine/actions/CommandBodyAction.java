@@ -15,9 +15,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Tells the caster's bodies to "follow" them or "stay" where they are, or to "toggle" between the
- * two. It commands the target, one of the caster's bodies, or every body with "all". A toggle
- * gives them all the opposite of what the first one was doing.
+ * Tells the caster's bodies to "follow", "stay" or "toggle". Applies to the target, or with "all"
+ * to every body. A toggle uses the state of the first one for all of them.
  */
 @SuppressWarnings("null")
 public class CommandBodyAction implements ActionRegistry.RaceAction {
@@ -54,7 +53,8 @@ public class CommandBodyAction implements ActionRegistry.RaceAction {
             case TOGGLE -> !bodies.get(0).isFollowing();
         };
         bodies.forEach(body -> body.setFollowing(follow));
-        player.displayClientMessage(Component.translatable(follow ? "msg.creraces.body.follow" : "msg.creraces.body.stay"), true);
+        player.displayClientMessage(Component.translatable(follow ? "msg.creraces.body.follow"
+                : "msg.creraces.body.stay"), true);
         return true;
     }
 

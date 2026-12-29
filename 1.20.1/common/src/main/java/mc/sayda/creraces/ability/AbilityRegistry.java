@@ -37,7 +37,7 @@ public class AbilityRegistry {
         REMOTE_FULL_DOCS.clear();
     }
 
-    /** Swaps in a new set of abilities without emptying the registry first; see RaceRegistry.replaceAll. */
+    /** Swaps in a new set of abilities. See RaceRegistry.replaceAll. */
     public static void replaceAll(Collection<Ability> abilities) {
         Map<ResourceLocation, Ability> byId = new HashMap<>();
         abilities.forEach(ability -> byId.put(ability.id(), ability));

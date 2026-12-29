@@ -11,10 +11,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nonnull;
 
-/**
- * Aura from the Troll Pillar. Troll players get a short Speed I pulse each tick; everyone else gets
- * Slowness I and Weakness I.
- */
+/** Given by the Troll Pillar. Trolls get Speed, everyone else Slowness and Weakness. */
 public class TrollCurseEffect extends MobEffect {
     private static final ResourceLocation TROLL_RACE = ResourceLocation.fromNamespaceAndPath("creraces", "troll");
 

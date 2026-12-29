@@ -11,7 +11,7 @@ import net.minecraft.sounds.SoundSource;
 
 import java.util.function.Supplier;
 
-/** S2C: stops a sound that is still playing on the client. */
+/** S2C: stops a sound. */
 public class StopSoundPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "stop_sound");
 

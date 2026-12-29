@@ -1,0 +1,165 @@
+package mc.sayda.creraces.item;
+
+import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.entity.GoblinTurretEntity;
+import mc.sayda.creraces.race.RacePassives;
+import mc.sayda.creraces.registry.ModItems;
+import mc.sayda.creraces.registry.ModSounds;
+import mc.sayda.creraces.util.TargetList;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.BlockPos;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.TooltipFlag;
+import net.minecraft.world.item.context.UseOnContext;
+import net.minecraft.world.level.Level;
+
+import javax.annotation.Nullable;
+import java.util.List;
+import java.util.Locale;
+
+/**
+ * A packed turret, for races with creraces:can_control_turrets. Limited per player by turret_limit.
+ * <p>Keeps the turret's tier, rounds, name and target list. New ones are fully loaded, and a
+ * crate's custom name becomes the turret's.
+ */
+public class TurretCrateItem extends Item {
+    private static final String KIND_KEY = "Turret";
+    private static final String ROUNDS_KEY = "Rounds";
+    private static final String TARGETS_KEY = "Targets";
+
+    public TurretCrateItem(Properties properties) {
+        super(properties);
+    }
+
+    @Override
+    public InteractionResult useOn(UseOnContext context) {
+        Player player = context.getPlayer();
+        if (player == null) {
+            return InteractionResult.PASS;
+        }
+        if (!RacePassives.of(player).canControlTurrets()) {
+            if (!context.getLevel().isClientSide()) {
+                player.displayClientMessage(Component.translatable("msg.creraces.turret.cannot_control"), true);
+            }
+            return InteractionResult.FAIL;
+        }
+        if (!(context.getLevel() instanceof ServerLevel level)) {
+            return InteractionResult.SUCCESS;
+        }
+
+        int limit = CreRacesConfig.ENTITY_TURRET_LIMIT.get();
+        if (GoblinTurretEntity.countOwnedBy(level.getServer(), player.getUUID()) >= limit) {
+            player.displayClientMessage(Component.translatable("msg.creraces.turret.limit", limit), true);
+            return InteractionResult.FAIL;
+        }
+
+        ItemStack crate = context.getItemInHand();
+        GoblinTurretEntity.Kind kind = packedKind(crate);
+        if (kind == null) {
+            kind = GoblinTurretEntity.Kind.BASIC;
+        }
+        EntityType<GoblinTurretEntity> type = GoblinTurretEntity.typeOf(kind);
+        BlockPos pos = context.getClickedPos().relative(context.getClickedFace());
+        double x = pos.getX() + 0.5;
+        double z = pos.getZ() + 0.5;
+        if (!level.noCollision(type.getDimensions().makeBoundingBox(x, pos.getY(), z))) {
+            return InteractionResult.FAIL;
+        }
+        GoblinTurretEntity turret = type.create(level);
+        if (turret == null) {
+            return InteractionResult.FAIL;
+        }
+        turret.moveTo(x, pos.getY(), z, player.getYRot(), 0);
+        turret.setYHeadRot(player.getYRot());
+        turret.claim(player);
+        turret.setRounds(packedRounds(crate));
+        CompoundTag packed = packedData(crate);
+        if (packed != null) {
+            turret.targets().copyFrom(TargetList.load(packed.getCompound(TARGETS_KEY)));
+        }
+        Component name = customName(crate);
+        if (name != null) {
+            turret.setCustomName(name);
+        }
+        level.addFreshEntity(turret);
+        level.playSound(null, pos, ModSounds.UNLOADING.get(), SoundSource.NEUTRAL, 0.4f, 1.0f);
+        if (!player.getAbilities().instabuild) {
+            crate.shrink(1);
+        }
+        return InteractionResult.CONSUME;
+    }
+
+    /** {@code name} can be null. */
+    public static ItemStack packed(GoblinTurretEntity.Kind kind, int rounds, @Nullable Component name,
+            TargetList targets) {
+        ItemStack crate = new ItemStack(ModItems.TURRET_CRATE.get());
+        CompoundTag tag = new CompoundTag();
+        tag.putString(KIND_KEY, kind.name().toLowerCase(Locale.ROOT));
+        tag.putInt(ROUNDS_KEY, rounds);
+        tag.put(TARGETS_KEY, targets.save());
+        setPackedData(crate, tag);
+        if (name != null) {
+            setCustomName(crate, name);
+        }
+        return crate;
+    }
+
+    /** Null for a new crate. */
+    @Nullable
+    public static GoblinTurretEntity.Kind packedKind(ItemStack crate) {
+        CompoundTag tag = packedData(crate);
+        if (tag == null) {
+            return null;
+        }
+        for (GoblinTurretEntity.Kind kind : GoblinTurretEntity.Kind.values()) {
+            if (kind.name().equalsIgnoreCase(tag.getString(KIND_KEY))) {
+                return kind;
+            }
+        }
+        return null;
+    }
+
+    /** New crates are fully loaded. */
+    public static int packedRounds(ItemStack crate) {
+        CompoundTag tag = packedData(crate);
+        return tag == null ? GoblinTurretEntity.CAPACITY : tag.getInt(ROUNDS_KEY);
+    }
+
+    @Nullable
+    private static CompoundTag packedData(ItemStack crate) {
+        CompoundTag tag = crate.getTag();
+        return tag != null && tag.contains(KIND_KEY) ? tag : null;
+    }
+
+    private static void setPackedData(ItemStack crate, CompoundTag tag) {
+        crate.getOrCreateTag().merge(tag);
+    }
+
+    @Nullable
+    private static Component customName(ItemStack crate) {
+        return crate.hasCustomHoverName() ? crate.getHoverName() : null;
+    }
+
+    private static void setCustomName(ItemStack crate, Component name) {
+        crate.setHoverName(name);
+    }
+
+    @Override
+    public void appendHoverText(ItemStack crate, @Nullable Level level, List<Component> tooltip, TooltipFlag flag) {
+        GoblinTurretEntity.Kind kind = packedKind(crate);
+        if (kind != null) {
+            tooltip.add(Component.translatable(GoblinTurretEntity.typeOf(kind).getDescriptionId())
+                    .withStyle(ChatFormatting.GRAY));
+            tooltip.add(Component.translatable("msg.creraces.ammo.rounds", packedRounds(crate),
+                    GoblinTurretEntity.CAPACITY).withStyle(ChatFormatting.GRAY));
+        }
+    }
+}

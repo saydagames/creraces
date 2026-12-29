@@ -12,7 +12,8 @@ import java.util.function.Supplier;
 
 /** S2C: opens the race selection screen. */
 public class OpenSelectionScreenPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "open_selection_screen");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "open_selection_screen");
 
     public OpenSelectionScreenPacket() {
     }

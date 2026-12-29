@@ -1,0 +1,39 @@
+{
+  "name": "shop.creraces.general_store",
+  "haggle": [
+    {
+      "condition": { "type": "creraces:race", "races": ["creraces:goblin"] },
+      "percent": 10,
+      "reason": "shop.creraces.general_store.goblin"
+    },
+    {
+      "condition": { "type": "creraces:time", "min": 13000, "max": 23000 },
+      "percent": -10,
+      "reason": "shop.creraces.general_store.night"
+    }
+  ],
+  "offers": [
+    {
+      "result": { "item": "creraces:bullets", "count": 16 },
+      "price": { "coins": 20 }
+    },
+    {
+      "result": { "item": "minecraft:name_tag" },
+      "price": { "coins": 60 }
+    },
+    {
+      "result": { "item": "minecraft:experience_bottle", "count": 4 },
+      "price": { "coins": 40, "items": [{ "item": "minecraft:glass_bottle", "count": 4 }] }
+    },
+    {
+      "result": { "item": "minecraft:saddle" },
+      "price": { "coins": 120 },
+      "stock": { "count": 1, "restock_days": 3, "shared": true }
+    },
+    {
+      "result": { "item": "creraces:thermometer" },
+      "price": { "items": [{ "item": "#minecraft:logs", "count": 16 }] },
+      "stock": { "count": 2, "restock_days": 1 }
+    }
+  ]
+}

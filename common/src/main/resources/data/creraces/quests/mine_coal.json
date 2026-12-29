@@ -5,7 +5,7 @@
   "duration_days": 2,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:coal_ore",
+    "target": "#c:ores/coal",
     "count": 16
   }
 }

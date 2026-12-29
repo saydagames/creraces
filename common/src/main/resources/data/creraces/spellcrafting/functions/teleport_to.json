@@ -1,0 +1,14 @@
+{
+    "name": "spellcraft.creraces.function.teleport_to",
+    "coordinates": true,
+    "strength": { "default": 100, "step": 100, "min": 100, "max": 10000 },
+    "actions": [
+        {
+            "type": "creraces:teleport",
+            "entity": "target",
+            "position": { "from": "origin", "x": "$(x)", "y": "$(y)", "z": "$(z)" },
+            "max_distance": "$(strength)",
+            "safety": "up"
+        }
+    ]
+}

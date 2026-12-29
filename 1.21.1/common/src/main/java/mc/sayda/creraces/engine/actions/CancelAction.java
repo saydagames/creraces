@@ -9,10 +9,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * Stops the rest of the ability's action chain. Failing the chain also means the ability's
- * resource cost and cooldown are not applied.
- */
+/** Stops the action chain, so the ability has no cost or cooldown. */
 public class CancelAction implements ActionRegistry.RaceAction {
 
     @Override

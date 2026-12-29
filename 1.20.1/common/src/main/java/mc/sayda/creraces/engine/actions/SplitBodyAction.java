@@ -4,6 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.IdRef;
@@ -21,14 +22,11 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Splits the caster in two: half of "state", rounded down to "step", goes into a new body beside
- * them along with the same share of their health (see BodyEntity). Fails if either part would be
- * under "min", or if the caster already has "max_parts" parts, themselves included. The body
- * starts with a copy of the caster's "copy_states" and "copy_customizations", its own from then on,
- * which trade places with the caster's when they swap. The body
- * follows them unless "follow" is false, setting off once they are "follow_start" blocks away and
- * coming up to within "follow_stop". With "take_over_on_death" the caster moves into it instead of
- * dying.
+ * Moves half of "state", rounded down to "step", and an equal share of health to a new body (see
+ * BodyEntity). Fails if either part would be below "min" or there would be more than "max_parts".
+ * <p>"copy_states" and "copy_customizations" are copied to the body, and swap places with the
+ * player's when switching bodies. "follow", "follow_start" and "follow_stop" control how it follows
+ * the caster. "take_over_on_death" moves the caster into it instead of dying.
  */
 public class SplitBodyAction implements ActionRegistry.RaceAction {
     private final ResourceLocation state;
@@ -64,7 +62,9 @@ public class SplitBodyAction implements ActionRegistry.RaceAction {
         return player instanceof ServerPlayer serverPlayer && BodyManager.split(serverPlayer, state,
                 min.evaluate(player, target, slot, interactPos),
                 step.evaluate(player, target, slot, interactPos),
-                (int) maxParts.evaluate(player, target, slot, interactPos),
+                // The config's limit doesn't include the player
+                Math.min((int) maxParts.evaluate(player, target, slot, interactPos),
+                        CreRacesConfig.MAX_BODIES.get() + 1),
                 copied,
                 new BodyEntity.Behaviour(follow,
                         followStart.evaluate(player, target, slot, interactPos),
@@ -72,7 +72,7 @@ public class SplitBodyAction implements ActionRegistry.RaceAction {
                         takeOverOnDeath));
     }
 
-    /** The "state" that split_body and merge_bodies share out between bodies. */
+    /** Shared by split_body and merge_bodies. */
     static ResourceLocation stateId(JsonObject json) {
         ResourceLocation id = IdRef.parse(GsonHelper.getAsString(json, "state"));
         if (id == null) {
@@ -81,7 +81,7 @@ public class SplitBodyAction implements ActionRegistry.RaceAction {
         return id;
     }
 
-    /** An id for each string in the array "key", or none without one. */
+    /** Empty if there is no "key". */
     static List<ResourceLocation> stateIds(JsonObject json, String key) {
         List<ResourceLocation> ids = new ArrayList<>();
         for (String raw : strings(json, key)) {

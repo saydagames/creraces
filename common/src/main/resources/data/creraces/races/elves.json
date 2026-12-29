@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.elves.name",
+    "creraces:state": "unfinished",
     "creraces:scale": { "base": 1, "height": 1.1 },
     "creraces:index": 12,
     "creraces:description": "race.creraces.elves.description",
@@ -49,8 +50,5 @@
             }
         }
     ],
-    "creraces:wiki_page": "Elves",
-    "creraces:name_tex_x": 52,
-    "creraces:name_tex_w": 67,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Elves"
 }

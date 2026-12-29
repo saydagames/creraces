@@ -5,7 +5,7 @@
   "duration_days": 2,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:copper_ore",
+    "target": "#c:ores/copper",
     "count": 20
   }
 }

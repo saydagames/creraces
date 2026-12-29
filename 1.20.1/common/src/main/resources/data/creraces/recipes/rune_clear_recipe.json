@@ -1,0 +1,26 @@
+{
+  "type": "creraces:runic_altar_shaped",
+  "pattern": [
+    "MCM",
+    "L L",
+    "MBM"
+  ],
+  "key": {
+    "M": {
+      "item": "minecraft:mossy_cobblestone"
+    },
+    "C": {
+      "item": "minecraft:cobblestone"
+    },
+    "L": {
+      "item": "minecraft:lapis_lazuli"
+    },
+    "B": {
+      "item": "minecraft:lava_bucket"
+    }
+  },
+  "result": {
+    "item": "creraces:rune_clear",
+    "count": 1
+  }
+}

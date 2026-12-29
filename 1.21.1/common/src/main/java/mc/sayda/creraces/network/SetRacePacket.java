@@ -3,26 +3,22 @@ package mc.sayda.creraces.network;
 import dev.architectury.networking.NetworkManager;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
-import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceIncidents;
 import mc.sayda.creraces.race.RaceRegistry;
-import net.minecraft.core.registries.Registries;
 import net.minecraft.network.FriendlyByteBuf;
-import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.phys.Vec3;
 
-import java.util.Objects;
 import java.util.function.Supplier;
 
-/** C2S: finalizes the player's race selection. */
+/** C2S: the race the player picked. */
 public class SetRacePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "set_race");
 
     private final ResourceLocation raceId;
-    /** A bit per ability slot ordinal whose key the player has bound; see RaceIncidents.startingSlots. */
+    /** Bit per ability slot that has a key bound, see RaceIncidents.startingSlots. */
     private final int boundAbilityKeys;
 
     public SetRacePacket(ResourceLocation raceId, int boundAbilityKeys) {
@@ -36,7 +32,7 @@ public class SetRacePacket {
     }
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeResourceLocation(Objects.requireNonNull(this.raceId));
+        buf.writeResourceLocation(this.raceId);
         buf.writeVarInt(this.boundAbilityKeys);
     }
 
@@ -45,7 +41,7 @@ public class SetRacePacket {
         context.queue(() -> {
             if (!(context.getPlayer() instanceof ServerPlayer sp)) return;
             DataUtils.getVariables(sp).ifPresent(vars -> {
-                // The first pick is free; changing an existing race needs op
+                // Only the first pick is free, changing it needs op
                 if (vars.hasChosenRace() && !sp.hasPermissions(2)) return;
 
                 Race race = RaceRegistry.get(raceId);
@@ -55,27 +51,23 @@ public class SetRacePacket {
                     return;
                 }
 
+                // Before the change, which clears the return point and can move the player
+                String oldDimension = sp.level().dimension().location().toString();
+                Vec3 oldPosition = sp.position();
                 RaceIncidents.transformPlayer(sp, raceId, RaceIncidents.startingSlots(boundAbilityKeys));
                 CreRaces.LOGGER.info("Player {} chose race: {}", sp.getName().getString(), raceId);
-                teleportToSelectionPoint(sp, vars, race);
+
+                double[] spot = race.selectionPos();
+                if (spot == null) return;
+                vars.setReturnDim(oldDimension);
+                vars.setReturnX(oldPosition.x);
+                vars.setReturnY(oldPosition.y);
+                vars.setReturnZ(oldPosition.z);
+                // Otherwise they were already teleported
+                if (race.selectionDimension() == null) {
+                    RaceIncidents.teleportToRaceSpot(sp, sp.serverLevel(), spot[0], spot[1], spot[2]);
+                }
             });
         });
-    }
-
-    /** Races may define a spot to warp to on selection; the player's old position becomes their return point. */
-    private static void teleportToSelectionPoint(ServerPlayer sp, IPlayerVariables vars, Race race) {
-        double[] selPos = race.selectionPos();
-        if (selPos == null) return;
-
-        ServerLevel targetLevel = sp.serverLevel();
-        if (race.selectionDimension() != null) {
-            ServerLevel dimLevel = sp.server.getLevel(ResourceKey.create(Registries.DIMENSION, race.selectionDimension()));
-            if (dimLevel != null) targetLevel = dimLevel;
-        }
-        vars.setReturnDim(sp.level().dimension().location().toString());
-        vars.setReturnX(sp.getX());
-        vars.setReturnY(sp.getY());
-        vars.setReturnZ(sp.getZ());
-        sp.teleportTo(targetLevel, selPos[0], selPos[1], selPos[2], sp.getYRot(), sp.getXRot());
     }
 }

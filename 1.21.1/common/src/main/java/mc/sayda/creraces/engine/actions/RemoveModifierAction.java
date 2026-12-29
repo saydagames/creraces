@@ -15,10 +15,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * Removes the attribute modifier an attribute_modifier action added under the id "modifier", from
- * whatever attribute it is on.
- */
+/** Removes an attribute modifier by the id it was added with. */
 @SuppressWarnings("null")
 public class RemoveModifierAction implements ActionRegistry.RaceAction {
     private final ResourceLocation modifierId;

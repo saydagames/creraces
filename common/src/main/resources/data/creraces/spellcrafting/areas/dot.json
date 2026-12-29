@@ -1,0 +1,25 @@
+{
+    "name": "spellcraft.creraces.area.dot",
+    "preview": "dot",
+    "origin_height": 0.5,
+    "aim_height": 0,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": "$(origin)", "shape": "dot" },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "dot",
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "count": 6,
+        "spread": 0.1
+    }
+}

@@ -15,11 +15,8 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Tracks which player is the leader of each faction group.
- * Leader status is transient (not persisted); the first online member of a
- * faction group is elected leader; on disconnect, leadership passes to the next
- * online member. If no members are online, the next player to attempt a
- * territorial action is elected automatically.
+ * Leaders of the faction groups. Not saved: the first member online becomes leader, and passes it
+ * on when they leave. Without a leader it's the next one to use a territory action.
  */
 public class FactionLeaderManager {
 
@@ -42,19 +39,11 @@ public class FactionLeaderManager {
         return player.getUUID().equals(leader);
     }
 
-    /**
-     * Called on player join. Elects the player as faction leader if no leader
-     * currently exists for their faction group. Only notifies them if other
-     * faction members are online -- solo auto-election is silent.
-     */
+    /** Makes the player leader if there is none. Only tells them if other members are online. */
     public static void onPlayerJoin(ServerPlayer player) {
         String group = getFactionGroup(player);
         if (group == null) return;
-        UUID before = GROUP_LEADERS.get(group);
-        GROUP_LEADERS.computeIfAbsent(group, g -> player.getUUID());
-        UUID after = GROUP_LEADERS.get(group);
-        if (!player.getUUID().equals(after)) return;
-        if (before != null) return;
+        if (GROUP_LEADERS.putIfAbsent(group, player.getUUID()) != null) return;
         MinecraftServer server = player.getServer();
         if (server == null) return;
         boolean othersOnline = server.getPlayerList().getPlayers().stream()
@@ -65,22 +54,14 @@ public class FactionLeaderManager {
         }
     }
 
-    /**
-     * Called on player disconnect. If the leaving player was leader, the next
-     * online faction member is elected, or the leader slot is cleared if none remain.
-     */
+    /** Passes leadership to another online member, if there is one. */
     public static void onPlayerLeave(ServerPlayer player, MinecraftServer server) {
         String group = getFactionGroup(player);
-        if (group == null) return;
-        UUID current = GROUP_LEADERS.get(group);
-        if (!player.getUUID().equals(current)) return;
+        if (group == null || !player.getUUID().equals(GROUP_LEADERS.get(group))) return;
         passLeadership(player, group, server);
     }
 
-    /**
-     * Called while the player still has their old race. A leader whose new race takes them out of
-     * the faction group (or who is reset to no race) hands leadership on as if they had left.
-     */
+    /** Called before the race changes. If the leader leaves the group, someone else becomes leader. */
     public static void onRaceChange(ServerPlayer player, @Nullable Race newRace) {
         String group = getFactionGroup(player);
         if (group == null || !player.getUUID().equals(GROUP_LEADERS.get(group))) return;
@@ -101,11 +82,7 @@ public class FactionLeaderManager {
         }
     }
 
-    /**
-     * Ensures a leader exists for this player's faction group, electing them if
-     * no leader is currently set. Call before any leader-gated action so that a
-     * lone player isn't blocked from claiming when the server just started.
-     */
+    /** Makes the player leader if there is none. Call this before leader-only actions. */
     public static void electIfAbsent(ServerPlayer player) {
         String group = getFactionGroup(player);
         if (group == null) return;

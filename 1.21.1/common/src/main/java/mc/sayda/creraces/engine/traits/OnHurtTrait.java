@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/** Runs when the player is hurt, with the attacker (if any) as the target, event:damage and damage_type. */
+/** Runs when the player is hurt, with the attacker as the target. */
 public class OnHurtTrait extends EventTrait {
     OnHurtTrait(JsonObject json) {
         super(json, Set.of("all"));

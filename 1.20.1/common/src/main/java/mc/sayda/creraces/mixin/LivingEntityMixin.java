@@ -7,17 +7,26 @@ import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalBooleanRef;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.IncidentResolver;
-import mc.sayda.creraces.block.entity.MicroBlockEntity;
+import mc.sayda.creraces.block.entity.MiniBlockEntity;
+import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.effect.CharmedEffect;
 import mc.sayda.creraces.effect.ShieldEffect;
 import mc.sayda.creraces.effect.ThornsEffect;
+import mc.sayda.creraces.enchantment.TaxingDrops;
 import mc.sayda.creraces.engine.AquaticMovementHandler;
 import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.Breathing;
 import mc.sayda.creraces.engine.ChannelingManager;
 import mc.sayda.creraces.engine.SpiritMobilityHandler;
+import mc.sayda.creraces.engine.TakenDamage;
 import mc.sayda.creraces.engine.TraitDispatch;
+import mc.sayda.creraces.engine.traits.FluidDefinitionMatcher;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RacePassives;
+import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.race.ResourceType;
+import mc.sayda.creraces.registry.ModAttributes;
 import mc.sayda.creraces.registry.ModDamageTags;
 import mc.sayda.creraces.registry.ModMobEffects;
 import mc.sayda.creraces.registry.ModParticles;
@@ -28,25 +37,25 @@ import mc.sayda.creraces.util.CriticalStrikes;
 import mc.sayda.creraces.util.DamageGuard;
 import mc.sayda.creraces.util.IPersistentDataAccessor;
 import mc.sayda.creraces.util.ISleepSlotTracker;
-import mc.sayda.creraces.capability.DataUtils;
-import mc.sayda.creraces.effect.CharmedEffect;
-import mc.sayda.creraces.race.Race;
-import mc.sayda.creraces.race.RacePassives;
-import mc.sayda.creraces.race.RaceRegistry;
-import mc.sayda.creraces.registry.ModAttributes;
+import mc.sayda.creraces.util.RaceUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.SimpleParticleType;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.tags.DamageTypeTags;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
+import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -54,24 +63,21 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.VineBlock;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.effect.MobEffectInstance;
-import net.minecraft.world.entity.MobType;
+import net.minecraft.world.level.material.FluidState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Constant;
 import org.spongepowered.asm.mixin.injection.Inject;
+import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import org.spongepowered.asm.mixin.injection.ModifyConstant;
-import org.spongepowered.asm.mixin.injection.Constant;
 import virtuoel.pehkui.api.ScaleTypes;
 
 import javax.annotation.Nullable;
+import java.util.Optional;
 
 @Mixin(LivingEntity.class)
 public abstract class LivingEntityMixin extends Entity implements ISleepSlotTracker {
@@ -79,15 +85,6 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     public LivingEntityMixin(EntityType<?> type, Level level) {
         super(type, level);
     }
-
-    @Shadow
-    protected boolean jumping;
-
-    @Shadow
-    protected int noJumpDelay;
-
-    @Shadow
-    protected abstract void jumpFromGround();
 
     @Unique
     private int creraces$sleepSlot = -1;
@@ -112,25 +109,20 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     private float creraces$applyHealingReceived(float amount) {
         if (amount <= 0)
             return amount;
-        LivingEntity entity = (LivingEntity) (Object) this;
-        double multiplier = CombatAttributes.getHealingReceived(entity);
-        return (float) (amount * multiplier);
+        return (float) (amount * CombatAttributes.getHealingReceived((LivingEntity) (Object) this));
     }
 
     @Inject(method = "jumpFromGround", at = @At("HEAD"), cancellable = true)
     private void creraces$cancelJump(CallbackInfo ci) {
         LivingEntity entity = (LivingEntity) (Object) this;
-        var stunned = ModMobEffects.STUNNED.get();
-        var rooted = ModMobEffects.ROOTED.get();
-        var frozen = ModMobEffects.FROZEN.get();
-        if ((stunned != null && entity.hasEffect(stunned)) ||
-                (rooted != null && entity.hasEffect(rooted)) ||
-                (frozen != null && entity.hasEffect(frozen))) {
+        if (entity.hasEffect(ModMobEffects.STUNNED.get())
+                || entity.hasEffect(ModMobEffects.ROOTED.get())
+                || entity.hasEffect(ModMobEffects.FROZEN.get())) {
             ci.cancel();
         }
     }
 
-    /** Takes air over from vanilla for races that breathe differently; see Breathing. */
+    /** See Breathing. */
     @Inject(method = "baseTick", at = @At("HEAD"))
     private void creraces$takeOverBreathing(CallbackInfo ci) {
         Breathing.beginBaseTick((LivingEntity) (Object) this);
@@ -144,22 +136,20 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         Breathing.endBaseTick(self, air -> this.decreaseAirSupply(air), air -> this.increaseAirSupply(air));
     }
 
-    /** Reports the race's water breathing to anything that asks, such as Forge's canDrownInFluidType. */
+    /** For Forge's canDrownInFluidType and others that ask. */
     @Inject(method = "canBreatheUnderwater", at = @At("HEAD"), cancellable = true)
     private void creraces$canBreatheUnderwater(CallbackInfoReturnable<Boolean> cir) {
-        if ((Object) this instanceof Player player) {
-            if (RacePassives.of(player).canBreatheUnderwater()) {
-                cir.setReturnValue(true);
-            }
+        if ((Object) this instanceof Player player && RacePassives.of(player).canBreatheUnderwater()) {
+            cir.setReturnValue(true);
         }
     }
 
     @Inject(method = "createLivingAttributes", at = @At("RETURN"))
-    private static void creraces$createAttributes(
-            CallbackInfoReturnable<AttributeSupplier.Builder> cir) {
+    private static void creraces$createAttributes(CallbackInfoReturnable<AttributeSupplier.Builder> cir) {
+        // Not through a loader event, see PlayerMixin.creraces$createAttributes
         try {
-            var builder = cir.getReturnValue();
-            var attributes = new Attribute[] {
+            AttributeSupplier.Builder builder = cir.getReturnValue();
+            Attribute[] attributes = {
                     ModAttributes.HEALING_RECEIVED.get(),
                     ModAttributes.ARMOR_PIERCE.get(),
                     ModAttributes.ARMOR_SHRED.get(),
@@ -167,36 +157,31 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
                     ModAttributes.MAGIC_PIERCE.get(),
                     ModAttributes.MAGIC_SHRED.get()
             };
-            for (var attr : attributes) {
-                if (attr != null) {
-                    try {
-                        builder.add(attr);
-                    } catch (IllegalArgumentException e) {
-                        // Already added (e.g. by PlayerMixin), safely ignore
-                    }
-                }
+            for (Attribute attribute : attributes) {
+                builder.add(attribute);
             }
         } catch (Exception e) {
             CreRaces.LOGGER.error(
-                    "Failed to add custom generic attributes to LivingEntity.createLivingAttributes: {}",
-                    e.getMessage());
+                    "Failed to add custom attributes to LivingEntity.createLivingAttributes: {}", e.getMessage());
         }
     }
 
-    // True when the damage modifiers brought a real hit down to nothing. Set by
-    // creraces$applyDamageModifiers and read by creraces$onHitLogic, which sits at the same HEAD point
-    // but runs second because it is declared later.
+    // Whether the modifiers reduced the damage to 0. creraces$applyDamageModifiers sets it for
+    // creraces$onHitLogic, which has to stay below it in this file
     @Unique
     private boolean creraces$hitNegated;
 
-    // Whether this hit rolled a critical strike; creraces$showHitParticles shows it if the hit lands.
+    // For the particles in creraces$showHitParticles
     @Unique
     private boolean creraces$hitCrit;
 
     @Shadow
     protected float lastHurt;
 
-    // True while on_hit actions run for a hit on this entity. Damage they deal adds to that hit.
+    @Shadow
+    private Optional<BlockPos> lastClimbablePos;
+
+    // True during on_hit actions, their damage is added to the hit
     @Unique
     private boolean creraces$addingToHit;
 
@@ -208,13 +193,12 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         return modified;
     }
 
-    @SuppressWarnings("null")
     @Unique
     private float creraces$modifyIncomingDamage(float amount, DamageSource source) {
         if (amount <= 0)
             return amount;
 
-        // Race-wide damage immunities cancel the hit outright.
+        // Damage the race is immune to
         if ((Object) this instanceof Player player) {
             Race.Passives passives = RacePassives.of(player);
             String idStr = source.typeHolder().unwrapKey().map(k -> k.location().toString()).orElse("");
@@ -232,22 +216,28 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
 
         float currentAmount = CriticalStrikes.roll((LivingEntity) (Object) this, source, amount);
         this.creraces$hitCrit = currentAmount > amount;
-        if ((Object) this instanceof Player player) {
+        // May have run already for hits without damage, see TakenDamage
+        if ((Object) this instanceof Player player && !TakenDamage.alreadyChanged(player, source)) {
             currentAmount = TraitDispatch.runFloatChain("modifyDamageTaken", player,
                     currentAmount, (trait, value) -> trait.modifyDamageTaken(player, source, value));
+        }
+        if (source.getEntity() instanceof Player attacker) {
+            LivingEntity target = (LivingEntity) (Object) this;
+            currentAmount = TraitDispatch.runFloatChain("modifyDamageDealt", attacker,
+                    currentAmount, (trait, value) -> trait.modifyDamageDealt(attacker, target, source, value));
         }
 
         return currentAmount;
     }
 
     /**
-     * Vanilla only lets a hit during the hit cooldown deal what it has over the last hit. Counting the
-     * last hit as 0 makes damage from on_hit actions land in full, still without a second knockback.
+     * During the hit cooldown vanilla only applies the damage above the last hit. With a last hit
+     * of 0 the damage from on_hit actions counts in full, but without more knockback.
      */
     @Inject(method = "hurt", at = @At("HEAD"))
     private void creraces$addToHit(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (this.creraces$addingToHit) {
-            this.lastHurt = 0.0F;
+            this.lastHurt = 0.0f;
         }
     }
 
@@ -259,18 +249,15 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             return;
         }
 
-        if (SpiritMobilityHandler.isOnSpiritPlane((LivingEntity) (Object) this)) {
-            if (!source.is(DamageTypes.FELL_OUT_OF_WORLD)
-                    && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {
-                if (!source.is(ModDamageTags.IS_MAGIC) && !source.is(ModDamageTags.IS_TRUE)) {
-                    Entity attacker = source.getEntity();
-                    if (!(attacker instanceof LivingEntity livingAttacker)
-                            || !SpiritMobilityHandler.isOnSpiritPlane(livingAttacker)) {
-                        cir.setReturnValue(false);
-                        return;
-                    }
-                }
-            }
+        // Only magic, true damage, the void, /kill and other spirits work on the spirit plane
+        if (SpiritMobilityHandler.isOnSpiritPlane((LivingEntity) (Object) this)
+                && !source.is(DamageTypes.FELL_OUT_OF_WORLD)
+                && !source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)
+                && !source.is(ModDamageTags.IS_MAGIC) && !source.is(ModDamageTags.IS_TRUE)
+                && !(source.getEntity() instanceof LivingEntity livingAttacker
+                        && SpiritMobilityHandler.isOnSpiritPlane(livingAttacker))) {
+            cir.setReturnValue(false);
+            return;
         }
 
         if (this.creraces$hitNegated) {
@@ -278,9 +265,8 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             return;
         }
 
-        // Friendly fire / Team check
-        if (source.getEntity() instanceof LivingEntity) {
-            LivingEntity attacker = (LivingEntity) source.getEntity();
+        // No damage to the source of a charm or to teammates
+        if (source.getEntity() instanceof LivingEntity attacker) {
             if (CharmedEffect.isCharmedBy(attacker, (LivingEntity) (Object) this)) {
                 cir.setReturnValue(false);
                 return;
@@ -288,22 +274,19 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             if (!RaceTeamManager.canHurt((LivingEntity) (Object) this, attacker)) {
                 creraces$healBlockedServantFire((LivingEntity) (Object) this, attacker, amount);
                 cir.setReturnValue(false);
-                return;
             }
         }
-
     }
 
     /**
-     * Effects of a hit, run as vanilla applies its damage: after invulnerability frames, shield
-     * blocking and fire resistance have let it through, while the victim is still alive.
+     * Runs when vanilla applies the damage, after the hit cooldown, shields and fire resistance,
+     * while the victim is still alive.
      */
     @Inject(method = "hurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;actuallyHurt(Lnet/minecraft/world/damagesource/DamageSource;F)V"))
     private void creraces$onHitLanded(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir,
             @Share("hitLanded") LocalBooleanRef hitLanded) {
-        // Vanilla's own zero-damage hits (snowballs, eggs) and hits a shield fully blocked keep their
-        // knockback and aggro, but trigger none of these effects.
+        // Not for snowballs, eggs or fully blocked hits
         if (amount <= 0 || this.level().isClientSide()) {
             return;
         }
@@ -312,101 +295,73 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             ChannelingManager.onDamage(channelTarget);
         }
 
-        // Attacker side: rage races build rage when they land a hit.
-        if (source.getEntity() instanceof Player) {
-            Player attackerPlayer = (Player) source.getEntity();
-            if (!attackerPlayer.level().isClientSide()) {
-                DataUtils.getVariables(attackerPlayer).ifPresent(vars -> {
-                    Race race = RaceRegistry.get(vars.getRace());
-                    if (race != null) {
-                        if (race.resourceType() == ResourceType.RAGE) {
-                            var maxRageAttr = ModAttributes.MAX_RAGE.get();
-                            double maxRage = maxRageAttr != null ? attackerPlayer.getAttributeValue(maxRageAttr) : 0.0;
-                            if (vars.getRage() < maxRage) {
-                                vars.setRage(Math.min(maxRage, vars.getRage() + 5.0));
-                                vars.setResourceTimer(attackerPlayer.level().getGameTime());
-                                // Full sync: resource changed by a discrete event
-                                BoundaryHandler.resyncVariables(attackerPlayer,
-                                        attackerPlayer,
-                                        true);
-                            }
-                        }
+        // Races with rage get it for hitting
+        if (source.getEntity() instanceof Player attackerPlayer) {
+            DataUtils.getVariables(attackerPlayer).ifPresent(vars -> {
+                Race race = RaceRegistry.get(vars.getRace());
+                if (race != null && race.resourceType() == ResourceType.RAGE) {
+                    double maxRage = attackerPlayer.getAttributeValue(ModAttributes.MAX_RAGE.get());
+                    if (vars.getRage() < maxRage) {
+                        vars.setRage(Math.min(maxRage, vars.getRage() + 5.0));
+                        vars.setResourceTimer(attackerPlayer.level().getGameTime());
+                        BoundaryHandler.resyncVariables(attackerPlayer, attackerPlayer, true);
                     }
-                });
-            }
+                }
+            });
         }
 
-        // Victim side
-        if ((Object) this instanceof Player) {
-            Player victimPlayer = (Player) (Object) this;
-            if (!victimPlayer.level().isClientSide()) {
-                // Thorns damage never triggers thorns, or two players with the effect would bounce it
-                // back and forth forever.
-                MobEffectInstance thorns = victimPlayer.getEffect(ModMobEffects.THORNS.get());
-                if (thorns != null && !source.is(DamageTypes.THORNS)) {
-                    Entity currentAttacker = source.getEntity();
-                    if (currentAttacker instanceof LivingEntity) {
-                        LivingEntity le = (LivingEntity) currentAttacker;
-                        if (currentAttacker != victimPlayer) {
-                            var thornsSource = victimPlayer.damageSources().thorns(victimPlayer);
-                            if (thornsSource != null) {
-                                le.hurt(thornsSource, ThornsEffect.retaliationDamage(amount, thorns.getAmplifier()));
-                                victimPlayer.level().playSound(null, victimPlayer.blockPosition(),
-                                        SoundEvents.THORNS_HIT,
-                                        SoundSource.PLAYERS, 0.5f, 1.0f);
-                            }
-                        }
+        if ((Object) this instanceof Player victimPlayer) {
+            // Not for thorns damage, or two players would keep hurting each other
+            MobEffectInstance thorns = victimPlayer.getEffect(ModMobEffects.THORNS.get());
+            if (thorns != null && !source.is(DamageTypes.THORNS)
+                    && source.getEntity() instanceof LivingEntity thornsTarget && thornsTarget != victimPlayer) {
+                thornsTarget.hurt(victimPlayer.damageSources().thorns(victimPlayer),
+                        ThornsEffect.retaliationDamage(amount, thorns.getAmplifier()));
+                victimPlayer.level().playSound(null, victimPlayer.blockPosition(), SoundEvents.THORNS_HIT,
+                        SoundSource.PLAYERS, 0.5f, 1.0f);
+            }
+
+            DataUtils.getVariables(victimPlayer).ifPresent(vars -> {
+                Race race = RaceRegistry.get(vars.getRace());
+                if (race == null)
+                    return;
+
+                // Races with grit get it for being hit
+                if (race.resourceType() == ResourceType.GRIT) {
+                    double maxGrit = victimPlayer.getAttributeValue(ModAttributes.MAX_GRIT.get());
+                    if (vars.getGrit() < maxGrit) {
+                        vars.setGrit(Math.min(maxGrit, vars.getGrit() + 5.0));
+                        vars.setResourceTimer(victimPlayer.level().getGameTime());
+                        BoundaryHandler.resyncVariables(victimPlayer, victimPlayer, true);
                     }
                 }
 
-                DataUtils.getVariables(victimPlayer).ifPresent(vars -> {
-                    Race race = RaceRegistry.get(vars.getRace());
-                    if (race != null) {
-                        // Grit races build grit when they get hit.
-                        if (race.resourceType() == ResourceType.GRIT) {
-                            var maxGritAttr = ModAttributes.MAX_GRIT.get();
-                            double maxGrit = maxGritAttr != null ? victimPlayer.getAttributeValue(maxGritAttr) : 0.0;
-                            if (vars.getGrit() < maxGrit) {
-                                vars.setGrit(Math.min(maxGrit, vars.getGrit() + 5.0));
-                                vars.setResourceTimer(victimPlayer.level().getGameTime());
-                                // Full sync: resource changed by a discrete event
-                                BoundaryHandler.resyncVariables(victimPlayer, victimPlayer,
-                                        true);
-                            }
-                        }
+                // Damage ends camouflage and starts its cooldown
+                if (victimPlayer.hasEffect(ModMobEffects.CAMOUFLAGE.get())) {
+                    victimPlayer.removeEffect(ModMobEffects.CAMOUFLAGE.get());
+                    vars.setCooldown(new ResourceLocation("creraces", "camouflage"), 220);
+                    BoundaryHandler.resyncVariables(victimPlayer, victimPlayer, true);
+                }
 
-                        // Taking damage breaks camouflage and puts it on cooldown.
-                        var camouflageEffect = ModMobEffects.CAMOUFLAGE.get();
-                        if (camouflageEffect != null && victimPlayer.hasEffect(camouflageEffect)) {
-                            victimPlayer.removeEffect(camouflageEffect);
-                            vars.setCooldown(new ResourceLocation("creraces", "camouflage"),
-                                    220);
-                            BoundaryHandler.resyncVariables(victimPlayer, victimPlayer, true);
-                        }
-
-                        // Data-driven on_hurt traits. Damage they deal fires no traits itself, or a
-                        // trait that hurts its own player would recurse until the stack overflows.
-                        if (!DamageGuard.isProcessing()) {
-                            DamageGuard.setProcessing(true);
-                            try {
-                                TraitDispatch.runVoid("onHurt", victimPlayer,
-                                        trait -> trait.onHurt(victimPlayer, source, amount));
-                            } finally {
-                                DamageGuard.setProcessing(false);
-                            }
-                        }
+                // The damage of on_hurt traits doesn't trigger any traits, or they could loop forever
+                if (!DamageGuard.isProcessing()) {
+                    DamageGuard.setProcessing(true);
+                    try {
+                        TraitDispatch.runVoid("onHurt", victimPlayer,
+                                trait -> trait.onHurt(victimPlayer, source, amount));
+                    } finally {
+                        DamageGuard.setProcessing(false);
                     }
-                });
-            }
+                }
+            });
         }
 
         hitLanded.set(true);
     }
 
     /**
-     * The attacking player's on_hit traits, projectile hit actions and on_entity_hurt globals. They run
-     * once the hit is done, so damage they deal comes on top of it (see creraces$addToHit) and a kill
-     * they cause is handled by their own hit.
+     * Runs on_hit traits, projectile actions and on_entity_hurt globals after the hit. Their damage
+     * is added to it (see creraces$addToHit).
      */
     @Inject(method = "hurt", at = @At("RETURN"))
     private void creraces$afterHitLanded(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir,
@@ -425,7 +380,7 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         }
     }
 
-    // At RETURN so a hit stopped by invulnerability frames or a shield shows nothing.
+    // At RETURN to skip hits that didn't land
     @Inject(method = "hurt", at = @At("RETURN"))
     private void creraces$showHitParticles(DamageSource source, float amount, CallbackInfoReturnable<Boolean> cir) {
         if (!cir.getReturnValue() || amount <= 0 || !(this.level() instanceof ServerLevel level))
@@ -448,8 +403,7 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         }
     }
 
-    // 1.21 skips hurt()'s knockback for damage in minecraft:no_knockback; 1.20.1 has no such check, so
-    // the tag is honoured here, for that knockback only.
+    // minecraft:no_knockback, which vanilla only has since 1.21
     @WrapWithCondition(method = "hurt", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;knockback(DDD)V"))
     private boolean creraces$applyNoKnockbackTag(LivingEntity self, double strength, double x, double z,
@@ -457,7 +411,7 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         return !source.is(ModDamageTags.NO_KNOCKBACK);
     }
 
-    /** A player with a body that can take over moves into it instead of dying, where a totem would save them. */
+    /** Moves dying players to another body, where vanilla checks for a totem. */
     @Inject(method = "checkTotemDeathProtection", at = @At("HEAD"), cancellable = true)
     private void creraces$takeOverBody(DamageSource source, CallbackInfoReturnable<Boolean> cir) {
         if ((Object) this instanceof ServerPlayer player && BodyManager.takeOverOnDeath(player, source)) {
@@ -467,37 +421,82 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
 
     @Inject(method = "knockback", at = @At("HEAD"), cancellable = true)
     private void creraces$knockbackPassive(double strength, double x, double z, CallbackInfo ci) {
-        if ((Object) this instanceof Player) {
-            Player player = (Player) (Object) this;
-            if (RacePassives.of(player).immuneToKnockback()) {
-                ci.cancel();
-            }
+        if ((Object) this instanceof Player player && RacePassives.of(player).immuneToKnockback()) {
+            ci.cancel();
         }
     }
 
     @Inject(method = "causeFallDamage", at = @At("HEAD"), cancellable = true)
     private void creraces$fallDamagePassive(float distance, float multiplier, DamageSource source,
             CallbackInfoReturnable<Boolean> cir) {
-        // Spirits never take fall damage.
+        // Spirits take no fall damage
         if (SpiritMobilityHandler.isOnSpiritPlane((LivingEntity) (Object) this)) {
             cir.setReturnValue(false);
         }
     }
 
+    @Inject(method = "onClimbable()Z", at = @At("RETURN"), cancellable = true)
+    private void creraces$climbingPassive(CallbackInfoReturnable<Boolean> cir) {
+        if (cir.getReturnValueZ() || !((Object) this instanceof Player player) || player.isSpectator()) {
+            return;
+        }
+        Race.Climbing climbing = RacePassives.of(player).climbing();
+        if (climbing != null && climbing.climbs(player)) {
+            // For the death message
+            lastClimbablePos = Optional.of(player.blockPosition());
+            cir.setReturnValue(true);
+        }
+    }
+
+    @Inject(method = "isSuppressingSlidingDownLadder()Z", at = @At("RETURN"), cancellable = true)
+    private void creraces$climbingHold(CallbackInfoReturnable<Boolean> cir) {
+        if ((Object) this instanceof Player player) {
+            Race.Climbing climbing = RacePassives.of(player).climbing();
+            if (climbing != null && climbing.climbs(player)) {
+                cir.setReturnValue(climbing.holds(player));
+            }
+        }
+    }
+
+    @Inject(method = "canStandOnFluid(Lnet/minecraft/world/level/material/FluidState;)Z", at = @At("RETURN"),
+            cancellable = true)
+    private void creraces$walkOnFluids(FluidState fluid, CallbackInfoReturnable<Boolean> cir) {
+        if (!cir.getReturnValueZ() && (Object) this instanceof Player player
+                && FluidDefinitionMatcher.matchesAny(fluid, RacePassives.of(player).walkOnFluids())) {
+            cir.setReturnValue(true);
+        }
+    }
+
+    // Gravity in travel, after Slow Falling
+    @ModifyVariable(method = "travel(Lnet/minecraft/world/phys/Vec3;)V", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/level/Level;getFluidState(Lnet/minecraft/core/BlockPos;)Lnet/minecraft/world/level/material/FluidState;",
+            ordinal = 0), ordinal = 0)
+    private double creraces$fallingPassive(double gravity) {
+        if (!((Object) this instanceof Player player) || player.getDeltaMovement().y > 0) {
+            return gravity;
+        }
+        Race.Falling falling = RacePassives.of(player).falling();
+        if (falling == null || !falling.applies(player)) {
+            return gravity;
+        }
+        if (!falling.fallDamage()) {
+            player.fallDistance = 0;
+        }
+        return falling.gravity() != null ? falling.gravity().evaluate(player) : gravity;
+    }
+
     @Inject(method = "onClimbable()Z", at = @At("HEAD"), cancellable = true)
-    private void creraces$microClimbable(CallbackInfoReturnable<Boolean> cir) {
+    private void creraces$miniClimbable(CallbackInfoReturnable<Boolean> cir) {
         LivingEntity entity = (LivingEntity) (Object) this;
         BlockPos pos = entity.blockPosition();
-        var level = entity.level();
-        if (level != null
-                && level.getBlockEntity(pos) instanceof MicroBlockEntity micro) {
-            // Probe 0.1 blocks around the entity so thin ladders and vines near slot edges still count.
+        if (entity.level().getBlockEntity(pos) instanceof MiniBlockEntity mini) {
+            // Check around the entity as well, for thin ladders and vines
             double r = 0.1;
-            if (creraces$checkGridClimbable(entity, pos, micro, 0, 0) ||
-                    creraces$checkGridClimbable(entity, pos, micro, r, 0) ||
-                    creraces$checkGridClimbable(entity, pos, micro, -r, 0) ||
-                    creraces$checkGridClimbable(entity, pos, micro, 0, r) ||
-                    creraces$checkGridClimbable(entity, pos, micro, 0, -r)) {
+            if (creraces$checkGridClimbable(entity, pos, mini, 0, 0)
+                    || creraces$checkGridClimbable(entity, pos, mini, r, 0)
+                    || creraces$checkGridClimbable(entity, pos, mini, -r, 0)
+                    || creraces$checkGridClimbable(entity, pos, mini, 0, r)
+                    || creraces$checkGridClimbable(entity, pos, mini, 0, -r)) {
                 cir.setReturnValue(true);
             }
         }
@@ -505,36 +504,29 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
 
     @Unique
     private boolean creraces$checkGridClimbable(LivingEntity entity, BlockPos hostPos,
-            MicroBlockEntity micro, double ox, double oz) {
-        // Feet, waist and head height.
+            MiniBlockEntity mini, double ox, double oz) {
+        // At the feet, half a block and a block up. clampSlot wraps the last one around to the same slot as the feet
         double x = entity.getX() + ox;
         double y = entity.getY();
         double z = entity.getZ() + oz;
 
-        return creraces$isClimbableAt(hostPos, micro, x, y, z) ||
-                creraces$isClimbableAt(hostPos, micro, x, y + 0.5, z) ||
-                creraces$isClimbableAt(hostPos, micro, x, y + 1.0, z);
+        return creraces$isClimbableAt(hostPos, mini, x, y, z)
+                || creraces$isClimbableAt(hostPos, mini, x, y + 0.5, z)
+                || creraces$isClimbableAt(hostPos, mini, x, y + 1.0, z);
     }
 
     @Unique
-    private boolean creraces$isClimbableAt(BlockPos hostPos, MicroBlockEntity micro, double x,
+    private boolean creraces$isClimbableAt(BlockPos hostPos, MiniBlockEntity mini, double x,
             double y, double z) {
-        int sx = MicroBlockEntity.clampSlot(x - hostPos.getX());
-        int sy = MicroBlockEntity.clampSlot(y - hostPos.getY());
-        int sz = MicroBlockEntity.clampSlot(z - hostPos.getZ());
-
-        if (sx < 0 || sx > 3 || sy < 0 || sy > 3 || sz < 0 || sz > 3)
-            return false;
-
-        if (micro == null)
-            return false;
-        BlockState slotState = micro.getSlot(sx, sy, sz);
-        var climbableTag = BlockTags.CLIMBABLE;
-        return (climbableTag != null && slotState.is(climbableTag))
-                || slotState.getBlock() instanceof VineBlock;
+        int sx = MiniBlockEntity.clampSlot(x - hostPos.getX());
+        int sy = MiniBlockEntity.clampSlot(y - hostPos.getY());
+        int sz = MiniBlockEntity.clampSlot(z - hostPos.getZ());
+        BlockState slotState = mini.getSlot(sx, sy, sz);
+        return slotState.is(BlockTags.CLIMBABLE) || slotState.getBlock() instanceof VineBlock;
     }
 
-    @Inject(method = "getDamageAfterArmorAbsorb(Lnet/minecraft/world/damagesource/DamageSource;F)F", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "getDamageAfterArmorAbsorb(Lnet/minecraft/world/damagesource/DamageSource;F)F", at = @At("HEAD"),
+            cancellable = true)
     private void creraces$lolDamageReduction(DamageSource source, float amount, CallbackInfoReturnable<Float> cir) {
         if (amount <= 0)
             return;
@@ -542,17 +534,16 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         float modifiedAmount = amount;
         boolean applied = false;
 
-        Entity attacker = source.getEntity();
-        if (attacker instanceof LivingEntity) {
-            LivingEntity leAttacker = (LivingEntity) attacker;
+        if (source.getEntity() instanceof LivingEntity attacker) {
             if (source.is(ModDamageTags.IS_PHYSICAL)) {
                 double armor = CombatAttributes.getArmor(victim);
                 double toughness = victim.getAttributeValue(Attributes.ARMOR_TOUGHNESS);
-                double pierce = CombatAttributes.getArmorPierce(leAttacker);
-                double shred = CombatAttributes.getArmorShred(leAttacker);
+                double pierce = CombatAttributes.getArmorPierce(attacker);
+                double shred = CombatAttributes.getArmorShred(attacker);
 
-                // Toughness weakens pierce and shred by 2% per point, up to 60%. Adapted from Apothic
-                // Attributes by Shadows_of_Fire, MIT License (META-INF/licenses/apothic_attributes.txt).
+                // Each point of toughness lowers pierce and shred by 2%, up to 60%. Adapted from
+                // Apothic Attributes by Shadows_of_Fire, MIT License
+                // (META-INF/licenses/apothic_attributes.txt).
                 double penEff = Math.max(0.4, 1.0 - (toughness * 0.02));
                 double effectiveArmor = (armor * (1.0 - (shred * penEff))) - (pierce * penEff);
 
@@ -562,8 +553,8 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
                 applied = true;
             } else if (source.is(ModDamageTags.IS_MAGIC)) {
                 double mr = CombatAttributes.getMagicResist(victim);
-                double pierce = CombatAttributes.getMagicPierce(leAttacker);
-                double shred = CombatAttributes.getMagicShred(leAttacker);
+                double pierce = CombatAttributes.getMagicPierce(attacker);
+                double shred = CombatAttributes.getMagicShred(attacker);
 
                 double effectiveMR = (mr * (1.0 - shred)) - pierce;
                 if (effectiveMR > 0) {
@@ -571,31 +562,24 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
                 }
                 applied = true;
             }
-        } else {
-            var magicTag = ModDamageTags.IS_MAGIC;
-            if (magicTag != null && source.is(magicTag)) {
-                // Environment/No-attacker magic damage (e.g. potion)
-                double mr = CombatAttributes.getMagicResist(victim);
-                if (mr > 0) {
-                    modifiedAmount *= (float) (100.0 / (100.0 + mr));
-                }
-                applied = true;
+        } else if (source.is(ModDamageTags.IS_MAGIC)) {
+            // Without an attacker, e.g. from a potion
+            double mr = CombatAttributes.getMagicResist(victim);
+            if (mr > 0) {
+                modifiedAmount *= (float) (100.0 / (100.0 + mr));
             }
+            applied = true;
         }
 
         try {
-            var defScaleType = ScaleTypes.DEFENSE;
-            if (defScaleType != null) {
-                float defScale = defScaleType.getScaleData(victim).getScale();
-                if (defScale != 1.0f && defScale > 0) {
-                    modifiedAmount /= defScale;
-                    // Pehkui's defense scale changes the result, so return it even when no armor/MR
-                    // reduction applied; when one did, the two stack.
-                    applied = true;
-                }
+            float defScale = ScaleTypes.DEFENSE.getScaleData(victim).getScale();
+            if (defScale != 1.0f && defScale > 0) {
+                modifiedAmount /= defScale;
+                // Pehkui's defense applies even without armor or magic resist
+                applied = true;
             }
         } catch (Throwable pehkuiMissing) {
-            // Pehkui is optional; without it there is no defense scale to apply.
+            // No Pehkui
         }
 
         if (applied) {
@@ -608,13 +592,7 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         return ((IPersistentDataAccessor) entity).creraces$getPersistentData().contains("creraces:servant_of");
     }
 
-    /**
-     * When friendly fire is blocked (e.g. one servant's arrow hits another of the
-     * same commander), convert the would-be damage into healing for the victim
-     * instead of just no-op'ing the hit, and drop either side's target if it was
-     * pointed at the other - otherwise they keep swinging/shooting at a target
-     * they can never actually hurt.
-     */
+    /** Arrows from a servant heal other servants of the same owner. Both also stop targeting each other. */
     @Unique
     private void creraces$healBlockedServantFire(LivingEntity victim, LivingEntity attacker, float amount) {
         if (attacker instanceof Mob attackerMob && attackerMob.getTarget() == victim) {
@@ -643,51 +621,47 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         }
     }
 
-    // Player replaces actuallyHurt without calling this version, so PlayerMixin has the same hook.
+    // Also in PlayerMixin, as Player overrides this method
     @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true)
     private float creraces$applyShields(float amount, DamageSource source) {
         return ShieldEffect.absorb((LivingEntity) (Object) this, source, amount);
     }
 
-    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z", at = @At("HEAD"), cancellable = true)
+    @Inject(method = "addEffect(Lnet/minecraft/world/effect/MobEffectInstance;Lnet/minecraft/world/entity/Entity;)Z",
+            at = @At("HEAD"), cancellable = true)
     private void creraces$blockNegatedEffect(
             MobEffectInstance effectInstance,
             @Nullable Entity source,
             CallbackInfoReturnable<Boolean> cir) {
-        if (!((Object) this instanceof Player))
+        if (!((Object) this instanceof Player player))
             return;
-        Player player = (Player) (Object) this;
         ResourceLocation effectId = BuiltInRegistries.MOB_EFFECT.getKey(effectInstance.getEffect());
         if (effectId == null)
             return;
-        String idStr = effectId.toString();
-        String path = effectId.getPath();
-        for (String blocked : RacePassives.of(player).immuneToPotionEffects()) {
-            if (blocked.equals(idStr) || blocked.equals(path)) {
-                cir.setReturnValue(false);
-                return;
-            }
+        // negate_effects, or not in allowed_effects
+        if (RaceUtils.isImmuneToEffect(player, effectId)) {
+            cir.setReturnValue(false);
         }
     }
 
     @Inject(method = "getMobType", at = @At("HEAD"), cancellable = true)
     private void creraces$getMobType(CallbackInfoReturnable<MobType> cir) {
-        if ((Object) this instanceof Player) {
-            Player player = (Player) (Object) this;
+        if ((Object) this instanceof Player player) {
             DataUtils.getVariables(player).ifPresent(vars -> {
                 Race race = RaceRegistry.get(vars.getRace());
                 if (vars.isUndead() || (race != null && race.isUndead())) {
                     cir.setReturnValue(MobType.UNDEAD);
                 } else if (vars.isAquatic() || (race != null && race.isAquatic())) {
                     cir.setReturnValue(MobType.WATER);
+                } else if (race != null && race.isArthropod()) {
+                    cir.setReturnValue(MobType.ARTHROPOD);
                 }
             });
         }
     }
 
-    // 0.02F is vanilla's base swim-force constant in LivingEntity#travel, used
-    // for both water and lava - scaling it here affects both liquids at once.
-    @ModifyConstant(method = "travel", constant = @Constant(floatValue = 0.02F))
+    // 0.02F is the speed in both water and lava
+    @ModifyConstant(method = "travel", constant = @Constant(floatValue = 0.02f))
     private float creraces$applyLiquidSpeedMultiplier(float constant) {
         if ((Object) this instanceof Player player) {
             return constant * (float) RacePassives.of(player).liquidSpeedMultiplier().evaluate(player);
@@ -695,13 +669,11 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         return constant;
     }
 
-    /**
-     * A victim killed by damage in #creraces:smelts_loot counts as burning while its loot table rolls,
-     * so the table cooks whatever it would cook for a death by fire, such as raw fish and meat.
-     */
+    /** Deaths by #creraces:smelts_loot count as burning for the loot table, which cooks the drops. */
     @WrapOperation(method = "dropAllDeathLoot", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/LivingEntity;dropFromLootTable(Lnet/minecraft/world/damagesource/DamageSource;Z)V"))
-    private void creraces$smeltLoot(LivingEntity self, DamageSource source, boolean hitByPlayer, Operation<Void> original) {
+    private void creraces$smeltLoot(LivingEntity self, DamageSource source, boolean hitByPlayer,
+            Operation<Void> original) {
         if (!source.is(ModDamageTags.SMELTS_LOOT) || self.getRemainingFireTicks() > 0) {
             original.call(self, source, hitByPlayer);
             return;
@@ -712,5 +684,16 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
         } finally {
             self.setRemainingFireTicks(0);
         }
+    }
+
+    // See EntityMixin.creraces$taxLootStack
+    @Inject(method = "dropFromLootTable(Lnet/minecraft/world/damagesource/DamageSource;Z)V", at = @At("HEAD"))
+    private void creraces$beginTaxing(DamageSource source, boolean hitByPlayer, CallbackInfo ci) {
+        TaxingDrops.begin((LivingEntity) (Object) this, source);
+    }
+
+    @Inject(method = "dropFromLootTable(Lnet/minecraft/world/damagesource/DamageSource;Z)V", at = @At("RETURN"))
+    private void creraces$endTaxing(DamageSource source, boolean hitByPlayer, CallbackInfo ci) {
+        TaxingDrops.end();
     }
 }

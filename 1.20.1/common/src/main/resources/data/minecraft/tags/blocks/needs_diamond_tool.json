@@ -1,0 +1,17 @@
+{
+    "replace": false,
+    "values": [
+        "creraces:fire_essence_vortex",
+        "creraces:water_essence_vortex",
+        "creraces:earth_essence_vortex",
+        "creraces:air_essence_vortex",
+        "creraces:light_essence_vortex",
+        "creraces:dark_essence_vortex",
+        "creraces:life_essence_vortex",
+        "creraces:death_essence_vortex",
+        "creraces:void_essence_vortex",
+        "creraces:arcane_essence_vortex",
+        "creraces:soul_essence_vortex",
+        "creraces:time_essence_vortex"
+    ]
+}

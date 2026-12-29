@@ -43,7 +43,17 @@ public class FoodDataMixin implements IFoodDataAccessor {
         this.saturationLevel = saturation;
     }
 
-    /** Called after vanilla eat(): scales only what was just gained, so a 2x multiplier doubles the gain. */
+    @Override
+    public float creraces$getExhaustion() {
+        return exhaustionLevel;
+    }
+
+    @Override
+    public void creraces$setExhaustion(float exhaustion) {
+        this.exhaustionLevel = exhaustion;
+    }
+
+    /** Only changes what was just gained from eating. */
     @Override
     public void creraces$applyFoodMultiplier(int oldFood, float oldSat, double multiplier) {
         int foodGained = foodLevel - oldFood;
@@ -54,14 +64,11 @@ public class FoodDataMixin implements IFoodDataAccessor {
         saturationLevel = Math.min(oldSat + adjustedSat, (float) foodLevel);
     }
 
-    /** The ticking player's regeneration_multiplier, read once at the start of each tick. */
+    /** Read once per tick. */
     @Unique
     private float creraces$regenerationMultiplier = 1.0f;
 
-    /**
-     * Reads the race passives for this tick: no_hunger_drain wipes exhaustion so food never drops,
-     * and regeneration_multiplier is kept for the heal below.
-     */
+    /** Clears exhaustion for no_hunger_drain, and reads regeneration_multiplier. */
     @Inject(method = "tick", at = @At("HEAD"))
     private void creraces$readRacePassives(Player player, CallbackInfo ci) {
         creraces$regenerationMultiplier = 1.0f;
@@ -75,16 +82,17 @@ public class FoodDataMixin implements IFoodDataAccessor {
         creraces$regenerationMultiplier = (float) passives.regenerationMultiplier().evaluate(player);
     }
 
-    /** A regeneration_multiplier of 0 or less skips natural regeneration and the hunger it costs. */
-    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;heal(F)V"), cancellable = true)
+    /** Skips regeneration and its hunger cost at 0 or below. */
+    @Inject(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;heal(F)V"),
+            cancellable = true)
     private void creraces$skipRegeneration(Player player, CallbackInfo ci) {
         if (creraces$regenerationMultiplier <= 0.0f) {
             ci.cancel();
         }
     }
 
-    /** Scales the health natural regeneration restores by regeneration_multiplier. */
-    @ModifyArg(method = "tick", at = @At(value = "INVOKE", target = "Lnet/minecraft/world/entity/player/Player;heal(F)V"))
+    @ModifyArg(method = "tick", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/world/entity/player/Player;heal(F)V"))
     private float creraces$scaleRegeneration(float amount) {
         return amount * creraces$regenerationMultiplier;
     }

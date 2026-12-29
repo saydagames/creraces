@@ -1,0 +1,26 @@
+{
+  "type": "creraces:runic_altar_shaped",
+  "pattern": [
+    "KWK",
+    "P P",
+    "KRK"
+  ],
+  "key": {
+    "K": {
+      "item": "minecraft:kelp"
+    },
+    "W": {
+      "item": "minecraft:water_bucket"
+    },
+    "P": {
+      "item": "minecraft:sea_pickle"
+    },
+    "R": {
+      "item": "creraces:rune_clear"
+    }
+  },
+  "result": {
+    "item": "creraces:rune_water",
+    "count": 1
+  }
+}

@@ -4,10 +4,7 @@ import mc.sayda.creraces.village.VillageStructureInjector;
 import net.minecraftforge.common.MinecraftForge;
 import net.minecraftforge.event.server.ServerAboutToStartEvent;
 
-/**
- * ServerAboutToStartEvent fires on the Forge event bus (not the mod bus), so this registers
- * directly rather than via @Mod.EventBusSubscriber, mirroring CreRacesForgeVillagerTrades.
- */
+/** Adds the guild hut to villages, see VillageStructureInjector. */
 public final class CreRacesForgeVillageStructures {
     private CreRacesForgeVillageStructures() {
     }

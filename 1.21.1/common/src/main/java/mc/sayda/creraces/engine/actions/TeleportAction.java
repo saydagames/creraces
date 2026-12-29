@@ -9,8 +9,10 @@ import mc.sayda.creraces.engine.SafeSpot;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.util.GsonHelper;
 import mc.sayda.creraces.util.ReturnPoint;
+import mc.sayda.creraces.worldgen.FairyRealmTrees;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
@@ -22,10 +24,10 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 /**
- * Teleports an entity (the caster by default) to "position", optionally into another "dimension".
- * Only players change dimension. "save_return_point" remembers where a player left from. If the
- * entity wouldn't fit there, "safety" looks for room up, down or sideways (within "safety_range"
- * blocks); see SafeSpot. Finding none fails the teleport.
+ * Teleports an entity to "position", for players also in another "dimension". "save_return_point"
+ * saves where they left from. "safety" searches for a free spot within "safety_range" (see
+ * SafeSpot). Fails without one, or if it's further than "max_distance". Players going to a fairy
+ * realm tree wait until it has grown.
  */
 @SuppressWarnings("null")
 public class TeleportAction implements ActionRegistry.RaceAction {
@@ -36,15 +38,19 @@ public class TeleportAction implements ActionRegistry.RaceAction {
     private final EntitySelector entity;
     private final SafeSpot.Search safety;
     private final ScalingValue safetyRange;
+    @Nullable
+    private final ScalingValue maxDistance;
 
     public TeleportAction(Position position, @Nullable ResourceLocation dimension, boolean saveReturnPoint,
-            EntitySelector entity, SafeSpot.Search safety, ScalingValue safetyRange) {
+            EntitySelector entity, SafeSpot.Search safety, ScalingValue safetyRange,
+            @Nullable ScalingValue maxDistance) {
         this.position = position;
         this.dimension = dimension;
         this.saveReturnPoint = saveReturnPoint;
         this.entity = entity;
         this.safety = safety;
         this.safetyRange = safetyRange;
+        this.maxDistance = maxDistance;
     }
 
     @Override
@@ -66,6 +72,19 @@ public class TeleportAction implements ActionRegistry.RaceAction {
                 CreRaces.LOGGER.error("TeleportAction: unknown dimension '{}'", dimension);
                 return false;
             }
+        }
+
+        if (maxDistance != null && targetLevel == currentLevel
+                && subject.position().distanceTo(destination) > maxDistance.evaluate(player, target, slot,
+                        interactPos)) {
+            player.displayClientMessage(Component.translatable("msg.creraces.teleport_too_far"), true);
+            return false;
+        }
+
+        if (subject instanceof ServerPlayer traveller && FairyRealmTrees.isGrowing(targetLevel, destination)) {
+            FairyRealmTrees.whenGrown(traveller, targetLevel, destination,
+                    () -> execute(player, target, slot, interactPos));
+            return true;
         }
 
         destination = SafeSpot.find(subject, targetLevel, destination, safety,
@@ -104,7 +123,8 @@ public class TeleportAction implements ActionRegistry.RaceAction {
                     GsonHelper.getAsBoolean(json, "save_return_point", false),
                     EntitySelector.fromJson(json, EntitySelector.SELF),
                     SafeSpot.Search.fromJson(json, "safety"),
-                    ScalingValue.fromJson(json, "safety_range", 8.0));
+                    ScalingValue.fromJson(json, "safety_range", 8.0),
+                    json.has("max_distance") ? ScalingValue.fromJson(json, "max_distance", 0.0) : null);
         });
     }
 }

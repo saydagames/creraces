@@ -12,10 +12,10 @@ import net.minecraft.world.item.Items;
 
 import javax.annotation.Nullable;
 
-/** Knocks a player's shield down for "duration" ticks, or for vanilla's axe-hit time when it is 0. */
+/** Disables a player's shield for "duration" ticks, or as long as an axe does if it's 0. */
 @SuppressWarnings("null")
 public class DisableShieldAction implements ActionRegistry.RaceAction {
-    /** Entity event that plays the shield-break sound and particles, as vanilla's disableShield does. */
+    /** Plays the shield break sound and particles. */
     private static final byte SHIELD_BREAK_EVENT = 30;
 
     private final ScalingValue duration;

@@ -2,6 +2,7 @@ package mc.sayda.creraces.race;
 
 import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.EntityEvent;
+import mc.sayda.creraces.config.CreRacesConfig;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -11,12 +12,8 @@ import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
-/**
- * Makes nearby defender mobs (a race's defended_by_entities) attack whoever hurts the player.
- */
+/** Mobs in a race's defended_by_entities attack whoever hurts the player. */
 public class SocialPassivesEvent {
-    private static final double DEFENDER_SEARCH_RADIUS = 16.0;
-
     public static void register() {
         EntityEvent.LIVING_HURT.register(SocialPassivesEvent::onPlayerHurt);
     }
@@ -40,11 +37,11 @@ public class SocialPassivesEvent {
         }
 
         Level level = player.level();
-        AABB searchBox = player.getBoundingBox().inflate(DEFENDER_SEARCH_RADIUS);
+        AABB searchBox = player.getBoundingBox().inflate(CreRacesConfig.RACE_SOCIAL_DEFENSE_RANGE.get());
         List<Mob> nearbyMobs = level.getEntitiesOfClass(Mob.class, searchBox,
                 mob -> SocialPassivesHelper.defendsRace(player, mob));
 
-        // Defenders already fighting something else keep their target.
+        // Unless they already have a target
         for (Mob defender : nearbyMobs) {
             if (defender.getTarget() == null || defender.getTarget() == player) {
                 defender.setTarget(attacker);

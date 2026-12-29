@@ -11,11 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/**
- * S2C: tells the kitsune who just finished a gate to record it as a waypoint immediately,
- * instead of waiting for them to walk through it. Silent - no chat message, no editor - matching
- * how transiting an already-known gate discovers it.
- */
+/** S2C: adds a finished gate to the player's waypoints, without a message. */
 public class GateBuiltPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "gate_built");
 

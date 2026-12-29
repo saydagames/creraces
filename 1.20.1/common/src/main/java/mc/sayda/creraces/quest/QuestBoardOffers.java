@@ -22,8 +22,8 @@ import java.util.List;
 import java.util.stream.Collectors;
 
 /**
- * The quests a Quest Board offers a player. The board block stores nothing: each player has their
- * own layout for the day, kept in QuestSessionRegistry.
+ * Picks the quests a Quest Board offers. Not stored in the block, each player has their own per day
+ * (see QuestSessionRegistry).
  */
 public final class QuestBoardOffers {
     public static final int TIERS = 5;
@@ -33,16 +33,14 @@ public final class QuestBoardOffers {
     private QuestBoardOffers() {
     }
 
-    /** Opens the board at {@code boardPos} for the player, showing their offers for today. */
+    /** Opens the board with the player's quests for today. */
     public static void open(ServerPlayer player, BlockPos boardPos) {
         MenuRegistry.openExtendedMenu(player, new BoardMenu(boardPos, computeOfferedIds(player)));
     }
 
     /**
-     * Picks PER_TIER quests per tier for {@code player}. Active quests stay pinned to their
-     * slot; cooldown quests are excluded unless there aren't enough alternatives. Locked in
-     * per (player, in-world day) via QuestSessionRegistry, so repeat opens reuse the same
-     * layout until the next day rolls a fresh one.
+     * PER_TIER quests per tier: active ones first, then random ones. Quests on cooldown are only
+     * used if there aren't enough. Stays the same until the next day.
      */
     public static List<ResourceLocation> computeOfferedIds(Player player) {
         long currentDay = WorldState.currentDay(player.level());
@@ -74,8 +72,7 @@ public final class QuestBoardOffers {
                 chosen.add(id);
             }
 
-            // Cooldowns emptied the pool below what's needed: fall back to filling with
-            // cooldown quests too rather than showing fewer than PER_TIER slots.
+            // Not enough, use ones on cooldown as well
             if (chosen.size() < PER_TIER) {
                 List<ResourceLocation> fallback = new ArrayList<>(pool);
                 fallback.removeAll(chosen);
@@ -100,7 +97,7 @@ public final class QuestBoardOffers {
         return taken;
     }
 
-    /** Per slot: is the quest on this player's abandon/expiry cooldown (the same check TakeQuestPacket makes). */
+    /** Whether each quest is on cooldown, same check as in TakeQuestPacket. */
     public static boolean[] computeLocked(Player player, List<ResourceLocation> ids) {
         long currentDay = WorldState.currentDay(player.level());
         boolean[] locked = new boolean[ids.size()];
@@ -110,7 +107,7 @@ public final class QuestBoardOffers {
         return locked;
     }
 
-    /** One opening of a board. It holds the offers so the server's menu and the client's copy list the same quests. */
+    /** The offers of an open board, the same on server and client. */
     private record BoardMenu(BlockPos boardPos, List<ResourceLocation> offered) implements ExtendedMenuProvider {
         @Override
         public void saveExtraData(FriendlyByteBuf buf) {

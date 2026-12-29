@@ -1,9 +1,9 @@
 package mc.sayda.creraces.block;
 
-import mc.sayda.creraces.recipe.FairySourceRecipe;
-import mc.sayda.creraces.registry.ModRecipes;
-import mc.sayda.creraces.registry.ModMobEffects;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.recipe.FairySourceRecipe;
+import mc.sayda.creraces.registry.ModMobEffects;
+import mc.sayda.creraces.registry.ModRecipes;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.server.level.ServerLevel;
@@ -28,19 +28,20 @@ public class FairySourceBlock extends LiquidBlock {
         super(fluid, properties);
     }
 
-    /** Buckets can't collect fairy source unless fairy_source_pickup_enabled is on. */
+    /** Only when fairy_source_pickup_enabled is on. */
     @Override
     public ItemStack pickupBlock(LevelAccessor level, BlockPos pos, BlockState state) {
-        return CreRacesConfig.FAIRY_SOURCE_PICKUP_ENABLED.get() ? super.pickupBlock(level, pos, state) : ItemStack.EMPTY;
+        return CreRacesConfig.FAIRY_SOURCE_PICKUP_ENABLED.get()
+                ? super.pickupBlock(level, pos, state)
+                : ItemStack.EMPTY;
     }
 
     @Override
     public void entityInside(BlockState state, Level level, BlockPos pos, Entity entity) {
         if (level.isClientSide()) return;
 
-        // Recipe-driven item conversion (sugar -> fairy dust, or any datapack-defined conversion)
-        // isRemoved() guard: entityInside fires once per overlapping fluid block per tick,
-        // so a single item entity can be seen by source + flowing neighbours simultaneously.
+        // Fairy source recipes, like sugar into fairy dust. This runs for every fluid block the
+        // item touches, so it may be converted already
         if (entity instanceof ItemEntity item && !item.isRemoved()) {
             ItemStack stack = item.getItem();
             Optional<FairySourceRecipe> recipe = level.getRecipeManager()
@@ -51,7 +52,7 @@ public class FairySourceBlock extends LiquidBlock {
 
             if (recipe.isPresent()) {
                 ItemStack result = recipe.get().craft(stack);
-                // A whole pile converts at once, so the result can exceed one stack
+                // The result can be more than one stack
                 while (!result.isEmpty()) {
                     ItemEntity output = new ItemEntity(level, item.getX(), item.getY(), item.getZ(),
                             result.split(result.getMaxStackSize()));
@@ -68,11 +69,10 @@ public class FairySourceBlock extends LiquidBlock {
             }
         }
 
-        // Living entity effects, throttled to once every 2 seconds per entity
+        // At most once every 2 seconds per entity
         if (entity instanceof LivingEntity living && entity.tickCount % 40 == 0) {
             living.addEffect(new MobEffectInstance(MobEffects.REGENERATION, 100, 0, false, false, false));
 
-            // The source mends broken wings
             living.removeEffect(ModMobEffects.BROKEN_WINGS.get());
         }
     }

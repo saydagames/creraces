@@ -7,11 +7,11 @@ import mc.sayda.creraces.util.GsonHelper;
 import javax.annotation.Nullable;
 import java.util.Objects;
 
-/** The comparison operators every comparing condition shares: ==, !=, >, >=, <, <=. */
+/** The comparison operators: ==, !=, >, >=, <, <=. */
 public enum Comparison {
     EQUAL("=="), NOT_EQUAL("!="), GREATER(">"), GREATER_OR_EQUAL(">="), LESS("<"), LESS_OR_EQUAL("<=");
 
-    /** == and != allow this much floating-point noise. */
+    /** Rounding errors to ignore for == and !=. */
     private static final double EPSILON = 0.001;
 
     private final String symbol;
@@ -31,7 +31,7 @@ public enum Comparison {
         };
     }
 
-    /** Numbers compare by value; anything else only supports == and !=. */
+    /** Values that aren't numbers only support == and !=. */
     public boolean test(@Nullable Object current, @Nullable Object expected) {
         if (current instanceof Number c && expected instanceof Number e) {
             return test(c.doubleValue(), e.doubleValue());
@@ -44,10 +44,7 @@ public enum Comparison {
         };
     }
 
-    /**
-     * Reads "operator", defaulting to ==. An unknown operator is a data error, so it is reported
-     * and the condition built from it never passes.
-     */
+    /** Reads "operator", == by default. Unknown operators are logged and never pass. */
     @Nullable
     public static Comparison fromJson(JsonObject json) {
         String symbol = GsonHelper.getAsString(json, "operator", "==");

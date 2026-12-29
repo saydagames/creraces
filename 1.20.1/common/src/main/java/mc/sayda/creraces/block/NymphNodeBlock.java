@@ -6,10 +6,7 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * Non-full-block root block for Nymph node blocks (Aurai, Naiad, Oread).
- * Hitbox matches the totem model bounding box (x:4-12, y:0-14, z:4-12).
- */
+/** Root block for the nymph nodes (Aurai, Naiad, Oread). */
 @SuppressWarnings("null")
 public class NymphNodeBlock extends RootBlock {
 

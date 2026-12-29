@@ -7,19 +7,15 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.MobType;
 import net.minecraft.world.entity.player.Player;
-import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Matches entities against a race's social passive lists. Entries can be:
- * - an entity id: "minecraft:zombie"
- * - an entity type tag: "#minecraft:undead"
- * - an exclusion of either: "!minecraft:drowned", "!#minecraft:skeletons"
+ * Checks entities against a race's social passives. Entries can be entity ids ("minecraft:zombie")
+ * or tags ("#minecraft:undead"), and a "!" in front excludes them.
  */
 public class SocialPassivesHelper {
     private static final Map<String, TagKey<EntityType<?>>> TAG_CACHE = new ConcurrentHashMap<>();
@@ -41,13 +37,11 @@ public class SocialPassivesHelper {
         return matchesAnyEntry(entity, RacePassives.of(player).defendedByEntities());
     }
 
-    public static List<String> getDefenders(@Nullable Player player) {
-        if (player == null)
-            return List.of();
+    public static List<String> getDefenders(Player player) {
         return RacePassives.of(player).defendedByEntities();
     }
 
-    /** True if any inclusion entry matches and no exclusion entry does. */
+    /** True if any entry matches and none excludes it. */
     private static boolean matchesAnyEntry(LivingEntity entity, List<String> entries) {
         EntityType<?> entityType = entity.getType();
         ResourceLocation entityId = EntityType.getKey(entityType);
@@ -71,10 +65,7 @@ public class SocialPassivesHelper {
         return true;
     }
 
-    /**
-     * Checks if an entity matches a single spec: either a direct entity id, or a
-     * #-prefixed entity type tag reference (with a fallback for undead-race players).
-     */
+    /** {@code entry} is an entity id or #tag. */
     private static boolean matchesEntry(LivingEntity entity, EntityType<?> entityType, ResourceLocation entityId,
             String spec) {
         if (!spec.startsWith("#")) {
@@ -82,12 +73,11 @@ public class SocialPassivesHelper {
         }
 
         String tagPath = spec.substring(1);
-        if (entityType.is(getOrCreateTag(Objects.requireNonNull(tagPath)))) {
+        if (entityType.is(getOrCreateTag(tagPath))) {
             return true;
         }
 
-        // Undead-race players are never in the vanilla entity type tag, but LivingEntityMixin
-        // makes them report MobType.UNDEAD.
+        // There is no such tag in 1.20.1, so use the mob type. LivingEntityMixin makes undead players UNDEAD as well
         return tagPath.equals("minecraft:undead") && entity.getMobType() == MobType.UNDEAD;
     }
 }

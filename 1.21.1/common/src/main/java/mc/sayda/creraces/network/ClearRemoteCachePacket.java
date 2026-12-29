@@ -11,9 +11,10 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: drops the client's cached wiki docs, sent after a data reload. */
+/** S2C: clears the cached wiki pages, after /creraces reload. */
 public class ClearRemoteCachePacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "clear_remote_cache");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "clear_remote_cache");
 
     public ClearRemoteCachePacket() {
     }

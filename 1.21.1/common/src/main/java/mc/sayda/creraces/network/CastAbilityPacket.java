@@ -4,13 +4,14 @@ import dev.architectury.networking.NetworkManager;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilityIncidents;
 import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.engine.Possession;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.Supplier;
 
-/** C2S: casts whatever ability is equipped in a slot. */
+/** C2S: uses the ability in a slot. */
 public class CastAbilityPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "cast_ability");
 
@@ -31,7 +32,8 @@ public class CastAbilityPacket {
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         NetworkManager.PacketContext context = contextSupplier.get();
         context.queue(() -> {
-            if (context.getPlayer() instanceof ServerPlayer sp) {
+            // Not while possessed
+            if (context.getPlayer() instanceof ServerPlayer sp && !Possession.isPossessed(sp)) {
                 AbilityIncidents.tryCast(sp, slot);
             }
         });

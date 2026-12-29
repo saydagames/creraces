@@ -10,7 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 
 @Mixin(MouseHandler.class)
 public abstract class MouseHandlerMixin {
-    /** Runs every frame, so a charmed player's view follows the source smoothly and ignores the mouse. */
+    /** Turns a charmed player's view towards the source. Every frame, to be smooth. */
     @WrapOperation(method = "turnPlayer", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/player/LocalPlayer;turn(DD)V"))
     private void creraces$charmedView(LocalPlayer player, double yaw, double pitch, Operation<Void> original) {

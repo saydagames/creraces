@@ -1,0 +1,120 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.avian.name",
+    "creraces:description": "Avians drift down gently and move swiftly, but they shun meat and can only rest high above the ground.",
+    "creraces:icon": "minecraft:feather",
+    "creraces:portrait": "minecraft:feather",
+    "creraces:difficulty": 1,
+    "creraces:index": 1100,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "slow_falling": [
+        {
+            "id": "origins:slow_falling/0",
+            "type": "creraces:passives",
+            "creraces:falling": {
+                "gravity": 0.01,
+                "fall_damage": false,
+                "condition": {
+                    "type": "creraces:or",
+                    "conditions": [
+                        {
+                            "type": "creraces:and",
+                            "conditions": [
+                                {
+                                    "type": "creraces:sneaking"
+                                },
+                                {
+                                    "type": "creraces:flying"
+                                }
+                            ]
+                        },
+                        {
+                            "type": "creraces:and",
+                            "conditions": [
+                                {
+                                    "type": "creraces:sneaking",
+                                    "value": false
+                                },
+                                {
+                                    "type": "creraces:flying",
+                                    "value": false
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "fresh_air": [
+        {
+            "id": "origins:fresh_air/0",
+            "type": "creraces:block_interaction",
+            "block": "#minecraft:beds",
+            "condition": {
+                "type": "creraces:compare",
+                "value": "position(block, y)",
+                "operator": "<",
+                "to": 86
+            },
+            "actions": [
+                {
+                    "type": "creraces:message",
+                    "text": "msg.creraces.origins_bridge.fresh_air",
+                    "actionbar": true
+                }
+            ]
+        }
+    ],
+    "tailwind": [
+        {
+            "id": "origins:tailwind/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.movement_speed",
+            "value": 0.2,
+            "operation": "add_multiplied_base"
+        }
+    ],
+    "vegetarian": [
+        {
+            "id": "origins:vegetarian/0",
+            "type": "creraces:passives",
+            "creraces:blocked_food_types": [
+                "meat",
+                "seafood",
+                "minecraft:spider_eye",
+                "minecraft:rabbit_stew"
+            ]
+        }
+    ],
+    "lay_eggs": [
+        {
+            "id": "origins:lay_eggs/0",
+            "type": "creraces:on_wake_up",
+            "actions": [
+                {
+                    "type": "creraces:give_item",
+                    "item": "minecraft:egg",
+                    "amount": 1
+                },
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.chicken.egg",
+                    "position": {
+                        "from": "self"
+                    }
+                }
+            ]
+        }
+    ],
+    "like_air": [
+        {
+            "id": "origins:like_air/0",
+            "type": "creraces:passives",
+            "creraces:air_speed_multiplier": {
+                "scales_with": "minecraft:generic.movement_speed",
+                "factor": 10
+            }
+        }
+    ]
+}

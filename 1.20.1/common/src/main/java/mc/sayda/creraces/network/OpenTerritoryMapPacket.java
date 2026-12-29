@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: opens the territory map screen. */
+/** S2C: opens the territory map. */
 public class OpenTerritoryMapPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "open_territory_map");
 

@@ -11,10 +11,8 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.UseAnim;
 
 /**
- * Runs when the player uses an "item" (an id or #tag) from their hand. With "consume", one is used
- * up when the actions complete; a failed or cancelled run keeps it. With a "use_time" in ticks the
- * item is first held in use like food, with the "animation" ("eat" or "drink"), and the actions
- * run once that is done; letting go early runs nothing. See ItemUses.
+ * Runs when the player uses "item". "consume" uses one up if the actions succeed. With "use_time"
+ * the item has to be used for that long first, with the "eat" or "drink" "animation". See ItemUses.
  */
 public class ItemInteractionTrait extends EventTrait {
     private final String item;
@@ -32,7 +30,7 @@ public class ItemInteractionTrait extends EventTrait {
 
     @Override
     public boolean onInteraction(Player player, ItemStack stack) {
-        // An item held in use goes through the item's own use instead, see ItemUses.
+        // Has a use time, see ItemUses
         if (useTime > 0 || !matches(stack)) {
             return false;
         }
@@ -52,12 +50,12 @@ public class ItemInteractionTrait extends EventTrait {
         return animation;
     }
 
-    /** Whether the player may start using the item now: off cooldown and the condition holds. */
+    /** Checks the cooldown and condition. */
     public boolean canStart(Player player, ItemStack stack) {
-        return couldFire(player, EventContext.ofItem(stack));
+        return allows(player, null, null, EventContext.ofItem(stack));
     }
 
-    /** Runs the actions and uses one up if they complete, at once or when a held use is done. */
+    /** Uses up an item if the actions succeed. */
     public void use(Player player, ItemStack stack) {
         if (fire(player, null, null, EventContext.ofItem(stack)) && consume && !player.isCreative()) {
             stack.shrink(1);

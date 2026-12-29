@@ -9,8 +9,8 @@
     "creraces:can_breathe_in_water": true,
     "aquatic": [
         {
-            "type": "creraces:aquatic_movement", 
-            "neutral_buoyancy": true 
+            "type": "creraces:aquatic_movement",
+            "neutral_buoyancy": true
         },
         {
             "id": "night_vision_passive",

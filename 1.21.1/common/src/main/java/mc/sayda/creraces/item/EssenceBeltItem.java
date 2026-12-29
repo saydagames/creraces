@@ -43,7 +43,10 @@ public class EssenceBeltItem extends Item {
     public static void openBeltMenu(ServerPlayer player) {
         ItemStack belt = EssenceBeltMenu.findBeltStack(player);
         if (belt == null) return;
-        SimpleContainer beltInv = loadInventory(belt, player.level().registryAccess());
+        HolderLookup.Provider registries = player.level().registryAccess();
+        SimpleContainer beltInv = loadInventory(belt, registries);
+        // Save after every click, or bottles could be duplicated by moving the belt
+        beltInv.addListener(changed -> saveInventory(belt, beltInv, registries));
         MenuRegistry.openExtendedMenu(player, new ExtendedMenuProvider() {
             @Override
             public void saveExtraData(FriendlyByteBuf buf) {}
@@ -53,15 +56,11 @@ public class EssenceBeltItem extends Item {
             }
             @Override
             public AbstractContainerMenu createMenu(int syncId, Inventory inv, Player p) {
-                return new EssenceBeltMenu(syncId, inv, beltInv);
+                return new EssenceBeltMenu(syncId, inv, beltInv, belt);
             }
         });
     }
 
-    /**
-     * Serializing a nested ItemStack needs a registry lookup in 1.20.5+, so the belt's contents
-     * are read and written against the level's registries rather than bare NBT.
-     */
     public static SimpleContainer loadInventory(ItemStack stack, HolderLookup.Provider registries) {
         SimpleContainer inv = new SimpleContainer(SLOTS);
         CompoundTag tag = ItemNbt.get(stack);
@@ -95,7 +94,7 @@ public class EssenceBeltItem extends Item {
         return EssenceBeltHelper.countInContainer(loadInventory(beltStack, registries), type);
     }
 
-    /** Drains {@code amount} charges from the belt's bottles. Leaves the belt untouched and returns false if it holds too few. */
+    /** Returns false and takes nothing if there isn't enough. */
     public boolean consumeEssence(ItemStack beltStack, EssenceType type, int amount, HolderLookup.Provider registries) {
         SimpleContainer inv = loadInventory(beltStack, registries);
         if (EssenceBeltHelper.drainFromContainer(inv, type, amount) > 0) return false;

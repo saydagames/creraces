@@ -4,30 +4,24 @@ import dev.architectury.networking.NetworkManager;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.config.CreRacesConfig;
-import mc.sayda.creraces.race.AttributeIncidents;
-import mc.sayda.creraces.race.CosmeticIncidents;
+import mc.sayda.creraces.race.MirrorAccess;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceCustomization;
+import mc.sayda.creraces.race.RaceIncidents;
 import mc.sayda.creraces.race.RaceRegistry;
-import mc.sayda.creraces.registry.ModItems;
-import mc.sayda.twilight_lib.network.NetworkHandler;
 import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.world.item.ItemStack;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.Map;
-import java.util.Objects;
-import java.util.Set;
 import java.util.function.Supplier;
 
-/** C2S: applies the racial customizations picked in the mirror screen. */
+/** C2S: the customizations picked in the mirror. */
 public class SetCustomizationPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "set_customization");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "set_customization");
 
     private static final int MAX_ENTRIES = 256;
     private static final int KEY_MAX_LEN = 128;
@@ -62,66 +56,54 @@ public class SetCustomizationPacket {
             if (!(context.getPlayer() instanceof ServerPlayer player)) return;
             DataUtils.getVariables(player).ifPresent(vars -> {
                 Race race = RaceRegistry.get(vars.getRace());
-                if (race == null)
-                    return;
+                if (race == null) return;
 
-                Set<String> validKeys = new HashSet<>();
-                for (RaceCustomization cust : race.customization()) {
-                    validKeys.add(cust.id());
-                }
-
-                // A player can't have more customization keys than their race defines
-                if (customizations.size() > validKeys.size()) {
+                // More than the race has can't be valid
+                if (customizations.size() > race.customization().size()) {
                     CreRaces.LOGGER.warn("Player {} sent oversized customization packet ({} entries, max {})",
-                            player.getName().getString(), customizations.size(), validKeys.size());
+                            player.getName().getString(), customizations.size(), race.customization().size());
                     return;
                 }
 
-                int maxLen = CreRacesConfig.CUSTOMIZATION_VALUE_MAX_LENGTH.get();
-                customizations.forEach((key, value) -> {
-                    if (!validKeys.contains(key)) {
-                        CreRaces.LOGGER.warn("Player {} sent invalid customization key: '{}'",
-                                player.getName().getString(), key);
-                        return;
-                    }
-                    String clampedValue = maxLen > 0 && value.length() > maxLen ? value.substring(0, maxLen) : value;
-                    vars.setCustomization(key, clampedValue);
-                });
-
-                CosmeticIncidents.applyCustomizations(player, vars.getCustomizations(), race);
-
-                // Twilight Lib keeps its own addon state, so trackers need its sync packet too
-                var addons = mc.sayda.twilight_lib.capabilities.DataUtils.getAddonsData(player);
-                if (addons != null) {
-                    NetworkHandler.sendAddonsToAll(CosmeticIncidents.createSyncPacket(
-                            player.getUUID(), addons.getActiveAddons(),
-                            CosmeticIncidents.getExternalGrantsRobust(addons),
-                            addons.getAllAddonTints()));
+                if (!MirrorAccess.close(player)) {
+                    // Undo the client's preview
+                    player.displayClientMessage(Component.translatable("msg.creraces.mirror.needs_item"), true);
+                    BoundaryHandler.resyncVariables(player, player);
+                    return;
                 }
 
-                BoundaryHandler.resyncForAllTrackers(player);
-                AttributeIncidents.eikiJudgment(player);
-
-                if (!player.getAbilities().instabuild) {
-                    consumeMirror(player);
-                }
+                accepted(race, customizations, CreRacesConfig.CUSTOMIZATION_VALUE_MAX_LENGTH.get(),
+                        MirrorAccess.colorsLocked(race)).forEach(vars::setCustomization);
+                RaceIncidents.applyCustomizationChange(player);
             });
         });
     }
 
+    public static Map<String, String> accepted(Race race, Map<String, String> sent, int maxLength) {
+        return accepted(race, sent, maxLength, false);
+    }
+
     /**
-     * Uses up one mirror item. The glass-break sound only plays when one was actually consumed,
-     * since the mirror screen is also reachable without the item.
+     * Filters what the mirror can change. Skips hidden customizations (e.g. Kitsune tails, which
+     * are earned), unknown keys and values that aren't an option. Tints and customizations without
+     * options allow any value, cut to {@code maxLength} if set. {@code colorsLocked} skips tints
+     * (see MirrorAccess).
      */
-    private static void consumeMirror(ServerPlayer player) {
-        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
-            ItemStack stack = player.getInventory().getItem(i);
-            if (stack.is(Objects.requireNonNull(ModItems.MIRROR.get()))) {
-                stack.shrink(1);
-                player.level().playSound(null, player.blockPosition(),
-                        SoundEvents.GLASS_BREAK, SoundSource.PLAYERS, 0.8f, 1.0f);
-                return;
+    public static Map<String, String> accepted(Race race, Map<String, String> sent, int maxLength,
+            boolean colorsLocked) {
+        Map<String, String> accepted = new HashMap<>();
+        for (RaceCustomization cust : race.customization()) {
+            String value = sent.get(cust.id());
+            if (value == null || cust.hidden() || colorsLocked && cust.type().equals("tint")) {
+                continue;
             }
+            boolean freeValue = cust.type().equals("tint") || cust.options().isEmpty();
+            if (!freeValue && !cust.options().contains(value)) {
+                continue;
+            }
+            accepted.put(cust.id(), maxLength > 0 && value.length() > maxLength
+                    ? value.substring(0, maxLength) : value);
         }
+        return accepted;
     }
 }

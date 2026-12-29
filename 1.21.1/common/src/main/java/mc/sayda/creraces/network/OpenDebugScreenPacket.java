@@ -12,7 +12,8 @@ import java.util.function.Supplier;
 
 /** S2C: opens the debug screen. */
 public class OpenDebugScreenPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "open_debug_screen");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "open_debug_screen");
 
     public OpenDebugScreenPacket() {
     }

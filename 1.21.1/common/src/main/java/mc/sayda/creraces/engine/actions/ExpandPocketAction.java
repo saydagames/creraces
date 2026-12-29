@@ -33,40 +33,34 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Grows a pocket dimension room through the expansion panel the player interacted with. Each panel
- * face has its own rule: place a structure template behind it, or fill a hollow shell of blocks.
- * Expansions count towards a "limit" and must stay inside the owner's pocket plot. The action only
- * succeeds when it builds a new room, so a cost paid by the actions after it (e.g. modify_value
- * coins with fail_if_insufficient checked beforehand) is never charged for a failed or free expansion.
+ * Adds a room to a pocket dimension from the expansion panel the player clicked. Each face of the
+ * panel can have its own rule. Rooms count towards "limit" and have to stay within the owner's
+ * plot.
+ * <p>Fails if no new room was built, so the actions after it can charge for the room.
  */
 @SuppressWarnings("null")
 public class ExpandPocketAction implements ActionRegistry.RaceAction {
     private final ScalingValue limit;
     private final Map<Direction, ExpansionRule> rules;
     private final boolean defaultDoorwayClearance;
-    @Nullable
-    private final ResourceLocation doorBlock;
     private final int doorWidth;
     private final int doorHeight;
     private final int doorDepth;
 
     public ExpandPocketAction(ScalingValue limit, Map<Direction, ExpansionRule> rules,
-            boolean defaultDoorwayClearance, @Nullable ResourceLocation doorBlock, int doorWidth, int doorHeight,
-            int doorDepth) {
+            boolean defaultDoorwayClearance, int doorWidth, int doorHeight, int doorDepth) {
         this.limit = limit;
         this.rules = rules;
         this.defaultDoorwayClearance = defaultDoorwayClearance;
-        this.doorBlock = doorBlock;
         this.doorWidth = doorWidth;
         this.doorHeight = doorHeight;
         this.doorDepth = doorDepth;
     }
 
     /**
-     * How one panel face expands. {@code mode} is "structure" (the default) or "shell".
-     * When {@code checkBlock} is set and found at the check position, the room behind the panel
-     * already exists, so only the door is opened: free of charge and not counted towards the limit.
-     * The check position is the explicit check offset if any axis is given, else one block through the panel.
+     * What happens at a face of the panel. {@code mode} is "structure" or "shell". For structures,
+     * if {@code checkBlock} is already at the check position the room exists and only the door is
+     * opened. The check position defaults to one block past the panel.
      */
     private record ExpansionRule(ResourceLocation structure, ScalingValue offsetX, ScalingValue offsetY,
             ScalingValue offsetZ, String mode, @Nullable ResourceLocation shellBlock, int shellRadius,
@@ -101,18 +95,13 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
         } else if (panel.hasProperty(BlockStateProperties.HORIZONTAL_FACING)) {
             facing = panel.getValue(BlockStateProperties.HORIZONTAL_FACING);
         } else {
-            CreRaces.LOGGER.warn("ExpandPocketAction: Block at {} does not have FACING property.", interactPos);
+            CreRaces.LOGGER.warn("Pocket expansion panel at {} has no facing property", interactPos);
             return false;
         }
 
         ExpansionRule rule = rules.get(facing);
         if (rule == null) {
-            CreRaces.LOGGER.warn("ExpandPocketAction: No expansion rule defined for face {}.", facing);
-            showNotSupported(player);
-            return false;
-        }
-        if (doorBlock == null) {
-            CreRaces.LOGGER.warn("ExpandPocketAction: No door_block configured; expansion cannot proceed.");
+            CreRaces.LOGGER.warn("Pocket expansion has no rule for the {} face", facing);
             showNotSupported(player);
             return false;
         }
@@ -125,12 +114,12 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
         return expand(level, player, target, slot, interactPos, facing, rule, vars);
     }
 
-    /** Returns true only when a new room was built. */
+    /** Returns whether a new room was built. */
     private boolean expand(ServerLevel level, Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             BlockPos panelPos, Direction facing, ExpansionRule rule, IPlayerVariables vars) {
         int maxLimit = (int) Math.round(limit.evaluate(player, target, slot));
 
-        // Expansions must stay inside this player's own pocket plot.
+        // Has to stay within the player's plot
         double dx = panelPos.getX() - vars.getPocketX();
         double dz = panelPos.getZ() - vars.getPocketZ();
         double boundary = CreRacesConfig.POCKET_BOUNDARY.get();
@@ -140,9 +129,8 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
             return false;
         }
 
-        BlockState door = BuiltInRegistries.BLOCK.get(doorBlock).defaultBlockState();
         if (roomAlreadyExists(level, panelPos, facing, rule)) {
-            clearDoorway(level, panelPos, door, facing);
+            clearDoorway(level, panelPos, facing);
             playNote(level, panelPos, SoundEvents.NOTE_BLOCK_CHIME);
             player.displayClientMessage(Component.translatable("msg.creraces.expand_pocket.existing"), true);
             return false;
@@ -157,7 +145,7 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
 
         boolean built = rule.isShell()
                 ? buildShell(level, player, panelPos, facing, rule)
-                : placeStructure(level, player, target, slot, panelPos, facing, rule, door);
+                : placeStructure(level, player, target, slot, panelPos, facing, rule);
         if (!built) {
             return false;
         }
@@ -178,16 +166,16 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
         return level.getBlockState(rule.checkPos(panelPos, facing)).getBlock() == expected;
     }
 
-    /** Fills the faces of a box around the panel with the rule's shell block. */
+    /** Builds a box of the rule's shell block. */
     private static boolean buildShell(ServerLevel level, Player player, BlockPos panelPos, Direction facing,
             ExpansionRule rule) {
         if (rule.shellBlock() == null) {
-            CreRaces.LOGGER.error("ExpandPocketAction: No shell_block configured for face {}.", facing);
+            CreRaces.LOGGER.error("Pocket expansion has no shell_block set for the {} face", facing);
             showNotSupported(player);
             return false;
         }
         if (!BuiltInRegistries.BLOCK.containsKey(rule.shellBlock())) {
-            CreRaces.LOGGER.error("ExpandPocketAction: Shell block not found: {}", rule.shellBlock());
+            CreRaces.LOGGER.error("Unknown shell block '{}' in a pocket expansion", rule.shellBlock());
             return false;
         }
         BlockState shell = BuiltInRegistries.BLOCK.get(rule.shellBlock()).defaultBlockState();
@@ -207,28 +195,27 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
     }
 
     private boolean placeStructure(ServerLevel level, Player player, @Nullable LivingEntity target,
-            @Nullable AbilitySlot slot, BlockPos panelPos, Direction facing, ExpansionRule rule, BlockState door) {
+            @Nullable AbilitySlot slot, BlockPos panelPos, Direction facing, ExpansionRule rule) {
         BlockPos origin = panelPos.offset(
                 (int) Math.round(rule.offsetX().evaluate(player, target, slot)),
                 (int) Math.round(rule.offsetY().evaluate(player, target, slot)),
                 (int) Math.round(rule.offsetZ().evaluate(player, target, slot)));
 
-        // The doorway is cleared twice: once to open the panel, and again after placement because
-        // the new structure's own wall covers the opening.
-        clearDoorway(level, panelPos, door, facing);
+        // Cleared again after placing, since the new room has a wall there
+        clearDoorway(level, panelPos, facing);
         StructureTemplate template = level.getStructureManager().getOrCreate(rule.structure());
         if (template == null) {
-            CreRaces.LOGGER.error("ExpandPocketAction: Structure not found: {}", rule.structure());
+            CreRaces.LOGGER.error("Unknown structure '{}' in a pocket expansion", rule.structure());
             return false;
         }
         template.placeInWorld(level, origin, origin, new StructurePlaceSettings(), level.random, Block.UPDATE_ALL);
-        clearDoorway(level, panelPos, door, facing);
+        clearDoorway(level, panelPos, facing);
         return true;
     }
 
-    private void clearDoorway(ServerLevel level, BlockPos panelPos, BlockState door, Direction facing) {
+    private void clearDoorway(ServerLevel level, BlockPos panelPos, Direction facing) {
         if (defaultDoorwayClearance) {
-            WorldUtils.removeDoor(level, panelPos, door, facing, doorWidth, doorHeight, doorDepth);
+            WorldUtils.removeDoor(level, panelPos, facing, doorWidth, doorHeight, doorDepth);
         }
     }
 
@@ -242,25 +229,22 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
 
     public static void register() {
         ActionRegistry.register(CreRaces.id("expand_pocket"), json -> {
-            String doorBlock = GsonHelper.getNullableString(json, "door_block", null);
-
             Map<Direction, ExpansionRule> rules = new HashMap<>();
             if (json.has("faces") && json.get("faces").isJsonObject()) {
                 JsonObject faces = json.getAsJsonObject("faces");
                 for (Direction dir : Direction.values()) {
-                    String key = dir.getName().toLowerCase();
-                    if (faces.has(key)) {
-                        rules.put(dir, parseRule(faces.getAsJsonObject(key)));
+                    if (faces.has(dir.getName())) {
+                        rules.put(dir, parseRule(faces.getAsJsonObject(dir.getName())));
                     }
                 }
             } else {
-                // Older flat format: a single structure rule shared by every horizontal face.
+                // Without "faces" all horizontal ones use the same rule
                 ExpansionRule shared = new ExpansionRule(
                         ResourceLocation.parse(GsonHelper.getAsString(json, "structure", "creraces:pocket")),
                         ScalingValue.fromJson(json, "offset_x", 0.0),
                         ScalingValue.fromJson(json, "offset_y", 0.0),
                         ScalingValue.fromJson(json, "offset_z", 0.0),
-                        "structure", ResourceLocation.parse("minecraft:air"), 0, 0, null, null, null, null);
+                        "structure", null, 0, 0, null, null, null, null);
                 for (Direction dir : Direction.Plane.HORIZONTAL) {
                     rules.put(dir, shared);
                 }
@@ -270,7 +254,6 @@ public class ExpandPocketAction implements ActionRegistry.RaceAction {
                     ScalingValue.fromJson(json, "limit", 9.0),
                     rules,
                     GsonHelper.getAsBoolean(json, "doorway_clearance", true),
-                    doorBlock != null ? ResourceLocation.parse(doorBlock) : null,
                     GsonHelper.getAsInt(json, "door_width", 3),
                     GsonHelper.getAsInt(json, "door_height", 3),
                     GsonHelper.getAsInt(json, "door_depth", 2));

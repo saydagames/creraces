@@ -5,7 +5,7 @@
   "duration_days": 5,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:diamond_ore",
+    "target": "#c:ores/diamond",
     "count": 8
   }
 }

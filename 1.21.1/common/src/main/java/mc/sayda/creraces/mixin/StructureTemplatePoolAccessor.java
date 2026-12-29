@@ -10,10 +10,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.List;
 
-/**
- * Exposes StructureTemplatePool's private template lists so a village pool can be extended in place
- * instead of overriding the whole datapack file.
- */
+/** For adding to village pools without replacing them. */
 @Mixin(StructureTemplatePool.class)
 public interface StructureTemplatePoolAccessor {
     @Accessor("rawTemplates")

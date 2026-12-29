@@ -15,7 +15,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class GuiGraphicsMixin {
 
     @Inject(method = "renderItemDecorations(Lnet/minecraft/client/gui/Font;Lnet/minecraft/world/item/ItemStack;IILjava/lang/String;)V", at = @At("TAIL"))
-    private void creraces$renderScrollLevelOverlay(Font font, ItemStack stack, int x, int y, String text, CallbackInfo ci) {
+    private void creraces$renderScrollLevelOverlay(Font font, ItemStack stack, int x, int y, String text,
+            CallbackInfo ci) {
         if (stack.getItem() instanceof ScrollItem) {
             int level = ScrollItem.getLevel(stack);
             if (level > 0) {

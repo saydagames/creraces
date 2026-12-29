@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: mirrors the spirit flame visibility gamerule to the client renderer. */
+/** S2C: the spirit flame visibility gamerule. */
 public class SyncGamerulePacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_gamerule");
 

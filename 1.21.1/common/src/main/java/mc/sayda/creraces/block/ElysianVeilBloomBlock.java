@@ -89,7 +89,7 @@ public class ElysianVeilBloomBlock extends BaseEntityBlock {
         }
     }
 
-    /** Bypasses the loot table: the bloom only drops in the Spirit Realm or under a spirit moon. */
+    /** Bypasses the loot table: only drops in the Spirit Realm or under a spirit moon. */
     @Override
     public void playerDestroy(Level level, Player player, BlockPos pos, BlockState state,
             @Nullable BlockEntity blockEntity, ItemStack tool) {

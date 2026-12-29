@@ -14,8 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(EntityPredicate.class)
 public abstract class EntityPredicateMixin {
 
-    // Data-driven type checks (enchantment effects such as Smite and Impaling, advancements, loot
-    // conditions) also accept the player's stand-in types.
+    // Enchantments such as Smite, advancements and loot conditions also check the types a player counts as
     @WrapOperation(method = "matches(Lnet/minecraft/server/level/ServerLevel;Lnet/minecraft/world/phys/Vec3;Lnet/minecraft/world/entity/Entity;)Z",
             at = @At(value = "INVOKE",
                     target = "Lnet/minecraft/advancements/critereon/EntityTypePredicate;matches(Lnet/minecraft/world/entity/EntityType;)Z"))

@@ -1,9 +1,14 @@
 package mc.sayda.creraces.entity;
 
+import mc.sayda.creraces.registry.ModItems;
 import mc.sayda.creraces.registry.ModParticles;
 import net.minecraft.core.BlockPos;
 import net.minecraft.sounds.SoundEvent;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.world.InteractionHand;
+import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageTypes;
 import net.minecraft.world.entity.EntityType;
@@ -15,6 +20,9 @@ import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.ItemUtils;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
@@ -40,7 +48,7 @@ public class FloatingMoteEntity extends PathfinderMob {
 
     @Override
     protected void registerGoals() {
-        this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 6.0F));
+        this.goalSelector.addGoal(1, new LookAtPlayerGoal(this, Player.class, 6.0f));
         this.goalSelector.addGoal(2, new RandomLookAroundGoal(this));
     }
 
@@ -56,17 +64,13 @@ public class FloatingMoteEntity extends PathfinderMob {
     @Override
     public boolean shouldDiscardFriction() { return true; }
 
-    /**
-     * The constructor's setNoGravity(true) does not survive /summon: Entity.load() assigns
-     * NoGravity straight from the tag, and a summon without that tag reads false. Motes always
-     * float, so answer that here rather than depending on a saved flag.
-     */
+    /** The constructor's setNoGravity(true) isn't enough, load() replaces it with the tag's value. */
     @Override
     public boolean isNoGravity() {
         return true;
     }
 
-    /** Motes drift instead of pathfinding, so water is avoided by steering, not by a goal. */
+    /** Motes don't use pathfinding, so they have to steer away from water. */
     private boolean waterUnderfoot() {
         BlockPos pos = blockPosition();
         return level().getFluidState(pos).is(FluidTags.WATER)
@@ -85,7 +89,7 @@ public class FloatingMoteEntity extends PathfinderMob {
         }
 
         if (waterUnderfoot()) {
-            // Climb and reverse course rather than drifting out over the water.
+            // Up and back
             driftVY = 0.06;
             driftVX = -driftVX;
             driftVZ = -driftVZ;
@@ -106,6 +110,22 @@ public class FloatingMoteEntity extends PathfinderMob {
         }
     }
 
+    /** Catches the mote with a glass bottle. */
+    @Override
+    protected InteractionResult mobInteract(Player player, InteractionHand hand) {
+        ItemStack held = player.getItemInHand(hand);
+        if (!held.is(Items.GLASS_BOTTLE)) {
+            return super.mobInteract(player, hand);
+        }
+        if (!level().isClientSide()) {
+            level().playSound(null, blockPosition(), SoundEvents.BOTTLE_FILL, SoundSource.NEUTRAL, 1.0f, 1.2f);
+            player.setItemInHand(hand,
+                    ItemUtils.createFilledResult(held, player, new ItemStack(ModItems.BOTTLED_MOTE.get())));
+            discard();
+        }
+        return InteractionResult.sidedSuccess(level().isClientSide());
+    }
+
     @Override
     public void checkDespawn() {
         if (!level().isClientSide && level().isDay()) {
@@ -119,8 +139,8 @@ public class FloatingMoteEntity extends PathfinderMob {
     public boolean isInvulnerableTo(DamageSource source) {
         if (super.isInvulnerableTo(source)) return true;
         return !source.is(DamageTypes.MAGIC)
-            && !source.is(DamageTypes.THORNS)
-            && !source.is(DamageTypes.INDIRECT_MAGIC);
+                && !source.is(DamageTypes.THORNS)
+                && !source.is(DamageTypes.INDIRECT_MAGIC);
     }
 
     @Override

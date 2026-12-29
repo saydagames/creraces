@@ -2,9 +2,10 @@ package mc.sayda.creraces.neoforge.migration;
 
 import dev.architectury.event.events.common.PlayerEvent;
 import mc.sayda.creraces.CreRaces;
-import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.neoforge.mixin.DedicatedServerConsoleAccessor;
+import mc.sayda.creraces.race.CosmeticIncidents;
 import mc.sayda.creraces.race.RaceIncidents;
+import mc.sayda.creraces.race.RaceRegistry;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.NbtAccounter;
 import net.minecraft.nbt.NbtIo;
@@ -18,23 +19,21 @@ import net.minecraft.world.level.storage.LevelResource;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.event.server.ServerAboutToStartEvent;
 
+import javax.annotation.Nullable;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.List;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Detects a leftover CreRaces Classic world on server startup and gives a dedicated server's
- * operator a one-time console choice: abort loading, migrate player races, or skip and load
- * normally. Singleplayer is asked earlier, client-side (see LegacyWorldLoadGate). Players who join
- * while migration is active get their Classic race converted. Block ID remapping lives in
- * LegacyBlockRemaps.
+ * Looks for a CreRaces Classic world on server start, and asks on the console to abort, migrate or
+ * skip. Singleplayer asks on the client before (see LegacyWorldLoadGate). When migrating, players
+ * get their old race on join. For blocks see LegacyBlockRemaps.
  */
 public final class LegacyMigrationHooks {
-    /** True only for the remainder of this boot, after the operator chose "migrate". Never persisted. */
+    /** Whether to migrate this world, read on each server start. */
     private static volatile boolean migrationModeActive = false;
     private static final Set<UUID> ATTEMPTED = ConcurrentHashMap.newKeySet();
     private static final int POLL_INTERVAL_MS = 50;
@@ -42,9 +41,8 @@ public final class LegacyMigrationHooks {
     private LegacyMigrationHooks() {}
 
     /**
-     * Must be registered before {@link CreRaces#init()} (which registers IncidentResolver's own
-     * PLAYER_JOIN handler) so the migrated race is already set before any other join-time sync
-     * logic runs for that player.
+     * Call this before {@link CreRaces#init()}, since races have to be migrated before
+     * IncidentResolver's PLAYER_JOIN handler uses them.
      */
     public static void init() {
         NeoForge.EVENT_BUS.addListener(LegacyMigrationHooks::onServerAboutToStart);
@@ -61,11 +59,7 @@ public final class LegacyMigrationHooks {
         }
 
         if (!server.isDedicatedServer()) {
-            // Singleplayer is gated earlier, client-side, before the integrated server exists at
-            // all (see LegacyWorldLoadGate/WorldOpenFlowsMixin), blocking THIS thread waiting on
-            // a screen click both races vanilla's own level-loading screen for control of the
-            // display and trips the server watchdog, crashing the game. By the time we get here
-            // the marker should already exist; just read whatever was decided.
+            // Singleplayer already asked, see LegacyWorldLoadGate
             String choice = LegacyDetection.readChoice(server);
             migrationModeActive = "migrate".equals(choice);
             if (choice == null) {
@@ -102,11 +96,9 @@ public final class LegacyMigrationHooks {
     }
 
     /**
-     * Polls DedicatedServer's own console-input queue (see DedicatedServerConsoleAccessor)
-     * instead of reading System.in directly, the "Server console handler" thread already reads
-     * and queues every console line for the entire server lifetime; a second reader on the same
-     * stream would race it for raw bytes. This fires before the tick loop starts (which is what
-     * normally drains that queue), so we drain it ourselves here instead.
+     * Waits for an answer on the console. Vanilla's "Server console handler" thread already reads
+     * System.in, so take the lines from its queue (see DedicatedServerConsoleAccessor), which isn't
+     * used until the server ticks.
      */
     private static int promptConsole(DedicatedServer server) {
         System.out.println();
@@ -163,36 +155,58 @@ public final class LegacyMigrationHooks {
         MinecraftServer server = serverPlayer.getServer();
         if (server == null) return;
 
-        Path playerDataFile = server.getWorldPath(Objects.requireNonNull(LevelResource.PLAYER_DATA_DIR))
+        Path playerDataFile = server.getWorldPath(LevelResource.PLAYER_DATA_DIR)
                 .resolve(player.getUUID() + ".dat");
         if (!Files.exists(playerDataFile)) return;
 
         double isRace;
         try {
-            CompoundTag root = NbtIo.readCompressed(playerDataFile, NbtAccounter.unlimitedHeap());
-            CompoundTag forgeCaps = root.getCompound("ForgeCaps");
-            if (!forgeCaps.contains("creraces:player_variables")) return;
-            CompoundTag vars = forgeCaps.getCompound("creraces:player_variables");
-            if (!vars.contains("IsRace")) return;
+            CompoundTag vars = classicVariables(NbtIo.readCompressed(playerDataFile, NbtAccounter.unlimitedHeap()));
+            if (vars == null || !vars.contains("IsRace")) {
+                CreRaces.LOGGER.info("[CreRaces] Player {} has no Classic race data, leaving for normal selection.",
+                        player.getGameProfile().getName());
+                return;
+            }
+            // We don't know which addons are from Classic, so remove all
+            CosmeticIncidents.clearAllAddons(serverPlayer);
             isRace = vars.getDouble("IsRace");
+            // IsRace is 0 by default, which is also Human
+            if (!vars.getBoolean("HasChoosenRace")) {
+                CreRaces.LOGGER.info("[CreRaces] Player {} never picked a Classic race, leaving for normal selection.",
+                        player.getGameProfile().getName());
+                return;
+            }
         } catch (Exception e) {
-            CreRaces.LOGGER.warn("[CreRaces] Could not read legacy playerdata for {}: {}", player.getUUID(), e.getMessage());
+            CreRaces.LOGGER.warn("[CreRaces] Could not read legacy playerdata for {}: {}", player.getUUID(),
+                    e.getMessage());
             return;
         }
 
         ResourceLocation migratedRace = LegacyRaceMap.resolve(isRace);
-        if (migratedRace == null) {
+        if (migratedRace == null || RaceRegistry.get(migratedRace) == null) {
             CreRaces.LOGGER.info("[CreRaces] Player {} had no migratable Classic race (IsRace={}), leaving for normal selection.",
                     player.getGameProfile().getName(), isRace);
             return;
         }
 
-        DataUtils.getVariables(serverPlayer).ifPresent(vars -> {
-            vars.setRace(migratedRace);
-            vars.setHasChosenRace(true);
-        });
-        RaceIncidents.refreshPlayer(serverPlayer);
+        // Same as picking the race, to get its abilities
+        RaceIncidents.transformPlayer(serverPlayer, migratedRace);
         CreRaces.LOGGER.info("[CreRaces] Migrated {} to {} (Classic IsRace={})",
                 player.getGameProfile().getName(), migratedRace, isRace);
+    }
+
+    /**
+     * Classic's player variables, from a data attachment in 1.21.1 or a capability in 1.20.1. Null
+     * if there are none.
+     */
+    @Nullable
+    private static CompoundTag classicVariables(CompoundTag playerData) {
+        for (String holder : List.of("neoforge:attachments", "ForgeCaps")) {
+            CompoundTag holderTag = playerData.getCompound(holder);
+            if (holderTag.contains("creraces:player_variables")) {
+                return holderTag.getCompound("creraces:player_variables");
+            }
+        }
+        return null;
     }
 }

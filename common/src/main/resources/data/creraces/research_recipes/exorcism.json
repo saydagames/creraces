@@ -1,0 +1,11 @@
+{
+  "ability": "creraces:exorcism",
+  "level": 1,
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "light" },
+    { "q":  0, "r": -1, "essence": "light" },
+    { "q":  0, "r":  1, "essence": "soul" },
+    { "q": -1, "r":  0, "essence": "life" },
+    { "q":  1, "r":  0, "essence": "life" }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.launch",
+    "strength": { "default": 1, "step": 0.25, "min": 0.25, "max": 4 },
+    "actions": [{ "type": "creraces:apply_velocity", "y": "$(strength)", "entity": "target" }]
+}

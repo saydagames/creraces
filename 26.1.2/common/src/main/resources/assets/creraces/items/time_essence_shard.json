@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/time_essence_shard",
+    "tints": [
+      {
+        "type": "creraces:essence",
+        "essence": "time"
+      }
+    ]
+  }
+}

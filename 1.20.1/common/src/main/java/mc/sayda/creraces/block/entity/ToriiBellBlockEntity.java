@@ -12,6 +12,7 @@ public class ToriiBellBlockEntity extends BellBlockEntity {
         super(pos, state);
     }
 
+    // BellBlockEntity always passes the vanilla type
     @Override
     public BlockEntityType<?> getType() {
         return ModBlocks.TORII_BELL_ENTITY.get();

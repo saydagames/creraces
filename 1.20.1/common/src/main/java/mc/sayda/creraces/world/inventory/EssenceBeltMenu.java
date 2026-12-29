@@ -16,13 +16,14 @@ import java.util.Optional;
 
 public class EssenceBeltMenu extends AbstractContainerMenu {
 
-    private final SimpleContainer beltInventory;
+    private final ItemStack belt;
 
-    public EssenceBeltMenu(int syncId, Inventory playerInv, SimpleContainer beltInv) {
+    /** On the client, where the belt is empty. */
+    public EssenceBeltMenu(int syncId, Inventory playerInv, SimpleContainer beltInv, ItemStack belt) {
         super(ModMenuTypes.ESSENCE_BELT.get(), syncId);
-        this.beltInventory = beltInv;
+        this.belt = belt;
 
-        // 8 belt slots: 4 left, a gap, 4 right
+        // 4 belt slots on each side
         for (int i = 0; i < 4; i++) {
             addSlot(new BeltSlot(beltInv, i, 8 + i * 18, 19));
         }
@@ -42,22 +43,13 @@ public class EssenceBeltMenu extends AbstractContainerMenu {
         }
     }
 
+    /** Closes if the belt was moved or swapped. */
     @Override
     public boolean stillValid(Player player) {
-        return findBeltStack(player) != null;
+        return findBeltStack(player) == belt;
     }
 
-    @Override
-    public void removed(Player player) {
-        super.removed(player);
-        ItemStack belt = findBeltStack(player);
-        if (belt != null) {
-            EssenceBeltItem.saveInventory(belt, beltInventory);
-            player.getInventory().setChanged();
-        }
-    }
-
-    /** Finds the belt stack from the curio/trinket slot, or the player's hands as a fallback. */
+    /** From the curio or trinket slot, otherwise from the hands. */
     @Nullable
     public static ItemStack findBeltStack(Player player) {
         Optional<ItemStack> curio = PlatformServices.findBelt(player);

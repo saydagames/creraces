@@ -13,8 +13,7 @@ public class ModPoiTypes {
     public static final DeferredRegister<PoiType> POI_TYPES = DeferredRegister.create(CreRaces.MODID,
             Registries.POINT_OF_INTEREST_TYPE);
 
-    // Matches only the MASTER cell of the Quest Board's 3x2 wall - a PoiType can cover a
-    // subset of one block's states (vanilla does the same for beds, filtering to BedPart.HEAD).
+    // Only the main block of the 3x2 Quest Board, like vanilla only uses the head of beds
     public static final RegistrySupplier<PoiType> GUILD_RECEPTIONIST = POI_TYPES.register("guild_receptionist",
             () -> {
                 ImmutableSet<BlockState> masterStates = ModBlocks.QUEST_BOARD.get().getStateDefinition()

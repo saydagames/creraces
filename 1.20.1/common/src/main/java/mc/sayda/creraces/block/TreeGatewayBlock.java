@@ -15,10 +15,7 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.Optional;
 
-/**
- * A way out of the fairy realm. Players who came in through an ability that saved a return point
- * (the fae circle) go back to it; anyone else leaves the way a death respawn would.
- */
+/** The way out of the fairy realm. Goes to the saved return point, or to the player's spawn. */
 public class TreeGatewayBlock extends Block {
 
     public TreeGatewayBlock(Properties properties) {
@@ -27,14 +24,14 @@ public class TreeGatewayBlock extends Block {
 
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
-                                  InteractionHand hand, BlockHitResult hit) {
+            InteractionHand hand, BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && !ReturnPoint.sendBack(serverPlayer)) {
             sendToRespawnPoint(serverPlayer);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Bed or respawn anchor (using up a charge, as dying does), otherwise the overworld spawn. */
+    /** Bed or respawn anchor, otherwise the overworld spawn. */
     private static void sendToRespawnPoint(ServerPlayer player) {
         BlockPos respawnPos = player.getRespawnPosition();
         ServerLevel respawnLevel = player.server.getLevel(player.getRespawnDimension());

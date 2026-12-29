@@ -17,22 +17,19 @@ public class EssenceBucketItem extends Item {
         super(properties);
     }
 
-    /** Creates a filled essence bucket carrying the given type, optionally copying display NBT from a source stack. */
+    /** A bucket of this essence. Can copy the name and lore from another stack. */
     public static ItemStack of(EssenceType type, @Nullable ItemStack copyDisplayFrom) {
         ItemStack stack = new ItemStack(ModItems.ESSENCE_BUCKET.get());
         CompoundTag tag = new CompoundTag();
         tag.putString(TAG_ESSENCE, type.getSerializedName());
-        if (copyDisplayFrom != null) {
-            CompoundTag srcTag = copyDisplayFrom.getTag();
-            if (srcTag != null && srcTag.contains("display")) {
-                tag.put("display", srcTag.getCompound("display").copy());
-            }
-        }
         stack.setTag(tag);
+        if (copyDisplayFrom != null) {
+            transferDisplay(copyDisplayFrom, stack);
+        }
         return stack;
     }
 
-    /** Transfers display NBT (custom name, lore) from one stack to another. Used when emptying the bucket. */
+    /** Copies the custom name and lore. */
     public static void transferDisplay(ItemStack from, ItemStack to) {
         CompoundTag tag = from.getTag();
         if (tag != null && tag.contains("display")) {
@@ -47,7 +44,7 @@ public class EssenceBucketItem extends Item {
         try {
             return EssenceType.byId(tag.getString(TAG_ESSENCE));
         } catch (IllegalArgumentException ignored) {
-            // Unrecognised essence id; getName falls back to the plain bucket name.
+            // Unknown essence, getName uses the normal name
             return null;
         }
     }

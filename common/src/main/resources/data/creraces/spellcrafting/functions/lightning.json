@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.lightning",
+    "target": "area",
+    "actions": [{ "type": "creraces:summon_entity", "entity_type": "minecraft:lightning_bolt" }]
+}

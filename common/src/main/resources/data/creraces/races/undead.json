@@ -7,6 +7,13 @@
     "creraces:splash": "creraces:textures/screens/undead_splash.png",
     "creraces:resource_type": "mana",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": { "base": 2, "potential": 3 },
+        "toughness": 1,
+        "crowd_control": 1,
+        "mobility": 1,
+        "utility": 3
+    },
     "creraces:portrait": "creraces:textures/screens/undead_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/undead_text.png",
     "creraces:is_undead": true,

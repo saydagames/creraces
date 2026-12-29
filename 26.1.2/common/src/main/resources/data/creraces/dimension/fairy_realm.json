@@ -1,0 +1,17 @@
+{
+    "type": "creraces:fairy_realm",
+    "generator": {
+        "type": "minecraft:noise",
+        "settings": "creraces:fairy_realm",
+        "biome_source": {
+            "type": "creraces:fairy_realm_biomes",
+            "center": "creraces:fairy_tree",
+            "spring": "creraces:spring_forest",
+            "summer": "creraces:summer_forest",
+            "winter": "creraces:winter_forest",
+            "autumn": "creraces:autumn_forest",
+            "river": "creraces:river",
+            "frozen_river": "creraces:frozen_river"
+        }
+    }
+}

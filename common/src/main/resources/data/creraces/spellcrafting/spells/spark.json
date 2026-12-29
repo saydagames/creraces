@@ -1,0 +1,8 @@
+{
+    "name": "Spark",
+    "areas": [{ "area": "creraces:projectile" }],
+    "functions": [{ "function": "creraces:damage" }],
+    "design": { "particles": ["minecraft:flame"], "sounds": ["minecraft:entity.blaze.shoot"] },
+    "conduit": "minecraft:stick",
+    "trigger": { "type": "vocal", "phrase": "ignis flare" }
+}

@@ -1,0 +1,28 @@
+{
+    "name": "spellcraft.creraces.area.shell",
+    "preview": "shell",
+    "size": { "default": 4, "step": 1, "min": 2, "max": 16 },
+    "origin_height": 1,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": "$(origin)", "shape": "shell", "radius": "$(size)", "width": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "shell",
+            "radius": "$(size)",
+            "width": 1,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "sphere",
+        "radius": "$(size)",
+        "spacing": 0.6
+    }
+}

@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PLP",
+    "MGM"
+  ],
+  "key": {
+    "P": {
+      "item": "creraces:runic_pillar"
+    },
+    "L": {
+      "item": "minecraft:lapis_block"
+    },
+    "M": {
+      "item": "minecraft:mossy_cobblestone"
+    },
+    "G": {
+      "item": "minecraft:gold_block"
+    }
+  },
+  "result": {
+    "id": "creraces:runic_enhancer",
+    "count": 1
+  }
+}

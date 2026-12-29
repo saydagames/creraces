@@ -1,5 +1,6 @@
 package mc.sayda.creraces.client.screen;
 
+import com.mojang.blaze3d.platform.InputConstants;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.network.BoundaryHandler;
@@ -13,23 +14,26 @@ import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.CycleButton;
 import net.minecraft.client.gui.components.EditBox;
+import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.inventory.InventoryScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.player.Player;
 import org.joml.Quaternionf;
 import org.joml.Vector3f;
 
 import javax.annotation.Nonnull;
+import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
- * Mirror for the race's cosmetic customizations, with a live preview of the player. Edits apply
- * to the player immediately for the preview; Done sends them to the server, Cancel restores the
- * values the screen opened with.
+ * Edits a race's customizations with a live preview. Done sends them to the server, Cancel restores
+ * the old values. A forced Mirror can't be closed without Done (see MirrorAccess).
  */
 @SuppressWarnings("null")
 public class DynamicMirrorScreen extends Screen {
@@ -37,11 +41,16 @@ public class DynamicMirrorScreen extends Screen {
             "textures/screens/mirror.png");
     private static final int MIRROR_WIDTH = 128;
     private static final int MIRROR_HEIGHT = 240;
-    /** The mirror sits this far right of the screen centre, leaving room for the options on its left. */
+    /** To the right of the centre, the options are on the left. */
     private static final int MIRROR_OFFSET_X = 60;
     private static final int OPTION_WIDTH = 140;
-    /** Vertical space per option: its label, then its widget. */
+    /** Height of a label and its widget. */
     private static final int OPTION_SPACING = 40;
+    private static final int SWATCH_SIZE = 20;
+
+    /** A colour field with the button that opens its picker. */
+    private record Swatch(Button button, EditBox box) {
+    }
 
     private final Map<String, String> originalCustomizations = new HashMap<>();
     private final Map<String, String> tempCustomizations = new HashMap<>();
@@ -50,13 +59,23 @@ public class DynamicMirrorScreen extends Screen {
     private boolean saved = false;
     private boolean initializedRaceWidgets = false;
     private boolean originalsCaptured = false;
+    /** Hides the tints, see MirrorAccess. */
+    private final boolean colorsLocked;
+    private final boolean forced;
+    private final List<Swatch> swatches = new ArrayList<>();
+    @Nullable
+    private ColorPicker picker;
+    @Nullable
+    private Swatch pickerSwatch;
 
-    public static void open() {
-        Minecraft.getInstance().setScreen(new DynamicMirrorScreen());
+    public static void open(boolean colorsLocked, boolean forced) {
+        Minecraft.getInstance().setScreen(new DynamicMirrorScreen(colorsLocked, forced));
     }
 
-    public DynamicMirrorScreen() {
+    public DynamicMirrorScreen(boolean colorsLocked, boolean forced) {
         super(Component.translatable("screen.creraces.mirror"));
+        this.colorsLocked = colorsLocked;
+        this.forced = forced;
     }
 
     @Override
@@ -67,6 +86,8 @@ public class DynamicMirrorScreen extends Screen {
         }
 
         this.initializedRaceWidgets = false;
+        this.swatches.clear();
+        closePicker();
         setupRaceWidgets();
 
         int arrowY = mirrorTop() + 160;
@@ -76,10 +97,20 @@ public class DynamicMirrorScreen extends Screen {
                 .bounds(mirrorCenterX() + 25, arrowY, 20, 20).build());
 
         int controlsY = this.height - 30;
-        addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> save())
-                .bounds(this.width / 2 - 100, controlsY, 90, 20).build());
-        addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
-                .bounds(this.width / 2 + 10, controlsY, 90, 20).build());
+        if (this.forced) {
+            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> save())
+                    .bounds(this.width / 2 - 45, controlsY, 90, 20).build());
+        } else {
+            addRenderableWidget(Button.builder(Component.translatable("gui.done"), b -> save())
+                    .bounds(this.width / 2 - 100, controlsY, 90, 20).build());
+            addRenderableWidget(Button.builder(Component.translatable("gui.cancel"), b -> onClose())
+                    .bounds(this.width / 2 + 10, controlsY, 90, 20).build());
+        }
+    }
+
+    @Override
+    public boolean shouldCloseOnEsc() {
+        return !this.forced;
     }
 
     private int mirrorCenterX() {
@@ -94,7 +125,7 @@ public class DynamicMirrorScreen extends Screen {
         return mirrorCenterX() - MIRROR_WIDTH / 2 - 150;
     }
 
-    /** Adds a widget per visible customization; render() retries until the player's race data is in. */
+    /** render() calls this again until the race data has arrived. */
     private void setupRaceWidgets() {
         if (this.initializedRaceWidgets || minecraft == null || minecraft.player == null) {
             return;
@@ -107,7 +138,7 @@ public class DynamicMirrorScreen extends Screen {
             }
             this.initializedRaceWidgets = true;
 
-            // Only on first open, so a resize (which re-runs init) does not lose the edits so far.
+            // init also runs after a resize
             if (!this.originalsCaptured) {
                 this.originalsCaptured = true;
                 this.originalCustomizations.putAll(vars.getCustomizations());
@@ -116,14 +147,16 @@ public class DynamicMirrorScreen extends Screen {
 
             int y = mirrorTop() + 10;
             for (RaceCustomization cust : this.race.customization()) {
-                if (cust.hidden()) {
+                if (!isShown(cust)) {
                     continue;
                 }
                 if (!tempCustomizations.containsKey(cust.id())) {
-                    tempCustomizations.put(cust.id(), cust.defaultValue());
+                    tempCustomizations.put(cust.id(), cust.getDefaultValue(this.race.id()));
                 }
                 String value = tempCustomizations.get(cust.id());
-                if (cust.options().isEmpty()) {
+                if (cust.type().equals("tint")) {
+                    addColorField(vars, cust, value, optionsLeft(), y + 12);
+                } else if (cust.options().isEmpty()) {
                     addRenderableWidget(optionTextBox(vars, cust, value, optionsLeft(), y + 12));
                 } else {
                     addRenderableWidget(optionCycleButton(vars, cust, value, optionsLeft(), y + 12));
@@ -134,13 +167,50 @@ public class DynamicMirrorScreen extends Screen {
         });
     }
 
-    /** Options without a fixed list, such as a hex colour, are typed in. */
+    /** Hides customizations earned in play, and tints while colours are locked. */
+    private boolean isShown(RaceCustomization cust) {
+        return !cust.hidden() && !(this.colorsLocked && cust.type().equals("tint"));
+    }
+
+    /** For options without a fixed list. */
     private EditBox optionTextBox(IPlayerVariables vars, RaceCustomization cust, String value, int x, int y) {
-        EditBox box = new EditBox(this.font, x, y, OPTION_WIDTH, 20,
-                Component.translatable("cust.creraces." + cust.id()));
+        return optionTextBox(vars, cust, value, x, y, OPTION_WIDTH);
+    }
+
+    private EditBox optionTextBox(IPlayerVariables vars, RaceCustomization cust, String value, int x, int y,
+            int width) {
+        EditBox box = new EditBox(this.font, x, y, width, 20, Component.translatable("cust.creraces." + cust.id()));
         box.setValue(value);
         box.setResponder(newValue -> setOption(vars, cust.id(), newValue));
         return box;
+    }
+
+    private void addColorField(IPlayerVariables vars, RaceCustomization cust, String value, int x, int y) {
+        EditBox box = addRenderableWidget(optionTextBox(vars, cust, value, x, y, OPTION_WIDTH - SWATCH_SIZE - 2));
+        Swatch[] swatch = new Swatch[1];
+        Button button = Button.builder(Component.empty(), b -> togglePicker(swatch[0]))
+                .bounds(x + OPTION_WIDTH - SWATCH_SIZE, y, SWATCH_SIZE, SWATCH_SIZE)
+                .tooltip(Tooltip.create(Component.translatable("gui.creraces.mirror.pick_color"))).build();
+        swatch[0] = new Swatch(addRenderableWidget(button), box);
+        this.swatches.add(swatch[0]);
+    }
+
+    private void togglePicker(Swatch swatch) {
+        if (this.pickerSwatch == swatch) {
+            closePicker();
+            return;
+        }
+        EditBox box = swatch.box();
+        // Below the field, kept on screen
+        int x = Mth.clamp(box.getX(), 4, this.width - ColorPicker.WIDTH - 4);
+        int y = Math.max(4, Math.min(box.getY() + box.getHeight() + 2, this.height - ColorPicker.HEIGHT - 4));
+        this.picker = new ColorPicker(x, y, ColorPicker.parse(box.getValue(), 0xFFFFFF), box::setValue);
+        this.pickerSwatch = swatch;
+    }
+
+    private void closePicker() {
+        this.picker = null;
+        this.pickerSwatch = null;
     }
 
     private CycleButton<String> optionCycleButton(IPlayerVariables vars, RaceCustomization cust, String value,
@@ -149,6 +219,7 @@ public class DynamicMirrorScreen extends Screen {
                         "gui.creraces.mirror." + cust.id() + "." + option))
                 .withValues(cust.options())
                 .withInitialValue(value)
+                .displayOnlyValue()
                 .create(x, y, OPTION_WIDTH, 20, Component.empty(),
                         (button, newValue) -> setOption(vars, cust.id(), newValue));
     }
@@ -167,14 +238,23 @@ public class DynamicMirrorScreen extends Screen {
 
     private void save() {
         this.saved = true;
-        BoundaryHandler.sendSetCustomization(new SetCustomizationPacket(tempCustomizations));
+        // The server ignores hidden ones
+        Map<String, String> shown = new HashMap<>();
+        if (this.race != null) {
+            for (RaceCustomization cust : this.race.customization()) {
+                if (isShown(cust) && tempCustomizations.containsKey(cust.id())) {
+                    shown.put(cust.id(), tempCustomizations.get(cust.id()));
+                }
+            }
+        }
+        BoundaryHandler.sendSetCustomization(new SetCustomizationPacket(shown));
         onClose();
     }
 
     @Override
     public void onClose() {
         if (!saved && minecraft != null && minecraft.player != null) {
-            // Cancelled: drop the previewed values and put back the ones the screen opened with.
+            // Cancelled, restore the old values
             DataUtils.getVariables(minecraft.player).ifPresent(vars -> {
                 new ArrayList<>(vars.getCustomizations().keySet()).forEach(key -> vars.setCustomization(key, null));
                 originalCustomizations.forEach(vars::setCustomization);
@@ -205,9 +285,64 @@ public class DynamicMirrorScreen extends Screen {
         }
 
         super.render(graphics, mouseX, mouseY, partialTick);
+
+        for (Swatch swatch : this.swatches) {
+            Button b = swatch.button();
+            int color = ColorPicker.parse(swatch.box().getValue(), 0xFFFFFF);
+            graphics.fill(b.getX() + 4, b.getY() + 4, b.getX() + b.getWidth() - 4, b.getY() + b.getHeight() - 4,
+                    0xFF000000 | color);
+        }
+        if (this.picker != null) {
+            // Above the widgets
+            graphics.pose().pushPose();
+            graphics.pose().translate(0, 0, 400);
+            this.picker.render(graphics, this.font);
+            graphics.pose().popPose();
+        }
     }
 
-    /** The player in the mirror, turned by the arrow buttons and leaning a little towards the mouse. */
+    @Override
+    public boolean mouseClicked(double mouseX, double mouseY, int button) {
+        if (this.picker != null && this.pickerSwatch != null) {
+            if (this.picker.mouseClicked(mouseX, mouseY)) {
+                return true;
+            }
+            // A click outside closes it, including one on its own swatch
+            boolean onItsSwatch = this.pickerSwatch.button().isMouseOver(mouseX, mouseY);
+            closePicker();
+            if (onItsSwatch) {
+                return true;
+            }
+        }
+        return super.mouseClicked(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean mouseDragged(double mouseX, double mouseY, int button, double dragX, double dragY) {
+        if (this.picker != null && this.picker.mouseDragged(mouseX, mouseY)) {
+            return true;
+        }
+        return super.mouseDragged(mouseX, mouseY, button, dragX, dragY);
+    }
+
+    @Override
+    public boolean mouseReleased(double mouseX, double mouseY, int button) {
+        if (this.picker != null) {
+            this.picker.mouseReleased();
+        }
+        return super.mouseReleased(mouseX, mouseY, button);
+    }
+
+    @Override
+    public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
+        if (this.picker != null && keyCode == InputConstants.KEY_ESCAPE) {
+            closePicker();
+            return true;
+        }
+        return super.keyPressed(keyCode, scanCode, modifiers);
+    }
+
+    /** The player leans a little towards the mouse. */
     private void renderPlayerPreview(GuiGraphics graphics, Player player, int mouseX, int mouseY) {
         float scale = 55.0F;
         int x = mirrorCenterX();
@@ -245,7 +380,7 @@ public class DynamicMirrorScreen extends Screen {
         }
         int y = mirrorTop() + 10;
         for (RaceCustomization cust : this.race.customization()) {
-            if (cust.hidden()) {
+            if (!isShown(cust)) {
                 continue;
             }
             graphics.drawString(this.font, Component.translatable("cust.creraces." + cust.id()), optionsLeft(), y,
@@ -259,7 +394,7 @@ public class DynamicMirrorScreen extends Screen {
         return true;
     }
 
-    // Drawn at the top of render() instead, so Screen.render() does not blur over the mirror.
+    // Drawn in render(), or it would blur the mirror
     @Override
     public void renderBackground(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

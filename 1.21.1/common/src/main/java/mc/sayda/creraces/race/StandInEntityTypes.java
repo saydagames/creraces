@@ -12,24 +12,24 @@ import javax.annotation.Nullable;
 import java.util.function.Predicate;
 
 /**
- * Undead players also count as creraces:undead_player and aquatic players as creraces:aquatic_player
- * when an entity type is checked against a tag. The data tags put those types in #minecraft:undead and
- * #minecraft:aquatic, so they pick up every vanilla tag built on top of those.
+ * Makes undead, aquatic and arthropod players count as creraces:undead_player,
+ * creraces:aquatic_player and creraces:arthropod_player in entity tags. Those types are in
+ * #minecraft:undead, #minecraft:aquatic and #minecraft:arthropod.
  */
 public final class StandInEntityTypes {
     private StandInEntityTypes() {}
 
-    /** True if the entity's own type or one of its stand-ins is in the tag. */
+    /** Checks the entity's own type and its stand-ins. */
     public static boolean is(Entity entity, TagKey<EntityType<?>> tag) {
         return entity.getType().is(tag) || standInIs(entity, tag);
     }
 
-    /** True if one of the entity's stand-ins is in the tag. */
+    /** Checks only the stand-ins. */
     public static boolean standInIs(@Nullable Entity entity, TagKey<EntityType<?>> tag) {
         return anyMatch(entity, type -> type.is(tag));
     }
 
-    /** True if one of the entity's stand-ins passes the test. Only players have stand-ins. */
+    /** Only players have stand-ins. */
     public static boolean anyMatch(@Nullable Entity entity, Predicate<EntityType<?>> test) {
         if (!(entity instanceof IPlayerVariables vars))
             return false;
@@ -38,12 +38,14 @@ public final class StandInEntityTypes {
         Race race = raceId != null ? RaceRegistry.get(raceId) : null;
         boolean undead = vars.isUndead() || (race != null && race.isUndead());
         boolean aquatic = vars.isAquatic() || (race != null && race.isAquatic());
+        boolean arthropod = race != null && race.isArthropod();
 
         return (undead && test.test(ModEntities.UNDEAD_PLAYER.get()))
-                || (aquatic && test.test(ModEntities.AQUATIC_PLAYER.get()));
+                || (aquatic && test.test(ModEntities.AQUATIC_PLAYER.get()))
+                || (arthropod && test.test(ModEntities.ARTHROPOD_PLAYER.get()));
     }
 
-    /** Wraps a mob's target selector so it also skips entities whose stand-in is in the tag. */
+    /** Makes a target selector skip entities with a stand-in in the tag. */
     public static Predicate<LivingEntity> excluding(Predicate<LivingEntity> selector, TagKey<EntityType<?>> tag) {
         return selector.and(entity -> !standInIs(entity, tag));
     }

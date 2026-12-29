@@ -1,0 +1,38 @@
+package mc.sayda.creraces.network;
+
+import dev.architectury.networking.NetworkManager;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.item.QuestScrollItem;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.function.Supplier;
+
+/** C2S: abandons an active quest. */
+public class AbandonQuestPacket {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CreRaces.MODID, "abandon_quest");
+
+    private final Identifier questId;
+
+    public AbandonQuestPacket(Identifier questId) {
+        this.questId = questId;
+    }
+
+    public AbandonQuestPacket(FriendlyByteBuf buf) {
+        this.questId = buf.readIdentifier();
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeIdentifier(questId);
+    }
+
+    public void handle(Supplier<NetworkManager.PacketContext> ctx) {
+        ctx.get().queue(() -> {
+            if (!(ctx.get().getPlayer() instanceof ServerPlayer sp)) return;
+            if (QuestScrollItem.removeActiveScroll(sp, questId)) {
+                QuestBoardStateSyncPacket.resyncIfOpen(sp);
+            }
+        });
+    }
+}

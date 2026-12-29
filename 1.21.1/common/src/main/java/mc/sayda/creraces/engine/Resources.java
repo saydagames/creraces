@@ -19,11 +19,10 @@ import java.util.function.BiConsumer;
 import java.util.function.ToDoubleFunction;
 
 /**
- * The one list of named resources the engine reads and writes: modify_value, "resource:" scaling
- * values, flight drain and overlay bars all look names up here. Race resources live on players
- * only; health and air work on any living entity. Mana, energy, grit and rage stay between 0 and
- * their max attribute. Attributes (ability power and the like) are not
- * resources: they are read as stats and changed with attribute modifiers.
+ * The named resources for modify_value, "resource:" values, flight costs and overlay bars. Race and
+ * hunger resources are only for players. Mana, energy, grit and rage are capped by their max
+ * attribute.
+ * <p>Attributes like ability power aren't resources, use attribute modifiers for those.
  */
 @SuppressWarnings("null")
 public final class Resources {
@@ -36,6 +35,7 @@ public final class Resources {
         pool("rage", "max_rage", IPlayerVariables::getRage, IPlayerVariables::setRage);
         race("karma", IPlayerVariables::getKarma, IPlayerVariables::setKarma);
         race("coins", IPlayerVariables::getCoins, IPlayerVariables::setCoins);
+        race("faith", IPlayerVariables::getFaith, (vars, value) -> vars.setFaith(Math.max(0, value)));
         race("passive_cd", IPlayerVariables::getPassiveCooldown, IPlayerVariables::setPassiveCooldown);
         race("gstate", GState::applied, null);
         BY_NAME.put("soul", new Resource("soul", true,
@@ -44,7 +44,7 @@ public final class Resources {
                     IPlayerVariables vars = vars(entity);
                     if (vars != null) {
                         vars.setSoul(Math.max(0, Math.min(value, CreRacesConfig.MAX_SOUL.get())));
-                        // Attribute modifiers can scale with soul, so they are re-applied straight away.
+                        // Attribute modifiers can depend on soul
                         if (entity instanceof ServerPlayer serverPlayer) {
                             AttributeIncidents.eikiJudgment(serverPlayer);
                         }
@@ -69,12 +69,32 @@ public final class Resources {
                         food(p).creraces$setSaturation((float) Math.max(0, value));
                     }
                 }));
+        // Ticks left, 0 puts the fire out
+        BY_NAME.put("fire_ticks", new Resource("fire_ticks", false, LivingEntity::getRemainingFireTicks,
+                (entity, value) -> entity.setRemainingFireTicks((int) Math.max(0, value))));
+        // Freezes at 140, like in powder snow
+        BY_NAME.put("frozen_ticks", new Resource("frozen_ticks", false, LivingEntity::getTicksFrozen,
+                (entity, value) -> entity.setTicksFrozen((int) Math.max(0, value))));
+        // 4 points use up a point of saturation, or food without any
+        BY_NAME.put("exhaustion", new Resource("exhaustion", true,
+                entity -> entity instanceof Player p ? food(p).creraces$getExhaustion() : 0,
+                (entity, value) -> {
+                    if (entity instanceof Player p) {
+                        food(p).creraces$setExhaustion((float) Math.max(0, Math.min(value, 40)));
+                    }
+                }));
+        // The body disappears at 20
+        BY_NAME.put("death_time", new Resource("death_time", false, entity -> entity.deathTime,
+                (entity, value) -> entity.deathTime = (int) Math.max(0, value)));
+        // In blocks, 0 cancels fall damage
+        BY_NAME.put("fall_distance", new Resource("fall_distance", false, entity -> entity.fallDistance,
+                (entity, value) -> entity.fallDistance = (float) Math.max(0, value)));
     }
 
     private Resources() {
     }
 
-    /** One named resource. A null writer makes it read-only. */
+    /** Read-only if the writer is null. */
     public record Resource(String name, boolean playerOnly, ToDoubleFunction<LivingEntity> reader,
             @Nullable BiConsumer<LivingEntity, Double> writer) {
 
@@ -83,8 +103,8 @@ public final class Resources {
         }
 
         /**
-         * Changes the value without syncing it, for writes every tick that the regular delta sync
-         * picks up. Returns false when the entity can't hold this resource or it is read-only.
+         * Doesn't sync, for changes every tick. Returns false if the entity doesn't have the
+         * resource or it's read-only.
          */
         public boolean set(LivingEntity entity, double value) {
             if (writer == null || playerOnly && !(entity instanceof Player)) {
@@ -94,7 +114,7 @@ public final class Resources {
             return true;
         }
 
-        /** Changes the value and syncs it to the player straight away. */
+        /** Also syncs to the player. */
         public boolean write(LivingEntity entity, double value) {
             if (!set(entity, value)) {
                 return false;
@@ -115,7 +135,7 @@ public final class Resources {
         return String.join(", ", BY_NAME.keySet());
     }
 
-    /** A race resource that fills up to the player's {@code maxAttribute}; writes are clamped to 0 and that. */
+    /** Capped by the player's {@code maxAttribute}. */
     private static void pool(String name, String maxAttribute, ToDoubleFunction<IPlayerVariables> getter,
             BiConsumer<IPlayerVariables, Double> setter) {
         BY_NAME.put(name, new Resource(name, true,
@@ -131,7 +151,12 @@ public final class Resources {
                 }));
     }
 
-    /** One of our attributes on the entity; no limit if the entity doesn't have it. */
+    /** No limit without a {@code maxAttribute}. */
+    public static double maxOf(LivingEntity entity, String maxAttribute) {
+        return attributeValue(entity, maxAttribute);
+    }
+
+    /** No limit if the entity doesn't have the attribute. */
     private static double attributeValue(LivingEntity entity, String path) {
         var attribute = ModAttributes.getAttribute(CreRaces.id(path));
         return attribute != null && entity.getAttributes().hasAttribute(attribute)

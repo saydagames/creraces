@@ -1,0 +1,23 @@
+{
+    "creraces:name": "ability.creraces.large_mine.name",
+    "creraces:description": "ability.creraces.large_mine.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:iron_pickaxe",
+    "creraces:cooldown": 20,
+    "creraces:cost": 0,
+    "creraces:race": ["creraces:large"],
+    "creraces:actions": [
+        { "type": "creraces:set_flag", "flag": "large_mine", "operation": "toggle" },
+        {
+            "type": "creraces:conditional",
+            "condition": { "type": "creraces:flag", "flag": "large_mine", "value": true },
+            "if_true": [
+                { "type": "creraces:message", "text": "msg.creraces.large_mine.enabled", "actionbar": true }
+            ],
+            "if_false": [
+                { "type": "creraces:message", "text": "msg.creraces.large_mine.disabled", "actionbar": true }
+            ]
+        },
+        { "type": "creraces:play_sound", "sound": "creraces:coin_pickup_1", "volume": 1, "pitch": 0.5 }
+    ]
+}

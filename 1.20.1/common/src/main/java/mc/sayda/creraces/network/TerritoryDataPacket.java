@@ -12,7 +12,7 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.function.Supplier;
 
-/** S2C: sends a chunk grid around the player for the territory map screen. */
+/** S2C: claimed and claimable chunks around the player, for the territory map. */
 @SuppressWarnings("null")
 public class TerritoryDataPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "territory_data");
@@ -22,7 +22,7 @@ public class TerritoryDataPacket {
     private static final int FACTION_NAME_MAX_LEN = 64;
     private static final int OWNER_NAME_MAX_LEN = 48;
 
-    /** Relationship of this chunk to the receiving player. */
+    /** How the chunk's owner relates to the player. */
     public enum Relation { UNCLAIMED, OWN, ALLIED, ENEMY }
 
     public static final class ChunkInfo {
@@ -44,7 +44,10 @@ public class TerritoryDataPacket {
     }
 
     public final List<ChunkInfo> chunks;
-    /** Unclaimed chunks in the player's race valid biomes (biome-preview mode). Empty = use adjacency fallback. */
+    /**
+     * Unclaimed chunks with a biome the race can claim, only for biome-preview races. If empty, the
+     * map marks the ones next to the race's own territory.
+     */
     public final List<Long> biomeClaimableChunks;
 
     public TerritoryDataPacket(List<ChunkInfo> chunks, List<Long> biomeClaimableChunks) {
@@ -66,7 +69,8 @@ public class TerritoryDataPacket {
             chunks.add(new ChunkInfo(cx, cz, rel, dormant, name, ownerName));
         }
         int bSize = buf.readVarInt();
-        if (bSize < 0 || bSize > MAX_BIOME_CHUNKS) throw new IllegalStateException("Oversized biome chunk list: " + bSize);
+        if (bSize < 0 || bSize > MAX_BIOME_CHUNKS)
+            throw new IllegalStateException("Oversized biome chunk list: " + bSize);
         biomeClaimableChunks = new ArrayList<>(bSize);
         for (int i = 0; i < bSize; i++) biomeClaimableChunks.add(buf.readLong());
     }

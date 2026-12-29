@@ -1,0 +1,48 @@
+{
+    "creraces:name": "ability.creraces.possess.name",
+    "creraces:description": "ability.creraces.possess.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/item/phantom_membrane.png",
+    "creraces:cost": 60,
+    "creraces:cooldown": 200,
+    "creraces:race": ["creraces:spirit"],
+    "creraces:condition": {
+        "type": "creraces:or",
+        "conditions": [
+            { "type": "creraces:possessing" },
+            { "type": "creraces:flag", "flag": "in_spirit_realm", "value": true }
+        ]
+    },
+    "creraces:condition_fail_message": "msg.creraces.possession.needs_spirit_realm",
+    "creraces:actions": [
+        {
+            "type": "creraces:conditional",
+            "condition": { "type": "creraces:possessing" },
+            "if_true": [
+                { "type": "creraces:end_possession" },
+                { "type": "creraces:play_sound", "sound": "minecraft:entity.vex.death", "pitch": 1.4 }
+            ],
+            "if_false": [
+                {
+                    "type": "creraces:raycast",
+                    "range": 6,
+                    "targets": ["all"],
+                    "fail_if_empty": true,
+                    "actions": [
+                        {
+                            "type": "creraces:possess",
+                            "upkeep": { "resource": "mana", "base": 0.05, "per_health": 0.01, "boss_multiplier": 4 }
+                        },
+                        { "type": "creraces:play_sound", "sound": "minecraft:entity.vex.charge", "pitch": 0.6 },
+                        {
+                            "type": "creraces:spawn_particles",
+                            "particle": "minecraft:soul",
+                            "count": 20,
+                            "spread": 0.5
+                        }
+                    ]
+                }
+            ]
+        }
+    ]
+}

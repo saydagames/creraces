@@ -1,0 +1,113 @@
+package mc.sayda.creraces.block;
+
+import com.mojang.serialization.MapCodec;
+import com.mojang.serialization.codecs.RecordCodecBuilder;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.tags.BlockTags;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.ScheduledTickAccess;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.BonemealableBlock;
+import net.minecraft.world.level.block.grower.TreeGrower;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+public class VeilWillowSaplingBlock extends Block implements BonemealableBlock {
+
+    public static final MapCodec<VeilWillowSaplingBlock> CODEC =
+            RecordCodecBuilder.mapCodec(instance -> instance.group(
+                    TreeGrower.CODEC.fieldOf("tree").forGetter(b -> b.treeGrower),
+                    propertiesCodec()).apply(instance, VeilWillowSaplingBlock::new));
+    public static final IntegerProperty STAGE = BlockStateProperties.STAGE;
+    private static final VoxelShape SHAPE = box(2.0, 0.0, 2.0, 14.0, 12.0, 14.0);
+    private final TreeGrower treeGrower;
+
+    public VeilWillowSaplingBlock(TreeGrower treeGrower, Properties properties) {
+        super(properties);
+        this.treeGrower = treeGrower;
+        this.registerDefaultState(this.stateDefinition.any().setValue(STAGE, 0));
+    }
+
+    @Override
+    protected MapCodec<? extends VeilWillowSaplingBlock> codec() {
+        return CODEC;
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPE;
+    }
+
+    @Override
+    public boolean canSurvive(BlockState state, LevelReader level, BlockPos pos) {
+        BlockState atPos = level.getBlockState(pos);
+        if (!atPos.isAir() && !atPos.is(this)) return false;
+        BlockPos below = pos.below();
+        return level.getBlockState(below).is(BlockTags.SUPPORTS_VEGETATION);
+    }
+
+    @Override
+    public BlockState updateShape(BlockState state, LevelReader level, ScheduledTickAccess ticks, BlockPos pos,
+            Direction facing, BlockPos facingPos, BlockState facingState, RandomSource random) {
+        if (!state.canSurvive(level, pos)) {
+            ticks.scheduleTick(pos, this, 1);
+        }
+        return super.updateShape(state, level, ticks, pos, facing, facingPos, facingState, random);
+    }
+
+    @Override
+    public void tick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (!state.canSurvive(level, pos)) {
+            level.destroyBlock(pos, true);
+        }
+    }
+
+    @Override
+    public boolean isRandomlyTicking(BlockState state) {
+        return true;
+    }
+
+    @Override
+    public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
+        if (level.getMaxLocalRawBrightness(pos.above()) >= 9 && random.nextInt(7) == 0) {
+            advanceTree(level, pos, state, random);
+        }
+    }
+
+    private void advanceTree(ServerLevel level, BlockPos pos, BlockState state, RandomSource random) {
+        if (state.getValue(STAGE) == 0) {
+            level.setBlock(pos, state.cycle(STAGE), Block.UPDATE_INVISIBLE);
+        } else {
+            treeGrower.growTree(level, level.getChunkSource().getGenerator(), pos, state, random);
+        }
+    }
+
+    @Override
+    public boolean isValidBonemealTarget(LevelReader level, BlockPos pos, BlockState state) {
+        return true;
+    }
+
+    @Override
+    public boolean isBonemealSuccess(Level level, RandomSource random, BlockPos pos, BlockState state) {
+        return (double) random.nextFloat() < 0.45;
+    }
+
+    @Override
+    public void performBonemeal(ServerLevel level, RandomSource random, BlockPos pos, BlockState state) {
+        advanceTree(level, pos, state, random);
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(STAGE);
+    }
+}

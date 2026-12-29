@@ -45,7 +45,7 @@ public class FairyBottleItem extends Item {
             if (stack.isEmpty()) {
                 return new ItemStack(Items.GLASS_BOTTLE);
             }
-            // Drinking from a stack hands the empty bottle back separately, like vanilla honey bottles
+            // Give back the bottle, like honey bottles
             if (entity instanceof Player player) {
                 ItemStack bottle = new ItemStack(Items.GLASS_BOTTLE);
                 if (!player.getInventory().add(bottle)) {

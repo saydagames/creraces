@@ -25,9 +25,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * Runs "actions" on the first entity under the caster's crosshair within "range", the way an
- * ability aims at what you look at. Blocks stop the ray. "targets" and "condition" decide which
- * entities count; with "fail_if_empty", hitting nothing fails the action.
+ * Runs "actions" on the first entity the caster looks at within "range". Blocks are in the way.
+ * "fail_if_empty" makes it fail if there is none.
  */
 @SuppressWarnings("null")
 public class RaycastAction implements ActionRegistry.RaceAction {

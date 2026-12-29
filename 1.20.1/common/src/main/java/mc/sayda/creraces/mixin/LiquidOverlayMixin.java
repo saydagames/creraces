@@ -1,5 +1,6 @@
 package mc.sayda.creraces.mixin;
 
+import com.mojang.blaze3d.vertex.PoseStack;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RacePassives;
 import net.minecraft.client.Minecraft;
@@ -10,13 +11,11 @@ import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import com.mojang.blaze3d.vertex.PoseStack;
 
 /**
- * Hides the underwater/lava screen overlay for races with waterVision/unaffectedByWater or
- * lavaVision/unaffectedByLava. {@link ScreenEffectRenderer#renderScreenEffect} also draws the fire
- * overlay, so cancelling it hides fire on the same frames (e.g. a lavaVision race standing in lava).
- * FogRendererMixin handles the matching fog.
+ * Hides the water and fire overlays for races that can see in water or lava (waterVision,
+ * lavaVision, and unaffectedByWater or unaffectedByLava).
+ * {@link ScreenEffectRenderer#renderScreenEffect} draws both. See FogRendererMixin for the fog.
  */
 @Mixin(ScreenEffectRenderer.class)
 public class LiquidOverlayMixin {

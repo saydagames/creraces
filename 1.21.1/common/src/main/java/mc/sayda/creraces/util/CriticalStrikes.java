@@ -12,21 +12,19 @@ import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * Critical strikes from creraces:crit_rate and creraces:crit_damage. Any hit from an attacker with
- * these attributes can crit, unless its damage type is in #creraces:cannot_critically_strike. A crit
- * rate above 100% rolls again, and each extra crit adds 85% of the previous bonus. Vanilla jump crits
- * deal at least the crit damage.
- *
- * <p>Adapted from the critical strikes of Apothic Attributes by Shadows_of_Fire,
- * https://github.com/Shadows-of-Fire/Apothic-Attributes, under the MIT License (notice in
- * META-INF/licenses/apothic_attributes.txt). When that mod is installed it rolls the crits itself on
- * the same attributes, which ModAttributes.resolve hands over, so these methods leave hits alone.
+ * Critical strikes with creraces:crit_rate and creraces:crit_damage, for everything not in
+ * #creraces:cannot_critically_strike. Above 100% it can crit again, with 85% of the last one's
+ * damage. Vanilla's jump crits deal at least the crit damage.
+ * <p>Adapted from Apothic Attributes by Shadows_of_Fire,
+ * https://github.com/Shadows-of-Fire/Apothic-Attributes, MIT License
+ * (META-INF/licenses/apothic_attributes.txt). Does nothing if that mod is installed, since it
+ * handles crits itself.
  */
 public final class CriticalStrikes {
     private CriticalStrikes() {
     }
 
-    /** The hit's damage after rolling for crits. */
+    /** Returns the damage after crits. */
     public static float roll(LivingEntity victim, DamageSource source, float amount) {
         Holder<Attribute> critRate = ModAttributes.CRIT_RATE;
         if (ModAttributes.isApothicLoaded() || critRate == null || victim.level().isClientSide()
@@ -48,7 +46,7 @@ public final class CriticalStrikes {
         return damage;
     }
 
-    /** Shows crit particles on the victim of a crit that landed. */
+    /** Shows crit particles. */
     public static void showCrit(LivingEntity victim) {
         if (victim.level() instanceof ServerLevel level) {
             level.getChunkSource().broadcastAndSend(victim,
@@ -56,7 +54,7 @@ public final class CriticalStrikes {
         }
     }
 
-    /** The damage multiplier of a vanilla jump crit: vanilla's, or the player's crit damage if higher. */
+    /** Vanilla's multiplier or the player's crit damage, whichever is higher. */
     public static float jumpCritMultiplier(Player player, float vanilla) {
         return ModAttributes.isApothicLoaded() ? vanilla : Math.max(vanilla, critDamage(player));
     }

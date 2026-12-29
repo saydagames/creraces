@@ -9,7 +9,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nullable;
 
-/** Instant effect that moves a player into (banishment) or out of (revealing) the spirit realm. */
+/** Moves a player into (banishment) or out of (revealing) the spirit realm. */
 public class SpiritRealmTransitionEffect extends MobEffect {
     private final boolean entersRealm;
 

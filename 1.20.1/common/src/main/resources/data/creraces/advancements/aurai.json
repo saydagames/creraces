@@ -1,0 +1,26 @@
+{
+  "parent": "creraces:root",
+  "display": {
+    "icon": {
+      "item": "minecraft:lightning_rod"
+    },
+    "title": {
+      "translate": "advancements.creraces.aurai.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.aurai.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "chosen": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:aurai"
+      }
+    }
+  }
+}

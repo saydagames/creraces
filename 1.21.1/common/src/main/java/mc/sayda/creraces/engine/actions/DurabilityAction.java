@@ -15,8 +15,8 @@ import net.minecraft.world.item.ItemStack;
 import javax.annotation.Nullable;
 
 /**
- * Changes the remaining durability of the item in "slot" (default mainhand): "operation" add
- * (default), set or multiply by "value". The result stays between broken-but-intact and full.
+ * Changes the durability left on the item in "slot" with the "operation" add, set or multiply.
+ * Doesn't break the item.
  */
 public class DurabilityAction implements ActionRegistry.RaceAction {
     private enum Operation { SET, ADD, MULTIPLY }
@@ -61,7 +61,8 @@ public class DurabilityAction implements ActionRegistry.RaceAction {
                 case "set" -> Operation.SET;
                 case "add" -> Operation.ADD;
                 case "multiply" -> Operation.MULTIPLY;
-                default -> throw new IllegalArgumentException("unknown operation '" + operationName + "' (set, add, multiply)");
+                default -> throw new IllegalArgumentException("unknown operation '" + operationName
+                        + "' (set, add, multiply)");
             };
             return new DurabilityAction(ScalingValue.fromJson(json, "value", 1.0),
                     GsonHelper.getAsString(json, "slot", "mainhand"), operation,

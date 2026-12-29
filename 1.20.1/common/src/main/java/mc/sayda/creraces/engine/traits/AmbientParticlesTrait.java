@@ -4,19 +4,23 @@ import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.engine.actions.SpawnParticlesAction;
+import mc.sayda.creraces.engine.condition.Condition;
+import mc.sayda.creraces.engine.condition.ConditionRegistry;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.particles.ParticleOptions;
+import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
 /**
- * Particles that keep coming off the player, such as a fairy's sparkle. Each client spawns them for
- * the players it can see (see client.AmbientParticles), which is what lets a player in first person
- * be spared their own: "visible_in_first_person" is false unless set.
+ * Particles around the player, spawned by each client that sees them (see client.AmbientParticles).
+ * The player only sees their own in first person with "visible_in_first_person", and invisible
+ * players only have them with "visible_while_invisible". "viewer_condition" is checked with the
+ * viewer as the target.
  */
 public class AmbientParticlesTrait implements TraitRegistry.RaceTrait {
     private final ParticleOptions particle;
-    /** A "#RRGGBB" tint, or a {customization} placeholder holding one. */
+    /** "#RRGGBB" or a {customization}. */
     @Nullable
     private final String tint;
     private final int count;
@@ -27,6 +31,11 @@ public class AmbientParticlesTrait implements TraitRegistry.RaceTrait {
     private final double speed;
     private final double height;
     private final boolean visibleInFirstPerson;
+    private final double offsetX;
+    private final double offsetZ;
+    private final boolean visibleWhileInvisible;
+    @Nullable
+    private final Condition viewers;
 
     AmbientParticlesTrait(JsonObject json) {
         this.particle = SpawnParticlesAction.particleFromJson(json);
@@ -43,6 +52,10 @@ public class AmbientParticlesTrait implements TraitRegistry.RaceTrait {
         this.speed = GsonHelper.getAsDouble(json, "speed", 0.01);
         this.height = GsonHelper.getAsDouble(json, "height", 0.5);
         this.visibleInFirstPerson = GsonHelper.getAsBoolean(json, "visible_in_first_person", false);
+        this.offsetX = GsonHelper.getAsDouble(json, "offset_x", 0);
+        this.offsetZ = GsonHelper.getAsDouble(json, "offset_z", 0);
+        this.visibleWhileInvisible = GsonHelper.getAsBoolean(json, "visible_while_invisible", false);
+        this.viewers = ConditionRegistry.optional(json, "viewer_condition");
     }
 
     public ParticleOptions particle() {
@@ -78,13 +91,29 @@ public class AmbientParticlesTrait implements TraitRegistry.RaceTrait {
         return speed;
     }
 
-    /** Where on the player they appear, as a share of the player's height. */
+    /** As a fraction of the player's height. */
     public double height() {
         return height;
     }
 
     public boolean visibleInFirstPerson() {
         return visibleInFirstPerson;
+    }
+
+    public double offsetX() {
+        return offsetX;
+    }
+
+    public double offsetZ() {
+        return offsetZ;
+    }
+
+    public boolean visibleWhileInvisible() {
+        return visibleWhileInvisible;
+    }
+
+    public boolean shownTo(Player player, Player viewer) {
+        return viewers == null || viewers.evaluate(player, viewer, null, null);
     }
 
     public static void register() {

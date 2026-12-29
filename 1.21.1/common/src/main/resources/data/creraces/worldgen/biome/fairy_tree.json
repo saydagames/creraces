@@ -21,5 +21,5 @@
     },
     "spawn_costs": {},
     "carvers": {},
-    "features": [[], [], [], [], [], [], [], [], [], ["minecraft:jungle_bush"], []]
+    "features": [[], [], [], [], [], [], [], [], [], ["creraces:fairy_island_undergrowth", "minecraft:jungle_bush", "creraces:fairy_island_sugar_cane"], []]
 }

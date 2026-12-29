@@ -1,0 +1,16 @@
+package mc.sayda.creraces.effect;
+
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.effect.MobEffectCategory;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+
+/** Lowers the follow range by 90%. */
+public class BlindedEffect extends SimpleEffect {
+    public BlindedEffect() {
+        super(MobEffectCategory.HARMFUL, 0x000000);
+        addAttributeModifier(Attributes.FOLLOW_RANGE,
+                Identifier.fromNamespaceAndPath("creraces", "blinded_follow_range"), -0.9D,
+                AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);
+    }
+}

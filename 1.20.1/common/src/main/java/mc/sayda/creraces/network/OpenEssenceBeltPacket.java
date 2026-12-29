@@ -6,11 +6,10 @@ import mc.sayda.creraces.item.EssenceBeltItem;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.entity.player.Player;
 
 import java.util.function.Supplier;
 
-/** C2S: opens the essence belt menu. */
+/** C2S: opens the essence belt. */
 public class OpenEssenceBeltPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "open_essence_belt");
 
@@ -20,9 +19,9 @@ public class OpenEssenceBeltPacket {
 
     public void handle(Supplier<NetworkManager.PacketContext> context) {
         context.get().queue(() -> {
-            Player player = context.get().getPlayer();
-            if (!(player instanceof ServerPlayer sp)) return;
-            EssenceBeltItem.openBeltMenu(sp);
+            if (context.get().getPlayer() instanceof ServerPlayer sp) {
+                EssenceBeltItem.openBeltMenu(sp);
+            }
         });
     }
 }

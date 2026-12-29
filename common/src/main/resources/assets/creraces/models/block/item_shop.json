@@ -1,0 +1,8 @@
+{
+  "parent": "minecraft:block/orientable",
+  "textures": {
+    "front": "creraces:block/item_shop_front",
+    "side": "creraces:block/item_shop_side",
+    "top": "creraces:block/item_shop_top"
+  }
+}

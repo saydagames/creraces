@@ -38,14 +38,12 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Lets a race that can command socials claim mobs that respect it as servants, then direct
- * them. Sneak-use cycles the pending mode (follow, move, attack, free); a normal use commits it
- * and, in move/attack mode, marks the spot or target that the servant goals read back off the
- * owner's held staff.
+ * Claims and commands servants, for races that can command socials. Sneak-use picks a mode, normal
+ * use applies it and marks a spot or target. Servants read it from the staff in their owner's hand.
  */
 public class CommandingStaffItem extends Item {
 
-    /** Persistent-data key on a claimed mob holding its commander's UUID. */
+    /** The commander's UUID in a mob's persistent data. */
     public static final String SERVANT_OF = "creraces:servant_of";
     public static final String TAG_COMMAND_MODE = "CommandMode";
     public static final String TAG_COMMAND_TARGET = "CommandTarget";
@@ -58,7 +56,7 @@ public class CommandingStaffItem extends Item {
         super(properties);
     }
 
-    /** The staff in the player's main hand, else their off hand, or null if they hold neither. */
+    /** Main hand first, null without one. */
     @Nullable
     public static ItemStack findHeldStaff(Player player) {
         if (player.getMainHandItem().is(ModItems.COMMANDING_STAFF.get())) return player.getMainHandItem();
@@ -66,7 +64,7 @@ public class CommandingStaffItem extends Item {
         return null;
     }
 
-    /** The staff's command data for reading; an empty tag if the staff has never been used. */
+    /** Read-only, empty for a new staff. */
     public static CompoundTag commandData(ItemStack staff) {
         CompoundTag tag = staff.getTag();
         return tag != null ? tag : new CompoundTag();
@@ -164,7 +162,7 @@ public class CommandingStaffItem extends Item {
         return InteractionResultHolder.pass(stack);
     }
 
-    /** Sneak-use: advances the pending mode, which only takes effect on the next normal use. */
+    /** Takes effect with the next normal use. */
     private static void selectNextMode(Level level, Player player, ItemStack stack) {
         CompoundTag tag = stack.getOrCreateTag();
         String currentMode = tag.contains(TAG_PENDING_MODE) ? tag.getString(TAG_PENDING_MODE)
@@ -185,7 +183,7 @@ public class CommandingStaffItem extends Item {
         }
     }
 
-    /** Promotes the pending mode, if any, to the active one and returns the mode now in effect. */
+    /** Applies the picked mode, if any, and returns the current one. */
     private static String commitPendingMode(ItemStack stack) {
         CompoundTag tag = stack.getOrCreateTag();
         if (tag.contains(TAG_PENDING_MODE)) {
@@ -239,7 +237,7 @@ public class CommandingStaffItem extends Item {
                         && !isOwnServant(entity, player));
     }
 
-    /** Only the player's own servants are off-limits as attack targets; another player's are fair game. */
+    /** Other players' servants can be attacked. */
     private static boolean isOwnServant(Entity entity, Player player) {
         if (!(entity instanceof IPersistentDataAccessor accessor))
             return false;

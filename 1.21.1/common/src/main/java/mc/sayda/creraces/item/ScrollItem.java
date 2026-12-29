@@ -30,7 +30,7 @@ import net.minecraft.world.level.Level;
 import org.jetbrains.annotations.Nullable;
 
 import java.util.List;
-import java.util.Objects;
+import java.util.stream.Collectors;
 
 public class ScrollItem extends Item {
 
@@ -38,15 +38,25 @@ public class ScrollItem extends Item {
         super(properties);
     }
 
+    /** Null if it's empty. */
+    @Nullable
+    public static ResourceLocation abilityOf(ItemStack stack) {
+        CompoundTag tag = ItemNbt.get(stack);
+        return tag.contains("Ability") ? ResourceLocation.tryParse(tag.getString("Ability")) : null;
+    }
+
+    public static boolean isEmptyScroll(ItemStack stack) {
+        return stack.getItem() instanceof ScrollItem && !ItemNbt.get(stack).contains("Ability");
+    }
+
     @Override
     public InteractionResultHolder<ItemStack> use(Level level, Player player, InteractionHand hand) {
-        Objects.requireNonNull(hand);
         ItemStack stack = player.getItemInHand(hand);
 
         if (!level.isClientSide) {
             CompoundTag tag = ItemNbt.get(stack);
             ResourceLocation abilityId = tag.contains("Ability")
-                    ? ResourceLocation.tryParse(Objects.requireNonNull(tag.getString("Ability")))
+                    ? ResourceLocation.tryParse(tag.getString("Ability"))
                     : null;
             Ability ability = abilityId != null ? AbilityRegistry.get(abilityId) : null;
 
@@ -70,14 +80,12 @@ public class ScrollItem extends Item {
         if (!allowed.isEmpty()) {
             boolean isAllowed = allowed.stream().anyMatch(rId -> RaceUtils.matchesRace(player, rId));
             if (!isAllowed) {
-                StringBuilder racesStr = new StringBuilder();
-                for (int i = 0; i < allowed.size(); i++) {
-                    racesStr.append(raceDisplayName(allowed.get(i)));
-                    if (i < allowed.size() - 1)
-                        racesStr.append(", ");
-                }
-                player.sendSystemMessage(Component.translatable("msg.creraces.race_restricted",
-                        racesStr.toString()).withStyle(ChatFormatting.RED));
+                List<ResourceLocation> loaded = loadedRaces(ability);
+                MutableComponent message = loaded.isEmpty()
+                        ? Component.translatable("msg.creraces.ability_no_loaded_race")
+                        : Component.translatable("msg.creraces.race_restricted",
+                                loaded.stream().map(ScrollItem::raceDisplayName).collect(Collectors.joining(", ")));
+                player.sendSystemMessage(message.withStyle(ChatFormatting.RED));
                 return;
             }
         }
@@ -125,7 +133,7 @@ public class ScrollItem extends Item {
             if (ability != null) {
                 tooltipComponents.add(Component.translatable("tooltip.creraces.scroll_ability", ability.name())
                         .withStyle(ChatFormatting.GRAY));
-                // TooltipContext carries no level; ClientAccess hands back null anywhere but the client.
+                // TooltipContext has no level. Null on the server
                 Player localPlayer = ClientAccess.getPlayer();
                 addRaceRestrictionLine(ability, localPlayer, tooltipComponents);
             } else {
@@ -136,10 +144,14 @@ public class ScrollItem extends Item {
         super.appendHoverText(stack, context, tooltipComponents, isAdvanced);
     }
 
-    /** Lists the allowed races, green for any the local player matches and red otherwise. */
+    /** Lists the races that can learn the ability, green if the player is one of them, otherwise red. */
     private static void addRaceRestrictionLine(Ability ability, @Nullable Player localPlayer, List<Component> tooltip) {
-        List<ResourceLocation> allowed = ability.allowedRaces();
+        if (ability.allowedRaces().isEmpty()) {
+            return;
+        }
+        List<ResourceLocation> allowed = loadedRaces(ability);
         if (allowed.isEmpty()) {
+            tooltip.add(Component.translatable("msg.creraces.ability_no_loaded_race").withStyle(ChatFormatting.RED));
             return;
         }
 
@@ -148,7 +160,7 @@ public class ScrollItem extends Item {
             ResourceLocation rId = allowed.get(i);
             ChatFormatting color = localPlayer != null && RaceUtils.matchesRace(localPlayer, rId)
                     ? ChatFormatting.GREEN : ChatFormatting.RED;
-            raceList.append(Objects.requireNonNull(Component.literal(raceDisplayName(rId)).withStyle(color)));
+            raceList.append(Component.literal(raceDisplayName(rId)).withStyle(color));
             if (i < allowed.size() - 1) {
                 raceList.append(Component.literal(", ").withStyle(ChatFormatting.DARK_GRAY));
             }
@@ -157,11 +169,28 @@ public class ScrollItem extends Item {
         tooltip.add(raceList);
     }
 
-    private static String raceDisplayName(ResourceLocation rId) {
+    /** The ability's categories and races, without races that aren't loaded. */
+    private static List<ResourceLocation> loadedRaces(Ability ability) {
+        return ability.allowedRaces().stream()
+                .filter(rId -> categoryName(rId) != null || RaceRegistry.get(rId) != null)
+                .toList();
+    }
+
+    /** The name of a category (see RaceUtils.CATEGORY_SPIRIT), or null. */
+    @Nullable
+    private static String categoryName(ResourceLocation rId) {
         if (rId.equals(RaceUtils.CATEGORY_SPIRIT)) return "Spirit";
-        if (rId.equals(RaceUtils.CATEGORY_TINY)) return "Tiny";
+        if (rId.equals(RaceUtils.CATEGORY_MINI)) return "Mini";
+        if (rId.equals(RaceUtils.CATEGORY_LARGE)) return "Large";
         if (rId.equals(RaceUtils.CATEGORY_AQUATIC)) return "Aquatic";
         if (rId.equals(RaceUtils.CATEGORY_UNDEAD)) return "Undead";
+        if (rId.equals(RaceUtils.CATEGORY_ARTHROPOD)) return "Arthropod";
+        return null;
+    }
+
+    private static String raceDisplayName(ResourceLocation rId) {
+        String category = categoryName(rId);
+        if (category != null) return category;
         Race race = RaceRegistry.get(rId);
         return race != null ? race.name().getString() : rId.getPath();
     }
@@ -183,9 +212,4 @@ public class ScrollItem extends Item {
         CompoundTag tag = ItemNbt.get(stack);
         return tag.contains("Level") ? tag.getInt("Level") : 0;
     }
-
-    /**
-     * Returns true if the player's race satisfies race requirement {@code rId}, either by
-     * direct id match, race ancestry, or one of the category markers (spirit / tiny / aquatic / undead).
-     */
 }

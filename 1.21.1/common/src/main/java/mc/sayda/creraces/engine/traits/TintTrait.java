@@ -16,9 +16,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Colours addons without showing or hiding them, such as a chest that only some players have:
- * whoever has it sees it in this tint. Rechecked as the race goes on, so a tint that reads another
- * addon ("addon:opaque_body") or a customization follows it. See AddonTints for which trait wins.
+ * Changes the colour of an addon without showing or hiding it. Updated every few ticks, to follow
+ * other addons ("addon:opaque_body") and customizations. See AddonTints.
  */
 public class TintTrait implements TraitRegistry.RaceTrait {
     private static final int CHECK_INTERVAL = 5;

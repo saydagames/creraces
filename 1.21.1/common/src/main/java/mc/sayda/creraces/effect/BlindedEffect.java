@@ -5,7 +5,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
-/** Cuts follow range by 90%, so an affected mob loses track of anything that isn't close. */
+/** Lowers the follow range by 90%. */
 public class BlindedEffect extends SimpleEffect {
     public BlindedEffect() {
         super(MobEffectCategory.HARMFUL, 0x000000);

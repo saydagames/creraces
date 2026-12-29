@@ -10,6 +10,8 @@ import mc.sayda.creraces.territory.ClaimData;
 import mc.sayda.creraces.territory.DiplomacyStatus;
 import mc.sayda.creraces.territory.TerritoryManager;
 import mc.sayda.creraces.util.GsonHelper;
+import mc.sayda.creraces.util.WorldUtils;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
@@ -18,15 +20,41 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 
+import java.util.function.Predicate;
+
 /**
- * Conditions about the world: weather, time and the spirit moon, the values compare and modulo, and
- * where an entity is (biome, temperature, dimension, claimed land). compare checks any number a
- * scaling value can read, from states and cooldowns to an entity's height. The location ones look
- * at the target when there is one and at the caster otherwise.
+ * Conditions about weather, time and places, plus compare and modulo for numbers. The ones about
+ * places use the target if there is one.
  */
 @SuppressWarnings("null")
 final class WorldConditions {
     private WorldConditions() {
+    }
+
+    /** Takes an id or #tag. */
+    private static Predicate<Holder<Biome>> biome(String biome) {
+        if (biome.startsWith("#")) {
+            ResourceLocation tagId = ResourceLocation.tryParse(biome.substring(1));
+            if (tagId == null) {
+                throw new IllegalArgumentException("malformed biome tag '" + biome + "'");
+            }
+            TagKey<Biome> tag = TagKey.create(Registries.BIOME, tagId);
+            return holder -> holder.is(tag);
+        }
+        ResourceLocation biomeId = ResourceLocation.tryParse(biome);
+        if (biomeId == null) {
+            throw new IllegalArgumentException("malformed biome id '" + biome + "'");
+        }
+        return holder -> holder.is(biomeId);
+    }
+
+    private static Biome.Precipitation precipitation(String name) {
+        return switch (name) {
+            case "none" -> Biome.Precipitation.NONE;
+            case "rain" -> Biome.Precipitation.RAIN;
+            case "snow" -> Biome.Precipitation.SNOW;
+            default -> throw new IllegalArgumentException("unknown precipitation '" + name + "' (rain, snow, none)");
+        };
     }
 
     static void register() {
@@ -36,7 +64,8 @@ final class WorldConditions {
                 case "rain" -> (player, target, slot, pos) -> player.level().isRaining();
                 case "thunder" -> (player, target, slot, pos) -> player.level().isThundering();
                 case "clear" -> (player, target, slot, pos) -> !player.level().isRaining();
-                default -> throw new IllegalArgumentException("unknown weather '" + weather + "' (rain, thunder, clear)");
+                default -> throw new IllegalArgumentException("unknown weather '" + weather
+                        + "' (rain, thunder, clear)");
             };
         });
 
@@ -45,7 +74,8 @@ final class WorldConditions {
             ScalingValue max = ScalingValue.fromJson(json, "max", 24000.0);
             return (player, target, slot, pos) -> {
                 long time = player.level().getDayTime() % Level.TICKS_PER_DAY;
-                return time >= min.evaluate(player, target, slot, pos) && time <= max.evaluate(player, target, slot, pos);
+                return time >= min.evaluate(player, target, slot, pos)
+                        && time <= max.evaluate(player, target, slot, pos);
             };
         });
 
@@ -62,7 +92,7 @@ final class WorldConditions {
                     to.evaluate(player, target, slot, pos));
         });
 
-        // Whole-number check, e.g. even/odd: value mod divisor == remainder.
+        // value mod divisor == remainder, e.g. for even numbers
         ConditionRegistry.register(ConditionRegistry.id("modulo"), json -> {
             ScalingValue value = ScalingValue.fromJson(json, "value", 0.0);
             ScalingValue divisor = ScalingValue.fromJson(json, "divisor", 2.0);
@@ -74,23 +104,21 @@ final class WorldConditions {
             };
         });
 
+        // "humid" means a downfall above 0.85, like in jungles and swamps
         EntityConditions.register("biome", EntitySelector.AUTO, json -> {
-            String biome = GsonHelper.getAsString(json, "biome");
-            if (biome.startsWith("#")) {
-                ResourceLocation tagId = ResourceLocation.tryParse(biome.substring(1));
-                if (tagId == null) {
-                    throw new IllegalArgumentException("malformed biome tag '" + biome + "'");
-                }
-                TagKey<Biome> tag = TagKey.create(Registries.BIOME, tagId);
-                return (entity, caster, target, slot, pos) -> entity.level().getBiome(entity.blockPosition()).is(tag);
-            }
-            ResourceLocation biomeId = ResourceLocation.tryParse(biome);
-            if (biomeId == null) {
-                throw new IllegalArgumentException("malformed biome id '" + biome + "'");
+            Predicate<Holder<Biome>> biome = json.has("biome") ? biome(GsonHelper.getAsString(json, "biome")) : null;
+            Biome.Precipitation precipitation = json.has("precipitation")
+                    ? precipitation(GsonHelper.getAsString(json, "precipitation")) : null;
+            Boolean humid = json.has("humid") ? GsonHelper.getAsBoolean(json, "humid", true) : null;
+            if (biome == null && precipitation == null && humid == null) {
+                throw new IllegalArgumentException("biome needs \"biome\", \"precipitation\" or \"humid\"");
             }
             return (entity, caster, target, slot, pos) -> {
-                Holder<Biome> holder = entity.level().getBiome(entity.blockPosition());
-                return holder.unwrapKey().map(key -> key.location().equals(biomeId)).orElse(false);
+                BlockPos at = entity.blockPosition();
+                Holder<Biome> holder = entity.level().getBiome(at);
+                return (biome == null || biome.test(holder))
+                        && (precipitation == null || holder.value().getPrecipitationAt(at) == precipitation)
+                        && (humid == null || (WorldUtils.downfall(entity.level(), holder.value()) > 0.85F) == humid);
             };
         });
 
@@ -112,7 +140,7 @@ final class WorldConditions {
             return (entity, caster, target, slot, pos) -> entity.level().dimension().location().equals(dimension);
         });
 
-        // "scope": own (the caster's race), allied (own or an ally's), other (anyone else's) or any.
+        // Claimed by the caster's race, an ally's, someone else's or any
         EntityConditions.register("in_claimed_territory", EntitySelector.AUTO, json -> {
             String scope = GsonHelper.getAsString(json, "scope", "own");
             if (!scope.equals("own") && !scope.equals("allied") && !scope.equals("other") && !scope.equals("any")) {
@@ -120,14 +148,15 @@ final class WorldConditions {
             }
             return (entity, caster, target, slot, pos) -> {
                 TerritoryManager territories = TerritoryManager.get();
-                ClaimData claim = territories.getClaimAt(new ChunkPos(entity.blockPosition()));
+                ClaimData claim = territories.getClaimAt(entity.level(), new ChunkPos(entity.blockPosition()));
                 if (claim == null) {
                     return false;
                 }
                 if (scope.equals("any")) {
                     return true;
                 }
-                ResourceLocation casterRace = DataUtils.getVariables(caster).map(IPlayerVariables::getRace).orElse(null);
+                ResourceLocation casterRace = DataUtils.getVariables(caster).map(IPlayerVariables::getRace)
+                        .orElse(null);
                 if (casterRace == null) {
                     return false;
                 }

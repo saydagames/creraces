@@ -16,14 +16,14 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import javax.annotation.Nullable;
 
 /**
- * A race attribute modifier: "attribute" changed by "value" with "operation" (add_value,
- * add_multiplied_base or add_multiplied_total). It is re-evaluated every second, so scaling values
- * stay current, and is only present while "condition" holds. The modifier's identity is the trait's "id".
+ * An attribute modifier of a race, updated every second. "operation" is one of vanilla's, or set,
+ * at_least or at_most for the attribute's final value. The trait's "id" identifies the modifier.
  */
 public class AttributeModifierTrait implements TraitRegistry.RaceTrait {
     private final ResourceLocation attributeId;
     private final ScalingValue value;
     private final AttributeModifier.Operation operation;
+    private final Bound bound;
     @Nullable
     private final Condition condition;
     private String traitId = "";
@@ -35,11 +35,13 @@ public class AttributeModifierTrait implements TraitRegistry.RaceTrait {
             throw new IllegalArgumentException("malformed attribute id '" + attribute + "'");
         }
         this.value = ScalingValue.fromJson(json, "value", 0.0);
-        this.operation = parseOperation(GsonHelper.getAsString(json, "operation", "add_value"));
+        String operationName = GsonHelper.getAsString(json, "operation", "add_value");
+        this.bound = Bound.byName(operationName);
+        this.operation = bound != Bound.NONE ? AttributeModifier.Operation.ADD_VALUE : parseOperation(operationName);
         this.condition = ConditionRegistry.optional(json, "condition");
     }
 
-    /** The modifier operations by their current vanilla names, the same on both game versions. */
+    /** Uses the names from 1.21 on all versions. */
     public static AttributeModifier.Operation parseOperation(String name) {
         return switch (name) {
             case "add_value" -> AttributeModifier.Operation.ADD_VALUE;
@@ -50,7 +52,7 @@ public class AttributeModifierTrait implements TraitRegistry.RaceTrait {
         };
     }
 
-    /** Resolved lazily, through the Apothic Attributes replacements when that mod is loaded; null if absent. */
+    /** Resolved later, since Apothic Attributes can replace it. Null if it doesn't exist. */
     @Nullable
     public Holder<Attribute> getAttribute() {
         return ModAttributes.getAttribute(attributeId);
@@ -62,6 +64,33 @@ public class AttributeModifierTrait implements TraitRegistry.RaceTrait {
 
     public AttributeModifier.Operation getOperation() {
         return operation;
+    }
+
+    public Bound getBound() {
+        return bound;
+    }
+
+    /** Operations on the final value, NONE for vanilla's. */
+    public enum Bound {
+        NONE, SET, AT_LEAST, AT_MOST;
+
+        static Bound byName(String operation) {
+            return switch (operation) {
+                case "set" -> SET;
+                case "at_least" -> AT_LEAST;
+                case "at_most" -> AT_MOST;
+                default -> NONE;
+            };
+        }
+
+        public double apply(double value, double to) {
+            return switch (this) {
+                case NONE -> value;
+                case SET -> to;
+                case AT_LEAST -> Math.max(value, to);
+                case AT_MOST -> Math.min(value, to);
+            };
+        }
     }
 
     @Nullable

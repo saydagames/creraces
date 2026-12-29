@@ -10,6 +10,13 @@
     "creraces:resource_type": "energy",
     "creraces:gstate": "female",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 0,
+        "crowd_control": 1,
+        "mobility": 3,
+        "utility": 1
+    },
     "creraces:immune_to_damage": ["minecraft:fall"],
     "harpy_effects": [
         {
@@ -30,6 +37,14 @@
             "id": "no_boots",
             "type": "creraces:attribute_modifier",
             "attribute": "twilight_lib:allow_boots",
+            "value": -1
+        }
+    ],
+    "talons": [
+        {
+            "id": "harpy_mining",
+            "type": "creraces:attribute_modifier",
+            "attribute": "twilight_lib:mining_penalty",
             "value": -1
         }
     ],
@@ -257,12 +272,5 @@
             }
         }
     ],
-    "creraces:wiki_page": "Harpy",
-    "creraces:splash_x": -10,
-    "creraces:splash_y": -69,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 250,
-    "creraces:name_tex_x": 49,
-    "creraces:name_tex_w": 76,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Harpy"
 }

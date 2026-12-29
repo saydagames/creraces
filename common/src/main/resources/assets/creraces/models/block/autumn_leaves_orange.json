@@ -1,0 +1,8 @@
+{
+  "parent": "block/leaves",
+  "textures": {
+    "all": "creraces:block/autumn_leaves_orange",
+    "particle": "creraces:block/autumn_leaves_orange"
+  },
+  "render_type": "cutout_mipped"
+}

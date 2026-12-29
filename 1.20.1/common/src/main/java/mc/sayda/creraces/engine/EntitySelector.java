@@ -8,17 +8,13 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * Which entity an action or condition works on, read from its "entity" field ("self" or "target").
- * Leaving the field out gives the type's default; AUTO means the target when there is one and the
- * caster otherwise, which is what makes actions inside aoe, on_hit and friends hit the right entity.
+ * The "entity" field of actions and conditions, "self" or "target". AUTO is the target if there is
+ * one, otherwise the caster.
  */
 public enum EntitySelector {
     AUTO, SELF, TARGET;
 
-    /**
-     * The selected entity, or null when "target" was asked for and there is none. "Self" is the
-     * caster, or the clone repeating the cast (see CastSource).
-     */
+    /** Null if there is no target. "self" can also be a clone (see CastSource). */
     @Nullable
     public LivingEntity resolve(Player caster, @Nullable LivingEntity target) {
         LivingEntity self = CastSource.self(caster);

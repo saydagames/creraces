@@ -11,7 +11,6 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Heals an entity by "amount" health points. */
 public class HealAction implements ActionRegistry.RaceAction {
     private final ScalingValue amount;
     private final EntitySelector entity;

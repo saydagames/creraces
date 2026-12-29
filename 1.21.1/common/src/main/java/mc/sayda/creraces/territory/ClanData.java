@@ -6,10 +6,7 @@ import java.util.Collections;
 import java.util.HashMap;
 import java.util.Map;
 
-/**
- * Stores cosmetic diplomacy relationships for one race.
- * Each race has at most one ClanData; it is created on first use.
- */
+/** A race's relations to others. Neutral is the default and isn't saved. */
 public final class ClanData {
     private final ResourceLocation raceId;
     private final Map<ResourceLocation, DiplomacyStatus> relations = new HashMap<>();

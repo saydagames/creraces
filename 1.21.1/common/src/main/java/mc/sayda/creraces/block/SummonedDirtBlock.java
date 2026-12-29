@@ -1,13 +1,13 @@
 package mc.sayda.creraces.block;
 
-import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.BlockBehaviour;
-import net.minecraft.world.level.block.SoundType;
-import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.BlockGetter;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.SoundType;
+import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.block.state.BlockState;
 
-/** Transient block placed by race abilities. Ported from CreRaces Classic. */
+/** Throwaway dirt from CreRaces Classic. No built-in ability places it. */
 @SuppressWarnings("null")
 public class SummonedDirtBlock extends Block {
     public SummonedDirtBlock() {

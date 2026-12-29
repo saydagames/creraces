@@ -19,14 +19,14 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Locale;
 
-/** Sets the local race's diplomatic stance (ally, enemy, neutral) towards every other race. */
+/** Sets the stance of the player's race towards every other race. */
 @SuppressWarnings("null")
 public class ClanManagementScreen extends Screen {
     private static final int PANEL_WIDTH = 320;
     private static final int PANEL_HEIGHT = 240;
     private static final int ROW_HEIGHT = 20;
-    private static final int LIST_TOP_OFFSET = 44; // from panel top to first row
-    private static final int LIST_BOTTOM_MARGIN = 28; // space reserved below list
+    private static final int LIST_TOP_OFFSET = 44; // to the first row
+    private static final int LIST_BOTTOM_MARGIN = 28; // below the list
     private static final int STATUS_BUTTON_WIDTH = 48;
 
     private static volatile ClanUpdatePacket lastUpdate;
@@ -107,7 +107,7 @@ public class ClanManagementScreen extends Screen {
                     cx, pt + 18, 0xAAAAAA);
         }
 
-        // Column headers: the race name, then each status button's initial.
+        // Race name and the initial of each status
         g.drawString(font, Component.translatable("screen.creraces.clan_management.race")
                 .withStyle(ChatFormatting.GRAY), pl + 6, pt + 32, -1, false);
         for (DiplomacyStatus status : DiplomacyStatus.values()) {
@@ -168,7 +168,7 @@ public class ClanManagementScreen extends Screen {
         return Math.max(1, (listBottom() - listTop()) / ROW_HEIGHT);
     }
 
-    /** Left edge of a status column; the three columns sit flush against the panel's right side. */
+    /** The three columns end 8 pixels from the panel's right edge. */
     private int statusColumnX(DiplomacyStatus status) {
         return panelLeft() + PANEL_WIDTH - 3 * STATUS_BUTTON_WIDTH - 8 + status.ordinal() * STATUS_BUTTON_WIDTH;
     }
@@ -206,8 +206,7 @@ public class ClanManagementScreen extends Screen {
         };
     }
 
-    // Screen.render() calls this after the panel is drawn and vanilla's version blurs, so the dark
-    // overlay is drawn at the top of render() instead.
+    // Called after the panel is drawn and would blur it. render() draws the overlay instead
     @Override
     public void renderBackground(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

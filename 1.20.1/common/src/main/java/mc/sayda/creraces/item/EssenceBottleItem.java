@@ -18,6 +18,11 @@ public class EssenceBottleItem extends Item {
         return essenceType;
     }
 
+    /** Whether it's a bottle of {@code type} essence. */
+    public static boolean isBottleOf(ItemStack stack, EssenceType type) {
+        return stack.getItem() instanceof EssenceBottleItem bottle && bottle.essenceType == type;
+    }
+
     @Override
     public Component getName(ItemStack stack) {
         return Component.translatable("item.creraces.essence_bottle",

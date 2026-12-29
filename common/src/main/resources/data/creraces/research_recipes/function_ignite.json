@@ -1,0 +1,12 @@
+{
+  "function": "creraces:ignite",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "arcane" },
+    { "q":  1, "r":  0, "essence": "fire" },
+    { "q":  1, "r": -1, "essence": "fire" },
+    { "q":  0, "r": -1, "essence": "fire" },
+    { "q": -1, "r":  0, "essence": "fire" },
+    { "q": -1, "r":  1, "essence": "fire" },
+    { "q":  0, "r":  1, "essence": "fire" }
+  ]
+}

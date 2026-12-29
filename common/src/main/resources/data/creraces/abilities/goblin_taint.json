@@ -1,0 +1,25 @@
+{
+    "creraces:name": "ability.creraces.goblin_taint.name",
+    "creraces:description": "ability.creraces.goblin_taint.description",
+    "creraces:type": "active",
+    "creraces:cooldown": 520,
+    "creraces:icon": "minecraft:textures/item/spider_eye.png",
+    "creraces:race": ["creraces:goblin"],
+    "creraces:actions": [
+        {
+            "type": "creraces:toggle_state",
+            "state": "goblin_taint",
+            "on_enable": [
+                { "type": "creraces:play_sound", "sound": "minecraft:block.note_block.bell" },
+                { "type": "creraces:message", "text": "msg.creraces.goblin.taint_ready", "actionbar": true },
+                { "type": "creraces:cancel" }
+            ],
+            "on_disable": [
+                { "type": "creraces:play_sound", "sound": "minecraft:block.note_block.bass" },
+                { "type": "creraces:message", "text": "msg.creraces.goblin.taint_off", "actionbar": true },
+                { "type": "creraces:cancel" }
+            ]
+        }
+    ],
+    "creraces:on_deactivate": [{ "type": "creraces:modify_value", "state": "goblin_taint", "value": 0 }]
+}

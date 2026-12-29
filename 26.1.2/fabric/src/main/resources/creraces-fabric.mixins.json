@@ -1,0 +1,16 @@
+{
+    "required": true,
+    "package": "mc.sayda.creraces.fabric.mixin",
+    "compatibilityLevel": "JAVA_25",
+    "minVersion": "0.8",
+    "mixins": [
+        "BootstrapMixin",
+        "BlockEntityMixin",
+        "IgnoredFluidsMixin",
+        "SlotFluidTagsMixin"
+    ],
+    "client": [],
+    "injectors": {
+        "defaultRequire": 1
+    }
+}

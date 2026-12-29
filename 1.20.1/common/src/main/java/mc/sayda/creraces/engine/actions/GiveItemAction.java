@@ -1,14 +1,18 @@
 package mc.sayda.creraces.engine.actions;
 
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.EntitySelector;
+import mc.sayda.creraces.engine.ItemSlots;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -17,17 +21,28 @@ import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.List;
 
-/** Puts "amount" of "item" in a player's inventory, dropping what doesn't fit. */
+/**
+ * Gives "amount" of "item" to a player and drops what doesn't fit. "nbt" is its tag as SNBT. "slot"
+ * lists single slots to fill first.
+ */
 @SuppressWarnings("null")
 public class GiveItemAction implements ActionRegistry.RaceAction {
     private final Item item;
     private final ScalingValue amount;
+    @Nullable
+    private final CompoundTag nbt;
+    private final List<String> slots;
     private final EntitySelector entity;
 
-    public GiveItemAction(Item item, ScalingValue amount, EntitySelector entity) {
+    public GiveItemAction(Item item, ScalingValue amount, @Nullable CompoundTag nbt, List<String> slots,
+            EntitySelector entity) {
         this.item = item;
         this.amount = amount;
+        this.nbt = nbt;
+        this.slots = slots;
         this.entity = entity;
     }
 
@@ -44,14 +59,40 @@ public class GiveItemAction implements ActionRegistry.RaceAction {
         }
         if (count > 0) {
             ItemStack stack = new ItemStack(item, count);
-            if (!receiver.getInventory().add(stack)) {
+            if (nbt != null) {
+                stack.setTag(nbt.copy());
+            }
+            for (String name : slots) {
+                putInSlot(receiver, name, stack);
+            }
+            if (!stack.isEmpty() && !receiver.getInventory().add(stack)) {
                 receiver.drop(stack, false);
             }
         }
         return true;
     }
 
-    /** The item named by "item"; unknown ids are a data error rather than silently air. */
+    /** Fills an empty slot or adds to a stack of the same item. */
+    private static void putInSlot(Player receiver, String name, ItemStack stack) {
+        if (stack.isEmpty()) {
+            return;
+        }
+        ItemStack held = ItemSlots.stack(receiver, name);
+        if (held.isEmpty()) {
+            ItemStack placed = stack.split(stack.getMaxStackSize());
+            if (!ItemSlots.set(receiver, name, placed)) {
+                stack.grow(placed.getCount());
+            }
+        } else if (ItemStack.isSameItemSameTags(held, stack)) {
+            int moved = Math.min(held.getMaxStackSize() - held.getCount(), stack.getCount());
+            if (moved > 0) {
+                held.grow(moved);
+                stack.shrink(moved);
+            }
+        }
+    }
+
+    /** Reports unknown ids instead of returning air. */
     static Item parseItem(String text) {
         ResourceLocation id = ResourceLocation.tryParse(text);
         Item item = id != null && BuiltInRegistries.ITEM.containsKey(id) ? BuiltInRegistries.ITEM.get(id) : null;
@@ -61,10 +102,32 @@ public class GiveItemAction implements ActionRegistry.RaceAction {
         return item;
     }
 
+    /** Takes one slot or a list. Only single slots work. */
+    private static List<String> slots(JsonObject json) {
+        JsonElement element = json.get("slot");
+        List<String> slots = new ArrayList<>();
+        if (element == null) {
+            return slots;
+        }
+        if (element.isJsonArray()) {
+            element.getAsJsonArray().forEach(entry -> slots.add(entry.getAsString()));
+        } else {
+            slots.add(element.getAsString());
+        }
+        for (String name : slots) {
+            if (!ItemSlots.isSingle(name)) {
+                throw new IllegalArgumentException("\"slot\" takes single slots, not '" + name + "'");
+            }
+        }
+        return slots;
+    }
+
     public static void register() {
         ActionRegistry.register(CreRaces.id("give_item"), json -> new GiveItemAction(
                 parseItem(GsonHelper.getAsString(json, "item")),
                 ScalingValue.fromJson(json, "amount", 1.0),
+                json.has("nbt") ? GsonHelper.getAsCompound(json, "nbt") : null,
+                slots(json),
                 EntitySelector.fromJson(json, EntitySelector.SELF)));
     }
 }

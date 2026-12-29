@@ -4,7 +4,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
-/** Pins the target's movement speed to zero for the duration. */
+/** Roots the target. */
 public class TalonStrikeEffect extends SimpleEffect {
     public TalonStrikeEffect(MobEffectCategory category, int color) {
         super(category, color);

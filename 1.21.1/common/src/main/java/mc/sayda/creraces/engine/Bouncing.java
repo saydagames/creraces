@@ -9,9 +9,8 @@ import virtuoel.pehkui.util.ScaleUtils;
 import javax.annotation.Nullable;
 
 /**
- * Who lands as if on a slime block (the creraces:bouncy passive), and from how high. A player is
- * bouncy through their race's passives and a body through its owner's. Sneaking lands normally,
- * as it does on a slime block.
+ * Landing like on a slime block, for races with the creraces:bouncy passive and their bodies.
+ * Sneaking lands normally.
  */
 public final class Bouncing {
     private Bouncing() {
@@ -22,17 +21,14 @@ public final class Bouncing {
         return player != null && !entity.isSuppressingBounce() && RacePassives.of(player).bouncy();
     }
 
-    /**
-     * Whether landing after falling this far bounces. The race sets the least fall, which grows and
-     * shrinks with the entity's height; a shorter fall lands normally, so bounces die down.
-     */
+    /** The least fall comes from the race and scales with the entity's height, so bounces die down. */
     public static boolean bouncesAfter(Entity entity, float fallen) {
         Player player = passivesOf(entity);
         return player != null
                 && fallen >= RacePassives.of(player).bounceFall() * ScaleUtils.getBoundingBoxHeightScale(entity);
     }
 
-    /** The player whose passives the entity lands with: a player's own, a body's owner's. */
+    /** The player itself, or the owner of a body. */
     @Nullable
     private static Player passivesOf(Entity entity) {
         return entity instanceof Player self ? self

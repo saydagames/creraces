@@ -39,11 +39,10 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A second body of a player, made by the split_body action. It walks about on its own, following
- * its owner or staying put, and carries its own values of some of the owner's states and
- * customizations, which swap with the owner's when they trade places. Its owner's race
- * works out its size and health from those, as it would for the owner. The owner can swap into it
- * or merge it back in. It renders as its owner and is saved with the world.
+ * A second body of a player, from the split_body action. It follows its owner or stays, and has its
+ * own values for some of their states and customizations, which decide its size and health through
+ * the owner's race. The owner can swap places or merge with it. Looks like its owner and is saved
+ * with the world.
  */
 @SuppressWarnings("null")
 public class BodyEntity extends PathfinderMob implements OwnableEntity {
@@ -51,19 +50,19 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
             SynchedEntityData.defineId(BodyEntity.class, EntityDataSerializers.OPTIONAL_UUID);
     private static final EntityDataAccessor<Boolean> FOLLOWING =
             SynchedEntityData.defineId(BodyEntity.class, EntityDataSerializers.BOOLEAN);
-    /** The body's own colour for each of its owner's tinted addons, worked out by the server. */
+    /** Calculated on the server. */
     private static final EntityDataAccessor<CompoundTag> ADDON_TINTS =
             SynchedEntityData.defineId(BodyEntity.class, EntityDataSerializers.COMPOUND_TAG);
 
     /**
-     * How a new body behaves: whether it follows its owner, how far away they get before it sets
-     * off, how close it comes, and whether its owner can move into it instead of dying.
+     * Whether and from what distance the body follows its owner, how close it gets, and whether the
+     * owner can move into it when dying.
      */
     public record Behaviour(boolean following, double followStart, double followStop, boolean takesOverOnDeath) {
     }
 
     private final Map<ResourceLocation, Double> carriedStates = new HashMap<>();
-    /** Customizations the body keeps for itself; an empty value means none is set. */
+    /** Customizations of the body itself, empty for none. */
     private final Map<String, String> carriedCustomizations = new HashMap<>();
     private double followStart = 3;
     private double followStop = 1;
@@ -96,7 +95,7 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
         this.goalSelector.addGoal(3, new RandomLookAroundGoal(this));
     }
 
-    /** Sets a new body up; call before adding it to the level. */
+    /** Call this before adding the body to the level. */
     public void setup(Player owner, Map<ResourceLocation, Double> states, Map<String, String> customizations,
             Behaviour behaviour) {
         this.entityData.set(OWNER, Optional.of(owner.getUUID()));
@@ -118,26 +117,28 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
         super.tick();
         if (!level().isClientSide()) {
             BodyManager.track(this);
-            // Every second, so the owner's race and its scaling values stay current.
+            // Every second, since the race's values can change
             if (this.tickCount % 20 == 0 && owner() instanceof ServerPlayer owner) {
                 BodyManager.applyOwnerRace(this, owner);
             }
         }
     }
 
-    /** No corpse: a body that dies bursts and is gone. */
+    /** Disappears right away. */
     @Override
     protected void tickDeath() {
         if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2, 0.4, 0.2, 0.02);
+            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2,
+                    0.4, 0.2, 0.02);
         }
         remove(RemovalReason.KILLED);
     }
 
-    /** Gone without a death, as when merged back in or swapped out of. */
+    /** Removes the body without a death, e.g. when merging. */
     public void vanish() {
         if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2, 0.4, 0.2, 0.02);
+            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2,
+                    0.4, 0.2, 0.02);
         }
         discard();
     }
@@ -154,7 +155,7 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
         return carriedCustomizations;
     }
 
-    /** The body's own value of a customization it carries, or "" when it has none. */
+    /** Empty if the body doesn't have it. */
     public String carriedCustomization(String key) {
         return carriedCustomizations.getOrDefault(key, "");
     }
@@ -247,13 +248,11 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
         }
     }
 
-    /** A body belongs to its owner, wherever they are, so it never despawns. */
     @Override
     public boolean removeWhenFarAway(double distance) {
         return false;
     }
 
-    /** Bodies go by their owner's name. */
     @Override
     public Component getName() {
         Player owner = owner();
@@ -277,9 +276,8 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
     }
 
     /**
-     * Follows the owner: it sets off once they are the body's followStart away and walks up to
-     * within its followStop. As a tamed wolf does, from 12 blocks behind it teleports to a free spot
-     * 2 to 3 blocks from them.
+     * Starts to follow when the owner is followStart away, until within followStop. From 12 blocks
+     * it teleports to them, like a wolf.
      */
     private static final class FollowOwnerGoal extends Goal {
         private static final double TELEPORT_DISTANCE = 12;
@@ -316,7 +314,7 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
         @Override
         public void start() {
             this.timeToRecalcPath = 0;
-            // Like a wolf, it wades straight through water to keep up.
+            // Walk through water, like wolves do
             this.oldWaterCost = body.getPathfindingMalus(BlockPathTypes.WATER);
             body.setPathfindingMalus(BlockPathTypes.WATER, 0.0f);
         }
@@ -345,7 +343,7 @@ public class BodyEntity extends PathfinderMob implements OwnableEntity {
             }
         }
 
-        /** Ten tries at a spot up to 3 blocks around the owner, but not right next to them. */
+        /** Tries ten spots within 3 blocks, but not right next to the owner. */
         private void teleportNearOwner(Player owner) {
             BlockPos center = owner.blockPosition();
             for (int i = 0; i < 10; i++) {

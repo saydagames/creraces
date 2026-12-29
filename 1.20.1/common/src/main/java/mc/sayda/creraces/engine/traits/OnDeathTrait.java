@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/** Runs when the player dies, with the killer (if any) as the target and the killing blow's damage_type. */
+/** Runs when the player dies, with the killer as the target. */
 public class OnDeathTrait extends EventTrait {
     OnDeathTrait(JsonObject json) {
         super(json, Set.of("all"));

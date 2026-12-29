@@ -2,7 +2,7 @@
     "creraces:name": "ability.creraces.rageful_bloodlust.name",
     "creraces:description": "ability.creraces.rageful_bloodlust.description",
     "creraces:type": "active",
-    "creraces:icon": "minecraft:textures/item/ghast_tear.png",
+    "creraces:icon": "creraces:textures/icons/orcish_rage.png",
     "creraces:cooldown": 520,
     "creraces:cost": 0,
     "creraces:race": ["creraces:orc"],

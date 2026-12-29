@@ -1,0 +1,17 @@
+{
+  "type": "creraces:runic_ritual_shaped",
+  "pattern": [
+    "SPS",
+    "P P",
+    "SPS"
+  ],
+  "key": {
+    "P": {
+      "item": "creraces:dark_essence_shard"
+    },
+    "S": {
+      "item": "creraces:life_essence_shard"
+    }
+  },
+  "race": "creraces:lycan"
+}

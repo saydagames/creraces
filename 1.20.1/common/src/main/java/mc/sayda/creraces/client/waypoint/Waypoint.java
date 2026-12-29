@@ -6,13 +6,9 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.UUID;
 
-/**
- * A gate a kitsune has personally travelled through. Mutable so the editor screen can update it
- * in place; identity is {@link #id()}. Client-only - never sent to or read from the server.
- */
+/** A torii gate in the local kitsune's list. Only exists on the client, sharing sends a {@code SharedGate} instead. */
 public class Waypoint {
-    // Old Bell, not the current Torii Bell. Its texture is closer to plain grey, so the marker
-    // color tints it cleanly instead of fighting the current bell's own gold/orange paint.
+    // Not the Torii Bell, this one is grey and takes the marker colour better
     public static final ResourceLocation DEFAULT_ICON = new ResourceLocation("creraces", "old_bell");
     public static final int DEFAULT_COLOR = 0xFFE0A0FF;
 
@@ -37,7 +33,7 @@ public class Waypoint {
         return new Waypoint(UUID.randomUUID(), defaultName(pos), dimension, pos, DEFAULT_ICON, DEFAULT_COLOR);
     }
 
-    // Resolved once into the stored name, which is a plain editable label from then on.
+    // Resolved once, players can edit it afterwards
     private static String defaultName(BlockPos pos) {
         return I18n.get("gui.creraces.waypoint.default_name", pos.getX(), pos.getY(), pos.getZ());
     }
@@ -54,7 +50,7 @@ public class Waypoint {
         this.name = name;
     }
 
-    /** The name as the waypoint UIs show it, marked once the gate's bell is gone. */
+    /** With a mark once the gate's bell is gone. */
     public String displayName() {
         return stale ? I18n.get("gui.creraces.waypoint.gone", name) : name;
     }
@@ -79,10 +75,7 @@ public class Waypoint {
         this.color = color;
     }
 
-    /**
-     * True once the block at {@link #pos()} has been seen loaded and is no longer a torii bell.
-     * Kept across sessions until a bell is seen there again.
-     */
+    /** True if the bell was gone the last time the block at {@link #pos()} was loaded. */
     public boolean isStale() {
         return stale;
     }
@@ -91,7 +84,7 @@ public class Waypoint {
         this.stale = stale;
     }
 
-    /** Whether this entry refers to the same gate a newly discovered one would (same dimension + block). */
+    /** Same dimension and position. */
     public boolean sameGate(String dimension, BlockPos pos) {
         return this.dimension.equals(dimension) && this.pos.equals(pos);
     }

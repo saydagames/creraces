@@ -1,0 +1,28 @@
+{
+    "creraces:name": "ability.creraces.coin_shield.name",
+    "creraces:description": "ability.creraces.coin_shield.description",
+    "creraces:type": "active",
+    "creraces:cooldown": 100,
+    "creraces:icon": "creraces:textures/item/penny.png",
+    "creraces:race": ["creraces:goblin"],
+    "creraces:actions": [
+        {
+            "type": "creraces:modify_value",
+            "resource": "coins",
+            "operation": "add",
+            "value": -10,
+            "fail_if_insufficient": true
+        },
+        { "type": "creraces:play_sound", "sound": "creraces:coin_pickup_1" },
+        {
+            "type": "creraces:apply_effect",
+            "effects": [
+                { "effect": "minecraft:absorption", "duration": 60, "amplifier": 0 },
+                { "effect": "minecraft:resistance", "duration": 300, "amplifier": 0 }
+            ]
+        },
+        { "type": "creraces:message", "text": "msg.creraces.goblin.coins_spent", "actionbar": true }
+    ],
+    "creraces:condition": { "type": "creraces:compare", "value": "resource:coins", "operator": ">=", "to": 10 },
+    "creraces:condition_fail_message": "msg.creraces.goblin.not_enough_coins"
+}

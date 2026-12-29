@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Map;
 
-/** Exposes AxeItem.STRIPPABLES so modded logs can register their stripped-block conversion. */
+/** For registering stripped logs. */
 @Mixin(AxeItem.class)
 public interface AxeItemAccessor {
     @Accessor("STRIPPABLES")

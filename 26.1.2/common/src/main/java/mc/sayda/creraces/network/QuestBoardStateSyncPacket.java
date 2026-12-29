@@ -1,0 +1,68 @@
+package mc.sayda.creraces.network;
+
+import dev.architectury.networking.NetworkManager;
+import dev.architectury.utils.Env;
+import dev.architectury.utils.EnvExecutor;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.quest.QuestBoardOffers;
+import mc.sayda.creraces.world.inventory.QuestBoardMenu;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Supplier;
+
+/**
+ * S2C: which slots of the open Quest Board are taken or locked. Sent when it opens and when a quest
+ * is taken or abandoned.
+ */
+public class QuestBoardStateSyncPacket {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CreRaces.MODID, "quest_board_state_sync");
+
+    private final boolean[] taken;
+    private final boolean[] locked;
+
+    public QuestBoardStateSyncPacket(boolean[] taken, boolean[] locked) {
+        this.taken = taken;
+        this.locked = locked;
+    }
+
+    public QuestBoardStateSyncPacket(FriendlyByteBuf buf) {
+        int size = buf.readVarInt();
+        this.taken = new boolean[size];
+        for (int i = 0; i < size; i++) taken[i] = buf.readBoolean();
+        this.locked = new boolean[size];
+        for (int i = 0; i < size; i++) locked[i] = buf.readBoolean();
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeVarInt(taken.length);
+        for (boolean b : taken) buf.writeBoolean(b);
+        for (boolean b : locked) buf.writeBoolean(b);
+    }
+
+    public void handle(Supplier<NetworkManager.PacketContext> ctx) {
+        ctx.get().queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> {
+            LocalPlayer player = Minecraft.getInstance().player;
+            if (player != null && player.containerMenu instanceof QuestBoardMenu menu) {
+                menu.applyTakenSync(this.taken);
+                menu.applyLockedSync(this.locked);
+            }
+        }));
+    }
+
+    /** Sends the taken and locked slots if the player has a Quest Board open. */
+    public static void resyncIfOpen(ServerPlayer player) {
+        if (player.containerMenu instanceof QuestBoardMenu menu) {
+            List<Identifier> ids = new ArrayList<>();
+            for (int i = 0; i < menu.getSlotCount(); i++) ids.add(menu.getQuestId(i));
+            boolean[] taken = QuestBoardOffers.computeTaken(player, ids);
+            boolean[] locked = QuestBoardOffers.computeLocked(player, ids);
+            BoundaryHandler.sendQuestBoardSync(player, new QuestBoardStateSyncPacket(taken, locked));
+        }
+    }
+}

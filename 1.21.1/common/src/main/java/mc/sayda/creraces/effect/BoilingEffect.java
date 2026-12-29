@@ -8,7 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
 
-/** Damages once a second while the target is in water, scaled by the source's Ability Power. */
+/** Damages every second in water. Scales with the source's Ability Power. */
 public class BoilingEffect extends MobEffect implements SourceTrackedEffect {
     private static final float BASE_DAMAGE = 1.0f;
 

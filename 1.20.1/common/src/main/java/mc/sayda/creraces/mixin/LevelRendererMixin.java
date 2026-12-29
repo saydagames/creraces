@@ -5,7 +5,12 @@ import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
 import com.mojang.blaze3d.vertex.BufferBuilder;
 import com.mojang.blaze3d.vertex.PoseStack;
 import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.client.ChalkGuide;
+import mc.sayda.creraces.client.ChalkInput;
+import mc.sayda.creraces.client.GestureInput;
+import mc.sayda.creraces.client.PhasingView;
 import mc.sayda.creraces.client.render.BeamRenderer;
+import mc.sayda.creraces.client.render.LightRebuilds;
 import mc.sayda.creraces.client.render.SpiritRealmRenderer;
 import mc.sayda.creraces.client.render.TetherRenderer;
 import mc.sayda.creraces.client.render.WaypointRenderer;
@@ -27,10 +32,11 @@ import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Spirit realm sky (black sky, permanent stars, SpiritRealmRenderer's moons in place of the vanilla
- * sun and moon), the overworld spirit moon texture, and the world-space overlay renderers.
+ * The spirit realm's sky, the overworld's spirit moon, our own world renderers, and light updates
+ * for mini and large blocks (LightRebuilds).
  */
 @Mixin(LevelRenderer.class)
 public class LevelRendererMixin {
@@ -47,7 +53,7 @@ public class LevelRendererMixin {
     private PoseStack creraces$currentPoseStack;
     @Unique
     private float creraces$currentDelta;
-    // Set when the texture redirect swallows the sun/moon texture, so the next draw is replaced too.
+    // True after the sun's or moon's texture was skipped, to replace its draw call too
     @Unique
     private boolean creraces$moonPass;
     @Unique
@@ -56,8 +62,7 @@ public class LevelRendererMixin {
     @Inject(method = "renderSky", at = @At("HEAD"))
     private void creraces$storeLocals(PoseStack poseStack, Matrix4f projectionMatrix, float partialTick,
             Camera camera, boolean isFoggy, Runnable skyFogSetup, CallbackInfo ci) {
-        // Snapshot the camera pose instead of keeping vanilla's mutable PoseStack: vanilla pushes its
-        // sun/moon rotation onto it further down, and SpiritRealmRenderer applies that rotation itself.
+        // A copy, since vanilla rotates its own for the sun and moon, which SpiritRealmRenderer does as well
         PoseStack snapshot = new PoseStack();
         snapshot.mulPoseMatrix(poseStack.last().pose());
         this.creraces$currentPoseStack = snapshot;
@@ -66,11 +71,11 @@ public class LevelRendererMixin {
         this.creraces$sunPass = false;
     }
 
-    // The sky hooks wrap vanilla's calls rather than replace them, so other mods hooking the same calls still work.
+    // Wrapped, not redirected, to work with other mods
     @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lcom/mojang/blaze3d/systems/RenderSystem;setShaderTexture(ILnet/minecraft/resources/ResourceLocation;)V"))
     private void creraces$overrideCelestialTexture(int unit, ResourceLocation location, Operation<Void> original) {
         if (creraces$viewerInSpiritRealm()) {
-            // Skip vanilla's sun and moon; creraces$hijackCelestialDraw draws ours instead.
+            // creraces$hijackCelestialDraw draws ours instead
             if (location.getPath().contains("moon")) {
                 this.creraces$moonPass = true;
                 return;
@@ -108,7 +113,8 @@ public class LevelRendererMixin {
         return creraces$viewerInSpiritRealm() ? Vec3.ZERO : original.call(level, pos, partialTick);
     }
 
-    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE", target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"))
+    @WrapOperation(method = "renderSky", at = @At(value = "INVOKE",
+            target = "Lnet/minecraft/client/multiplayer/ClientLevel;getStarBrightness(F)F"))
     private float creraces$spiritStarBrightness(ClientLevel level, float partialTick, Operation<Float> original) {
         return creraces$viewerInSpiritRealm() ? 1.0f : original.call(level, partialTick);
     }
@@ -119,19 +125,30 @@ public class LevelRendererMixin {
                 && DataUtils.getVariables(this.minecraft.player).map(vars -> vars.isInSpiritRealm()).orElse(false);
     }
 
-    /**
-     * Beams and tethers go in right after entities, before the first endLastBatch flushes them, so
-     * they share the world's buffers and get its depth test, fog and translucency.
-     */
+    // Update some of the blocks waiting for light
+    @Inject(method = "renderLevel(Lcom/mojang/blaze3d/vertex/PoseStack;FJZLnet/minecraft/client/Camera;Lnet/minecraft/client/renderer/GameRenderer;Lnet/minecraft/client/renderer/LightTexture;Lorg/joml/Matrix4f;)V",
+            at = @At("HEAD"))
+    private void creraces$rebuildForLight(PoseStack poseStack, float partialTick, long frameNanos,
+            boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer, LightTexture lightTexture,
+            Matrix4f projectionMatrix, CallbackInfo ci) {
+        LightRebuilds.frameStarted(camera.getPosition());
+    }
+
+    /** After the entities and before the first endLastBatch, for depth, fog and translucency. */
     @Inject(method = "renderLevel", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/client/renderer/MultiBufferSource$BufferSource;endLastBatch()V", ordinal = 0))
     private void creraces$renderBeams(PoseStack poseStack, float partialTick, long frameNanos,
             boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
             LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci) {
         if (this.minecraft.level != null) {
-            // poseStack's top is the camera rotation entities were drawn with.
-            BeamRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick, this.minecraft.level);
-            TetherRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick, this.minecraft.level);
+            // Has the camera's rotation, same as for entities
+            BeamRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick,
+                    this.minecraft.level);
+            TetherRenderer.render(poseStack, this.renderBuffers.bufferSource(), camera, partialTick,
+                    this.minecraft.level);
+            ChalkInput.render(poseStack, this.renderBuffers.bufferSource(), camera);
+            ChalkGuide.render(poseStack, this.renderBuffers.bufferSource(), camera);
+            GestureInput.follow(this.minecraft);
         }
     }
 
@@ -139,8 +156,15 @@ public class LevelRendererMixin {
     private void creraces$captureMatrices(PoseStack poseStack, float partialTick, long frameNanos,
             boolean renderBlockOutline, Camera camera, GameRenderer gameRenderer,
             LightTexture lightTexture, Matrix4f projectionMatrix, CallbackInfo ci) {
-        // Every push onto poseStack within renderLevel is matched by a pop, so by TAIL its top
-        // matrix is back to the world-to-view transform renderLevel started with.
+        // Everything pushed was popped by now, so this is the camera's transform again
         WaypointRenderer.captureMatrices(poseStack.last().pose(), projectionMatrix);
+    }
+
+    // Hides the sky while phasing, like blindness does
+    @Inject(method = "doesMobEffectBlockSky", at = @At("HEAD"), cancellable = true)
+    private void creraces$hideSkyInPhasingFog(Camera camera, CallbackInfoReturnable<Boolean> cir) {
+        if (PhasingView.fogDistance(camera.getEntity()) > 0) {
+            cir.setReturnValue(true);
+        }
     }
 }

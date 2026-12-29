@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.harvest",
+    "target": "area",
+    "actions": [{ "type": "creraces:harvest" }]
+}

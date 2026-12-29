@@ -8,10 +8,10 @@
   ],
   "key": {
     "P": {
-      "item": "creraces:veil_willow_planks"
+      "tag": "minecraft:planks"
     },
     "S": {
-      "item": "creraces:veil_willow_slab"
+      "tag": "minecraft:wooden_slabs"
     },
     "I": {
       "item": "minecraft:stick"

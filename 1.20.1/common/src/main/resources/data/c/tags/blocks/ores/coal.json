@@ -1,0 +1,14 @@
+{
+  "values": [
+    {
+      "id": "#forge:ores/coal",
+      "required": false
+    },
+    {
+      "id": "#c:coal_ores",
+      "required": false
+    },
+    "minecraft:coal_ore",
+    "minecraft:deepslate_coal_ore"
+  ]
+}

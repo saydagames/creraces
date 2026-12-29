@@ -1,0 +1,272 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.phantom.name",
+    "creraces:description": "Phantoms can slip out of their bodies to walk through walls unseen, though it makes them hungry. Sunlight sets them alight and their bodies are frail.",
+    "creraces:icon": "minecraft:phantom_membrane",
+    "creraces:portrait": "minecraft:phantom_membrane",
+    "creraces:difficulty": 3,
+    "creraces:index": 1302,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "creraces:starting_abilities": [
+        "origins:phantomize"
+    ],
+    "phantomize": [
+        {
+            "id": "origins:phantomize/0",
+            "type": "creraces:on_select",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "origins:phantomize",
+                    "value": 1,
+                    "persistent": true
+                }
+            ]
+        },
+        {
+            "id": "origins:phantomize/1",
+            "type": "creraces:on_tick",
+            "interval": 5,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:compare",
+                        "value": "state:origins:phantomize",
+                        "operator": "==",
+                        "to": 1
+                    },
+                    {
+                        "type": "creraces:compare",
+                        "value": "resource:food",
+                        "operator": "<=",
+                        "to": 6
+                    }
+                ]
+            },
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "origins:phantomize",
+                    "value": 0,
+                    "persistent": true
+                }
+            ]
+        },
+        {
+            "id": "origins:phantomize/2",
+            "type": "creraces:on_respawn",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "origins:phantomize",
+                    "value": 1,
+                    "persistent": true
+                }
+            ]
+        }
+    ],
+    "translucent": [
+        {
+            "id": "origins:translucent/0",
+            "type": "creraces:addon",
+            "addon": "opaque_body"
+        },
+        {
+            "id": "origins:translucent/1",
+            "type": "creraces:tint",
+            "addon": "chest",
+            "tint": "addon:opaque_body"
+        }
+    ],
+    "phasing": [
+        {
+            "id": "origins:phasing/0",
+            "type": "creraces:passives",
+            "creraces:phasing": {
+                "blocks": [
+                    "minecraft:barrier",
+                    "minecraft:bedrock",
+                    "minecraft:crying_obsidian",
+                    "minecraft:obsidian"
+                ],
+                "blacklist": true,
+                "phase_down": {
+                    "type": "creraces:and",
+                    "conditions": [
+                        {
+                            "type": "creraces:sneaking",
+                            "entity": "self"
+                        },
+                        {
+                            "type": "creraces:on_ground",
+                            "entity": "self"
+                        }
+                    ]
+                },
+                "view_distance": 10
+            },
+            "condition": {
+                "type": "creraces:compare",
+                "value": "state:origins:phantomize",
+                "operator": "==",
+                "to": 1
+            }
+        }
+    ],
+    "invisibility": [
+        {
+            "id": "origins:invisibility/0",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:invisibility",
+            "amplifier": 0,
+            "visible": false,
+            "show_icon": false,
+            "condition": {
+                "type": "creraces:compare",
+                "value": "state:origins:phantomize",
+                "operator": "==",
+                "to": 1
+            }
+        }
+    ],
+    "burn_in_daylight": [
+        {
+            "id": "origins:burn_in_daylight/0",
+            "type": "creraces:on_tick",
+            "interval": 20,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:in_sunlight",
+                        "entity": "self"
+                    },
+                    {
+                        "type": "creraces:not",
+                        "condition": {
+                            "type": "creraces:has_effect",
+                            "effect": "minecraft:invisibility",
+                            "entity": "self"
+                        }
+                    }
+                ]
+            },
+            "actions": [
+                {
+                    "type": "creraces:set_on_fire",
+                    "duration": 120,
+                    "entity": "self"
+                }
+            ]
+        }
+    ],
+    "hunger_over_time": [
+        {
+            "id": "origins:hunger_over_time/0",
+            "type": "creraces:on_tick",
+            "interval": 20,
+            "condition": {
+                "type": "creraces:compare",
+                "value": "state:origins:phantomize",
+                "operator": "==",
+                "to": 1
+            },
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "resource": "exhaustion",
+                    "operation": "add",
+                    "value": 0.812,
+                    "entity": "self"
+                }
+            ]
+        }
+    ],
+    "fragile": [
+        {
+            "id": "origins:fragile/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -6,
+            "operation": "add_value"
+        }
+    ],
+    "phantomize_overlay": [
+        {
+            "id": "origins:phantomize_overlay/0",
+            "type": "creraces:screen_overlay",
+            "color": "#336633",
+            "strength": 0.25,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:compare",
+                        "value": "state:origins:phantomize",
+                        "operator": "==",
+                        "to": 1
+                    },
+                    {
+                        "type": "creraces:compare",
+                        "value": "resource:food",
+                        "operator": ">",
+                        "to": 10
+                    }
+                ]
+            }
+        },
+        {
+            "id": "origins:phantomize_overlay/1",
+            "type": "creraces:screen_overlay",
+            "color": "#4D4D33",
+            "strength": 0.25,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:compare",
+                        "value": "state:origins:phantomize",
+                        "operator": "==",
+                        "to": 1
+                    },
+                    {
+                        "type": "creraces:compare",
+                        "value": "resource:food",
+                        "operator": "<=",
+                        "to": 10
+                    },
+                    {
+                        "type": "creraces:compare",
+                        "value": "resource:food",
+                        "operator": ">",
+                        "to": 8
+                    }
+                ]
+            }
+        },
+        {
+            "id": "origins:phantomize_overlay/2",
+            "type": "creraces:screen_overlay",
+            "color": "#663333",
+            "strength": 0.25,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:compare",
+                        "value": "state:origins:phantomize",
+                        "operator": "==",
+                        "to": 1
+                    },
+                    {
+                        "type": "creraces:compare",
+                        "value": "resource:food",
+                        "operator": "<=",
+                        "to": 8
+                    }
+                ]
+            }
+        }
+    ]
+}

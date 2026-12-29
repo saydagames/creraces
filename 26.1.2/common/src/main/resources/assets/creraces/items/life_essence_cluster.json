@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/life_essence_cluster",
+    "tints": [
+      {
+        "type": "creraces:essence",
+        "essence": "life"
+      }
+    ]
+  }
+}

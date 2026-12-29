@@ -1,0 +1,60 @@
+package mc.sayda.creraces.faith;
+
+import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.engine.WorldState;
+import mc.sayda.creraces.race.RaceFaith;
+import mc.sayda.creraces.race.RaceRoster;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ServerPlayer;
+
+/**
+ * Faith for races with creraces:faith. Believers and visitors give devotion, counted in prayers,
+ * which the race's prayer_value turns into faith.
+ */
+public final class Faith {
+    private Faith() {
+    }
+
+    /** Turns {@code devotion} into faith and returns how much. */
+    public static double kanakoGatherFaith(ServerPlayer owner, double devotion) {
+        RaceFaith raceFaith = RaceFaith.of(owner);
+        IPlayerVariables vars = DataUtils.getVariables(owner).orElse(null);
+        if (raceFaith == null || vars == null || devotion <= 0) {
+            return 0;
+        }
+        double gained = devotion * raceFaith.prayerValue().evaluate(owner);
+        vars.setFaith(Math.max(0, vars.getFaith() + gained));
+        return gained;
+    }
+
+    /** Runs once a second. Adds devotion from while the player was offline and saves their faith for the rank. */
+    public static void upkeep(ServerPlayer player, IPlayerVariables vars) {
+        if (RaceFaith.of(player) == null) {
+            return;
+        }
+        FaithLedger ledger = FaithLedger.get(player.level().getServer());
+        double held = ledger.takeHeldDevotion(player.getUUID());
+        if (held > 0) {
+            kanakoGatherFaith(player, held);
+        }
+        ledger.record(player.getUUID(), vars.getFaith(), today(player.level().getServer()));
+    }
+
+    /** From 1 for the most faith in their race, 0 if it has none. */
+    public static int rank(ServerPlayer player) {
+        IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
+        if (vars == null || RaceFaith.of(player) == null) {
+            return 0;
+        }
+        MinecraftServer server = player.level().getServer();
+        return FaithLedger.get(server).rank(player.getUUID(), vars.getFaith(), vars.getRace(),
+                RaceRoster.get(server), today(server), CreRacesConfig.FAITH_RANK_INACTIVE_DAYS.get());
+    }
+
+    /** From the overworld, to be the same in every dimension. */
+    public static long today(MinecraftServer server) {
+        return WorldState.currentDay(server.overworld());
+    }
+}

@@ -1,0 +1,61 @@
+package mc.sayda.creraces.network;
+
+import dev.architectury.networking.NetworkManager;
+import dev.architectury.utils.Env;
+import dev.architectury.utils.EnvExecutor;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.client.screen.ClanManagementScreen;
+import mc.sayda.creraces.territory.ClanData;
+import mc.sayda.creraces.territory.DiplomacyStatus;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.Map;
+import java.util.function.Supplier;
+
+/** S2C: the clan of the player's race, for ClanManagementScreen. */
+@SuppressWarnings("null")
+public class ClanUpdatePacket {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CreRaces.MODID, "clan_update");
+
+    private static final int MAX_RELATIONS = 256;
+
+    public final Identifier raceId;
+    public final Map<Identifier, DiplomacyStatus> relations;
+
+    public ClanUpdatePacket(Identifier raceId, Map<Identifier, DiplomacyStatus> relations) {
+        this.raceId = raceId;
+        this.relations = Collections.unmodifiableMap(relations);
+    }
+
+    public ClanUpdatePacket(FriendlyByteBuf buf) {
+        this.raceId = buf.readIdentifier();
+        int size = buf.readVarInt();
+        if (size < 0 || size > MAX_RELATIONS) throw new IllegalStateException("Oversized clan update: " + size);
+        Map<Identifier, DiplomacyStatus> map = new HashMap<>(size);
+        for (int i = 0; i < size; i++) {
+            map.put(buf.readIdentifier(), buf.readEnum(DiplomacyStatus.class));
+        }
+        this.relations = Collections.unmodifiableMap(map);
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeIdentifier(raceId);
+        buf.writeVarInt(relations.size());
+        for (Map.Entry<Identifier, DiplomacyStatus> e : relations.entrySet()) {
+            buf.writeIdentifier(e.getKey());
+            buf.writeEnum(e.getValue());
+        }
+    }
+
+    public static ClanUpdatePacket from(ClanData clan) {
+        return new ClanUpdatePacket(clan.getRaceId(), new HashMap<>(clan.getRelations()));
+    }
+
+    public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
+        var context = contextSupplier.get();
+        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> ClanManagementScreen.update(this)));
+    }
+}

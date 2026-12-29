@@ -1,0 +1,10 @@
+{
+  "area": "creraces:projectile",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "air" },
+    { "q":  1, "r":  0, "essence": "air" },
+    { "q":  2, "r":  0, "essence": "air" },
+    { "q":  3, "r":  0, "essence": "air" },
+    { "q":  4, "r":  0, "essence": "fire" }
+  ]
+}

@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.gather",
+    "target": "area",
+    "actions": [{ "type": "creraces:collect_items" }]
+}

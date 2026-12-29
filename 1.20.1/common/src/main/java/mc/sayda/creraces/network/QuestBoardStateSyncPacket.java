@@ -17,8 +17,8 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * S2C: pushed right after a Take/Abandon so an open Quest Board GUI updates its grayed-out
- * slots immediately, without needing a full menu reopen.
+ * S2C: which slots of the open Quest Board are taken or locked. Sent when it opens and when a quest
+ * is taken or abandoned.
  */
 public class QuestBoardStateSyncPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "quest_board_state_sync");
@@ -55,7 +55,7 @@ public class QuestBoardStateSyncPacket {
         }));
     }
 
-    /** If the player currently has a Quest Board GUI open, resyncs its taken[]/locked[] state. */
+    /** Sends the taken and locked slots if the player has a Quest Board open. */
     public static void resyncIfOpen(ServerPlayer player) {
         if (player.containerMenu instanceof QuestBoardMenu menu) {
             List<ResourceLocation> ids = new ArrayList<>();

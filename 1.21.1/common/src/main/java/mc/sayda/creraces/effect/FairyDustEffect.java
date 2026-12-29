@@ -2,33 +2,25 @@ package mc.sayda.creraces.effect;
 
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.registry.ModMobEffects;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
-import virtuoel.pehkui.api.ScaleData;
-import virtuoel.pehkui.api.ScaleTypes;
 
-/** Doubles the player's Pehkui flight scale outside the fairy realm. Washed off by water or Soggy. */
+import java.util.function.Consumer;
+
+/** Raises flight speed to twice that of a normal player (see PaceCompensation). Ends in water or with Soggy. */
 public class FairyDustEffect extends MobEffect {
-
-    private static final ResourceLocation FAIRY_REALM = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
-            "fairy_realm");
-
     public FairyDustEffect() {
         super(MobEffectCategory.BENEFICIAL, 0xCD88D6);
     }
 
     @Override
     public boolean applyEffectTick(LivingEntity entity, int amplifier) {
-        if (!(entity instanceof ServerPlayer player)) return true;
-        if (player.isInWater() || player.hasEffect(ModMobEffects.SOGGY)) {
-            player.removeEffect(ModMobEffects.FAIRY_DUST_EFFECT);
+        if (entity.isInWater() || entity.hasEffect(ModMobEffects.SOGGY)) {
+            entity.removeEffect(ModMobEffects.FAIRY_DUST_EFFECT);
             return true;
         }
-        if (player.level().dimension().location().equals(FAIRY_REALM)) return true;
-        setFlightScale(player, 2.0f);
+        compensate(entity, PaceCompensation::boostFlight);
         return true;
     }
 
@@ -37,21 +29,21 @@ public class FairyDustEffect extends MobEffect {
         return true;
     }
 
-    /** Undoes the boost. LivingEntityMixin calls this when the effect ends or is removed. */
-    public static void resetFlightScale(LivingEntity entity) {
-        if (entity instanceof ServerPlayer player)
-            setFlightScale(player, 1.0f);
+    /** Called by LivingEntityMixin when the effect ends. */
+    public static void reset(LivingEntity entity) {
+        compensate(entity, PaceCompensation::resetFlight);
     }
 
-    private static void setFlightScale(ServerPlayer player, float scale) {
+    private static void compensate(LivingEntity entity, Consumer<LivingEntity> change) {
+        if (entity.level().isClientSide()) {
+            return;
+        }
         try {
-            ScaleData data = ScaleTypes.FLIGHT.getScaleData(player);
-            data.setScale(scale);
-            data.setTargetScale(scale);
+            change.accept(entity);
         } catch (NoClassDefFoundError pehkuiMissing) {
-            // Pehkui is optional; without it fairy dust simply has no flight boost.
+            // No Pehkui, so nobody is small
         } catch (Exception e) {
-            CreRaces.LOGGER.debug("Pehkui scale error: {}", e.getMessage());
+            CreRaces.LOGGER.debug("Could not change {}'s pace: {}", entity.getName().getString(), e.getMessage());
         }
     }
 }

@@ -19,7 +19,7 @@ import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Keeps fetched documentation on disk between sessions. */
+/** Saves fetched documentation on disk. */
 public class DocCache {
     private static final Gson GSON = new GsonBuilder().setPrettyPrinting().create();
     private static final Map<ResourceLocation, String> CACHE = new ConcurrentHashMap<>();
@@ -35,7 +35,7 @@ public class DocCache {
             @Override
             public void run() {
                 if (isDirty) {
-                    // Cleared before saving so a store() that lands mid-save is picked up next round.
+                    // Before saving, so changes made during it are saved next time
                     isDirty = false;
                     save();
                 }
@@ -77,7 +77,7 @@ public class DocCache {
                 }
             }
         } catch (IOException | RuntimeException e) {
-            // A corrupt cache file only costs a re-fetch; it must not stop the mod from loading.
+            // Without the cache it's just fetched again
             CreRaces.LOGGER.error("Failed to load doc cache: {}", e.getMessage());
         }
     }

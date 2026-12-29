@@ -14,8 +14,8 @@ public class MixinConfigPlugin implements IMixinConfigPlugin {
             Class.forName("com.llamalad7.mixinextras.MixinExtrasBootstrap")
                     .getMethod("init")
                     .invoke(null);
-        } catch (Throwable e) {
-            // MixinExtras is missing or already initialised by another mod; nothing to do either way.
+        } catch (Throwable ignored) {
+            // No MixinExtras, nothing to do
         }
     }
 
@@ -31,7 +31,6 @@ public class MixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public void acceptTargets(Set<String> myTargets, Set<String> otherTargets) {
-
     }
 
     @Override
@@ -41,11 +40,9 @@ public class MixinConfigPlugin implements IMixinConfigPlugin {
 
     @Override
     public void preApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-
     }
 
     @Override
     public void postApply(String targetClassName, ClassNode targetClass, String mixinClassName, IMixinInfo mixinInfo) {
-
     }
 }

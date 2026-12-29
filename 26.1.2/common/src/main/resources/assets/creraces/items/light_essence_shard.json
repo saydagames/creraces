@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/light_essence_shard",
+    "tints": [
+      {
+        "type": "creraces:essence",
+        "essence": "light"
+      }
+    ]
+  }
+}

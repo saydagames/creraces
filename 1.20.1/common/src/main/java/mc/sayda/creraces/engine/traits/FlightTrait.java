@@ -6,6 +6,7 @@ import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.engine.ActionRegistry;
+import mc.sayda.creraces.engine.IdRef;
 import mc.sayda.creraces.engine.Resources;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.TraitRegistry;
@@ -24,24 +25,20 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * Lets the player fly while "condition" holds, no "blocked_by_effects" effect is active and the
- * "resource" (if any) can pay "drain_rate" per tick of flight, or "hover_drain_rate" once they
- * have held still for a quarter second (turning doesn't count as moving). "force_fly" keeps them
- * airborne. When flight fails, "on_fail" runs once and the optional "exhaustion_cooldown" (a
- * cooldown id) is set to "exhaustion_duration" ticks, which the condition can then wait on.
+ * Lets the player fly while "condition" holds. Uses "resource" at "drain_rate" per tick, or
+ * "hover_drain_rate" while staying still. Effects in "blocked_by_effects" stop it. When it fails
+ * "on_fail" runs once, and "exhaustion_cooldown" is set to "exhaustion_duration" for the condition
+ * to check. "force_fly" keeps the player in the air.
  */
 @SuppressWarnings("null")
 public class FlightTrait implements TraitRegistry.RaceTrait {
-    /**
-     * Ticks a player must hold still before flight counts as hovering. The server only learns of
-     * movement from the client's packets, and the odd tick passes without one.
-     */
+    /** In ticks. Movement packets can skip a tick, so it can't be 1. */
     private static final int HOVER_DELAY = 5;
 
     private record Motion(Vec3 position, int stillTicks) {
     }
 
-    // Set once flight fails, so on_fail and the exhaustion cooldown fire once per failure, not every tick.
+    // Set when flight fails, to only run on_fail once
     private final ResourceLocation failStateId;
     @Nullable
     private final Resources.Resource resource;
@@ -49,9 +46,8 @@ public class FlightTrait implements TraitRegistry.RaceTrait {
     @Nullable
     private final ScalingValue hoverDrainRate;
     /**
-     * Where each player was on this trait's last tick and how long they have stayed there. Weak keys
-     * compare by identity: entities otherwise compare by id, which a singleplayer client shares with
-     * the server's copy of the same player, and both sides tick this same trait.
+     * Each player's last position and how long they've been there. Weak keys compare by identity,
+     * which keeps client and server players apart in singleplayer.
      */
     private final Map<Player, Motion> motions = new MapMaker().weakKeys().makeMap();
     private final boolean forceFly;
@@ -68,16 +64,17 @@ public class FlightTrait implements TraitRegistry.RaceTrait {
         String resourceName = GsonHelper.getNullableString(json, "resource", null);
         this.resource = resourceName != null ? Resources.get(resourceName) : null;
         if (resourceName != null && resource == null) {
-            throw new IllegalArgumentException("unknown resource '" + resourceName + "'; known: " + Resources.knownNames());
+            throw new IllegalArgumentException("unknown resource '" + resourceName + "'; known: "
+                    + Resources.knownNames());
         }
         this.drainRate = ScalingValue.fromJson(json, "drain_rate", 0.0);
-        this.hoverDrainRate = json.has("hover_drain_rate") ? ScalingValue.fromJson(json, "hover_drain_rate", 0.0) : null;
+        this.hoverDrainRate = json.has("hover_drain_rate") ? ScalingValue.fromJson(json, "hover_drain_rate", 0.0)
+                : null;
         this.forceFly = GsonHelper.getAsBoolean(json, "force_fly", false);
         this.blockingEffects = parseBlockingEffects(json);
         this.condition = ConditionRegistry.optional(json, "condition");
         String cooldown = GsonHelper.getNullableString(json, "exhaustion_cooldown", null);
-        this.exhaustionCooldownId = cooldown != null
-                ? ResourceLocation.tryParse(cooldown.contains(":") ? cooldown : CreRaces.MODID + ":" + cooldown) : null;
+        this.exhaustionCooldownId = cooldown != null ? IdRef.parse(cooldown) : null;
         this.exhaustionDuration = ScalingValue.fromJson(json, "exhaustion_duration", 0.0);
         this.onFail = ActionRegistry.listFromJson(json, "on_fail");
     }
@@ -115,7 +112,7 @@ public class FlightTrait implements TraitRegistry.RaceTrait {
                 player.getAbilities().mayfly = false;
                 player.getAbilities().flying = false;
 
-                // With the condition met, flight can only have failed on the resource or a blocking effect.
+                // The condition holds, so it's the resource or a blocking effect
                 boolean alreadyFailed = vars.getPersistentState(failStateId) > 0;
                 if (conditionMet && !alreadyFailed) {
                     vars.setPersistentState(failStateId, 1.0);
@@ -125,7 +122,7 @@ public class FlightTrait implements TraitRegistry.RaceTrait {
                     ActionRegistry.runChain(onFail, player, null, null, null);
                 }
 
-                // Reset the failure flag once the condition clears, so a later re-enable can fail again.
+                // Allow it to fail again
                 if (!conditionMet) {
                     vars.setPersistentState(failStateId, 0.0);
                 }
@@ -155,7 +152,8 @@ public class FlightTrait implements TraitRegistry.RaceTrait {
             ResourceLocation id = ResourceLocation.tryParse(element.getAsString());
             MobEffect effect = id != null ? BuiltInRegistries.MOB_EFFECT.get(id) : null;
             if (effect == null) {
-                throw new IllegalArgumentException("unknown effect '" + element.getAsString() + "' in blocked_by_effects");
+                throw new IllegalArgumentException("unknown effect '" + element.getAsString()
+                        + "' in blocked_by_effects");
             }
             effects.add(effect);
         }

@@ -6,17 +6,17 @@ import mc.sayda.creraces.engine.traits.AquaticMovementTrait;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.RaceRegistry;
-import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.tags.TagKey;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.material.Fluid;
 
 import javax.annotation.Nullable;
 
 /**
- * Water movement driven by race data: neutral buoyancy from the aquatic_movement trait, and the
- * unaffected_by_water/lava passives that let a race walk on the seabed with land physics.
+ * Water movement for races: neutral buoyancy from the aquatic_movement trait, and walking on the
+ * seabed with the unaffected_by_water and unaffected_by_lava passives.
  */
 public class AquaticMovementHandler {
 
@@ -25,7 +25,7 @@ public class AquaticMovementHandler {
             if (player.isPassenger()) return;
             DataUtils.getVariables(player).ifPresent(vars -> {
                 Race race = RaceRegistry.get(vars.getRace());
-                if (race != null) {
+                if (race != null || TraitDispatch.reachesPlayersWithoutRace()) {
                     AquaticMovementTrait aquaticTrait = null;
                     for (RaceTrait trait : TraitDispatch.forPlayer(player)) {
                         if (trait instanceof AquaticMovementTrait at) {
@@ -39,7 +39,7 @@ public class AquaticMovementHandler {
         }
     }
 
-    /** Whether the entity ignores all physics of the given fluid. Mixins treat this as the source of truth. */
+    /** Whether the entity ignores this fluid's physics. */
     public static boolean isUnaffected(LivingEntity entity, TagKey<Fluid> tag) {
         if (entity instanceof Player player) {
             Race.Passives passives = RacePassives.of(player);
@@ -53,14 +53,14 @@ public class AquaticMovementHandler {
         boolean hasTrait = trait != null && trait.isNeutralBuoyancy();
         boolean inWater = player.isInWaterOrBubble();
 
-        // Seabed walkers keep land physics, so buoyancy must not lift them.
+        // Seabed walkers shouldn't float
         boolean walksOnSeabed = isUnaffected(player, FluidTags.WATER) && inWater;
 
         if (hasTrait && inWater && !walksOnSeabed) {
             player.setNoGravity(true);
             player.resetFallDistance();
         } else if (player.isNoGravity()) {
-            // Undo the flag set above once buoyancy no longer applies.
+            // Remove the flag set above
             player.setNoGravity(false);
         }
     }

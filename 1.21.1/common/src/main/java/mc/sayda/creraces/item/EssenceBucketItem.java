@@ -19,7 +19,7 @@ public class EssenceBucketItem extends Item {
         super(properties);
     }
 
-    /** Creates a filled essence bucket carrying the given type, optionally copying display data from a source stack. */
+    /** A bucket of this essence. Can copy the name and lore from another stack. */
     public static ItemStack of(EssenceType type, @Nullable ItemStack copyDisplayFrom) {
         ItemStack stack = new ItemStack(ModItems.ESSENCE_BUCKET.get());
         CompoundTag tag = new CompoundTag();
@@ -31,10 +31,7 @@ public class EssenceBucketItem extends Item {
         return stack;
     }
 
-    /**
-     * Transfers display data (custom name, lore) from one stack to another. Used when emptying
-     * the bucket. Both are data components on 1.20.5+, not a "display" NBT subtag.
-     */
+    /** Copies the custom name and lore. */
     public static void transferDisplay(ItemStack from, ItemStack to) {
         var name = from.get(DataComponents.CUSTOM_NAME);
         if (name != null) {
@@ -53,7 +50,7 @@ public class EssenceBucketItem extends Item {
         try {
             return EssenceType.byId(tag.getString(TAG_ESSENCE));
         } catch (IllegalArgumentException ignored) {
-            // Unrecognised essence id; getName falls back to the plain bucket name.
+            // Unknown essence, getName uses the normal name
             return null;
         }
     }

@@ -1,0 +1,28 @@
+{
+    "name": "spellcraft.creraces.area.line",
+    "preview": "line",
+    "size": { "default": 8, "step": 2, "min": 2, "max": 32 },
+    "origin_height": 1.5,
+    "placement": ["relative"],
+    "geometry": { "position": "$(origin)", "shape": "line", "radius": "$(size)", "width": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "line",
+            "radius": "$(size)",
+            "width": 1,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "line",
+        "length": "$(size)",
+        "spacing": 0.2
+    }
+}

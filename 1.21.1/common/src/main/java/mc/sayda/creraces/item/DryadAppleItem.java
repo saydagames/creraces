@@ -17,30 +17,30 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nonnull;
 
 public class DryadAppleItem extends Item {
-    // Nymph's Call is for nymphs and every race descended from them (dryads, oreads, aurai, naiads).
+    // For nymphs and their sub-races (dryads, oreads, aurai, naiads)
     private static final ResourceLocation NYMPH = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "nymph");
 
     private final Variant variant;
 
     public enum Variant {
-        DEFAULT(4, 2.4f, Rarity.COMMON),
-        GOLDEN(4, 9.6f, Rarity.RARE),
-        ENCHANTED(4, 9.6f, Rarity.EPIC);
+        DEFAULT(4, 0.3F, Rarity.COMMON),
+        GOLDEN(4, 1.2F, Rarity.RARE),
+        ENCHANTED(4, 1.2F, Rarity.EPIC);
 
         final int nutrition;
-        final float saturation;
+        final float saturationModifier;
         final Rarity rarity;
 
-        Variant(int nutrition, float saturation, Rarity rarity) {
+        Variant(int nutrition, float saturationModifier, Rarity rarity) {
             this.nutrition = nutrition;
-            this.saturation = saturation;
+            this.saturationModifier = saturationModifier;
             this.rarity = rarity;
         }
 
         public FoodProperties getFoodProperties() {
             FoodProperties.Builder builder = new FoodProperties.Builder()
                     .nutrition(this.nutrition)
-                    .saturationModifier(this.saturation)
+                    .saturationModifier(this.saturationModifier)
                     .alwaysEdible();
 
             if (this == GOLDEN) {

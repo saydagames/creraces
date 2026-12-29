@@ -15,9 +15,8 @@ import java.util.List;
 import java.util.function.Supplier;
 
 /**
- * S2C: relays shared gates to the recipient as one offer. Parked in WaypointStore's pending-offer
- * list and surfaced as a chat notice; the recipient accepts or declines the whole offer from their
- * waypoint editor.
+ * S2C: gates shared by another player. Kept in WaypointStore until the player accepts or declines
+ * them in the waypoint editor.
  */
 public class WaypointOfferPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "waypoint_offer");

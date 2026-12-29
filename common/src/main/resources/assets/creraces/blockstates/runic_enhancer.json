@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "active=false": { "model": "creraces:block/runic_enhancer" },
+        "active=true": { "model": "creraces:block/runic_enhancer_active" }
+    }
+}

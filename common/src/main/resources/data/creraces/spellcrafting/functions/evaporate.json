@@ -1,0 +1,14 @@
+{
+    "name": "spellcraft.creraces.function.evaporate",
+    "target": "area",
+    "actions": [
+        {
+            "type": "creraces:convert_blocks",
+            "conversions": [
+                { "from": "minecraft:water", "to": "minecraft:air" },
+                { "from": "minecraft:lava", "to": "minecraft:air" },
+                { "from": "minecraft:bubble_column", "to": "minecraft:air" }
+            ]
+        }
+    ]
+}

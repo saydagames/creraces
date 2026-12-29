@@ -1,0 +1,15 @@
+{
+    "creraces:name": "ability.creraces.climbing.name",
+    "creraces:description": "ability.creraces.climbing.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:cobweb",
+    "creraces:persistent": true,
+    "creraces:race": ["creraces:inchling", "origins:arachnid"],
+    "creraces:actions": [
+        {
+            "type": "creraces:toggle_state",
+            "state": "self"
+        }
+    ],
+    "creraces:wiki_page": "Ability:Climbing"
+}

@@ -12,7 +12,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Applies a "scale" (the same shape as a race's creraces:scale) to a player. */
+/** Applies a "scale" to an entity, in the format of creraces:scale. */
 public class ChangeSizeAction implements ActionRegistry.RaceAction {
     private final RaceScale scale;
     private final EntitySelector entity;

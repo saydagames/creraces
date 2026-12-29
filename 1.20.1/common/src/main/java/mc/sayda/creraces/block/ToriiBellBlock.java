@@ -34,13 +34,10 @@ import net.minecraft.world.phys.BlockHitResult;
 import javax.annotation.Nullable;
 
 public class ToriiBellBlock extends BellBlock {
-    /** Players within this radius are carried along on every ring, whether they meant to follow or not. */
+    /** Players this close are carried along when the bell rings. */
     private static final double CARRY_RADIUS = 3.0;
 
-    /**
-     * Weathered log positions that make up a torii frame around the bell, as {along the gate, up}.
-     * The gate may run along either horizontal axis.
-     */
+    /** Where the logs of a torii frame go, as {along the gate, up}. */
     private static final int[][] GATE_LOG_OFFSETS = {
             {3, -2}, {-3, -2},
             {3, 0}, {-3, 0},
@@ -64,7 +61,8 @@ public class ToriiBellBlock extends BellBlock {
 
     @Override
     @Nullable
-    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state, BlockEntityType<T> type) {
+    public <T extends BlockEntity> BlockEntityTicker<T> getTicker(Level level, BlockState state,
+            BlockEntityType<T> type) {
         return createTickerHelper(type, ModBlocks.TORII_BELL_ENTITY.get(),
                 level.isClientSide() ? BellBlockEntity::clientTick : BellBlockEntity::serverTick);
     }
@@ -73,7 +71,7 @@ public class ToriiBellBlock extends BellBlock {
     @SuppressWarnings("null")
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player, InteractionHand hand,
             BlockHitResult hit) {
-        // A click on the frame doesn't ring the bell, so it doesn't work the gate either
+        // Clicks on the frame don't count
         if (!isBellHit(state, hit)) {
             return InteractionResult.PASS;
         }
@@ -87,7 +85,7 @@ public class ToriiBellBlock extends BellBlock {
         return super.use(state, level, pos, player, hand, hit);
     }
 
-    /** Vanilla's private BellBlock.isProperHit: true when the click landed on the bell rather than its frame. */
+    /** Same check as vanilla's private BellBlock.isProperHit. */
     @SuppressWarnings("null")
     private static boolean isBellHit(BlockState state, BlockHitResult hit) {
         Direction side = hit.getDirection();
@@ -103,7 +101,7 @@ public class ToriiBellBlock extends BellBlock {
         };
     }
 
-    /** Runs the bell's effect for this player and returns whether the bell should still ring. */
+    /** Returns whether the bell should still ring. */
     private boolean handleInteraction(Level level, BlockPos pos, Player player) {
         IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
         if (vars == null) {
@@ -128,7 +126,7 @@ public class ToriiBellBlock extends BellBlock {
         return true;
     }
 
-    /** Completes a weathered torii frame around the bell into the full gate structure, if the frame is there. */
+    /** Turns a finished torii frame into the full gate. */
     @SuppressWarnings("null")
     private boolean checkAndPlaceStructure(ServerLevel level, BlockPos pos, Player player) {
         boolean foundNS = hasGateFrame(level, pos, true);
@@ -146,20 +144,18 @@ public class ToriiBellBlock extends BellBlock {
                     BlockPos placePos = foundNS ? new BlockPos(x - 6, y - 3, z - 1) : new BlockPos(x + 1, y - 3, z - 6);
                     Rotation rotation = foundNS ? Rotation.NONE : Rotation.CLOCKWISE_90;
 
-                    // Place the structure first so its air blocks don't erase the bell
+                    // Before the bell, or the structure's air would erase it
                     template.placeInWorld(level, placePos, placePos,
                             new StructurePlaceSettings().setRotation(rotation).setMirror(Mirror.NONE)
                                     .setIgnoreEntities(false),
                             level.random, Block.UPDATE_ALL);
 
-                    // Then swap the weathered bell for a working one
                     BlockState currentState = level.getBlockState(pos);
                     level.setBlock(pos, ModBlocks.TORII_BELL.get().defaultBlockState()
                             .setValue(FACING, currentState.getValue(FACING))
                             .setValue(ATTACHMENT, currentState.getValue(ATTACHMENT)), Block.UPDATE_ALL);
 
-                    // The builder is always a kitsune (gated above); record the gate for them
-                    // immediately instead of waiting for them to walk through it.
+                    // Saves the gate for its builder
                     if (player instanceof ServerPlayer builder) {
                         BoundaryHandler.sendGateBuilt(builder,
                                 new GateBuiltPacket(level.dimension().location().toString(), pos));
@@ -169,7 +165,7 @@ public class ToriiBellBlock extends BellBlock {
                 .orElse(false);
     }
 
-    /** True if the weathered logs of a torii frame surround the bell, with the gate running along X or Z. */
+    /** Whether there is a torii frame around the bell, along X or Z. */
     private static boolean hasGateFrame(ServerLevel level, BlockPos bell, boolean alongX) {
         Block log = ModBlocks.WEATHERED_RED_STRIPPED_OAK_LOG.get();
         for (int[] offset : GATE_LOG_OFFSETS) {

@@ -1,0 +1,4 @@
+{
+    "minecraft:the_nether": ["fire", "earth", "dark", "death", "soul"],
+    "minecraft:the_end": ["void", "arcane", "time", "dark"]
+}

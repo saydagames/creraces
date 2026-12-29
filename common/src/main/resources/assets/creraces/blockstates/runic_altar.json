@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "active=false": { "model": "creraces:block/runic_altar" },
+        "active=true": { "model": "creraces:block/runic_altar_active" }
+    }
+}

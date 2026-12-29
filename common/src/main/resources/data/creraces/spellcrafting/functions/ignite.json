@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.ignite",
+    "timed": true,
+    "actions": [{ "type": "creraces:set_on_fire", "duration": "$(duration_ticks)", "entity": "target" }]
+}

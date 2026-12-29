@@ -24,7 +24,7 @@ public abstract class FairySourceFluid extends WaterlikeFluid {
     @Override
     public Item getBucket() { return ModItems.FAIRY_BUCKET.get(); }
 
-    /** Fabric asks here; Forge and NeoForge ask the fluid type, which reads the same option. */
+    /** For Fabric, Forge asks the fluid type. */
     @Override
     protected boolean canConvertToSource(Level level) { return CreRacesConfig.FAIRY_SOURCE_CONVERSION_ENABLED.get(); }
 

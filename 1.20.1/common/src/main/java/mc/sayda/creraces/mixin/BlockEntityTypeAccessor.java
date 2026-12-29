@@ -8,7 +8,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Set;
 
-/** Exposes BlockEntityType.validBlocks so SIGN/HANGING_SIGN can be extended with modded sign blocks. */
+/** For adding modded signs to SIGN and HANGING_SIGN. */
 @Mixin(BlockEntityType.class)
 public interface BlockEntityTypeAccessor {
     @Accessor("validBlocks")

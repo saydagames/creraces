@@ -20,7 +20,7 @@ public class ModFluids {
     public static final RegistrySupplier<FlowingFluid> FAIRY_SOURCE_FLOWING =
             FLUIDS.register("fairy_source_flowing", FairySourceFluid.Flowing::new);
 
-    // Registry name intentionally diverges from Classic's "blessed_water", see LegacyBlockRemaps.
+    // Classic's "blessed_water", see LegacyBlockRemaps
     public static final RegistrySupplier<FlowingFluid> ETERVEIL =
             FLUIDS.register("eterveil", EterveilFluid.Source::new);
 

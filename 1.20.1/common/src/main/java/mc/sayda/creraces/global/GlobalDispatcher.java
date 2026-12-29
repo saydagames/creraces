@@ -15,10 +15,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 
-/**
- * Entry points from the vanilla/Architectury events IncidentResolver already listens to.
- * Permissive by design: nothing thrown out of a handler reaches the caller.
- */
+/** Called by IncidentResolver's events. Handlers catch their own exceptions, so they can't break the event. */
 public final class GlobalDispatcher {
     private static final int MAX_DEPTH = 8;
     private static final ThreadLocal<Integer> DEPTH = ThreadLocal.withInitial(() -> 0);
@@ -67,8 +64,7 @@ public final class GlobalDispatcher {
 
     private static void dispatch(GlobalTrigger trigger, LivingEntity subject, @Nullable Player killer) {
         List<GlobalHandler> handlers = GlobalRegistry.byTrigger(trigger);
-        // EntityEvent.ADD fires for every entity on every chunk load, so bail before the
-        // depth bookkeeping when nothing listens for this trigger.
+        // Skip the rest if nothing listens, EntityEvent.ADD runs for every entity on chunk load
         if (handlers.isEmpty()) {
             return;
         }
@@ -88,6 +84,7 @@ public final class GlobalDispatcher {
         }
     }
 
+    /** Logs each failure once. */
     static void reportFailure(ResourceLocation handlerId, GlobalTrigger trigger, String actionName, Exception e) {
         String signature = handlerId + "|" + trigger.id() + "|" + actionName + "|" + e.getClass().getSimpleName();
         if (LOGGED_FAILURES.add(signature)) {

@@ -1,0 +1,8 @@
+{
+  "function": "creraces:exchange",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "soul" },
+    { "q":  1, "r":  0, "essence": "void" },
+    { "q":  2, "r":  0, "essence": "soul" }
+  ]
+}

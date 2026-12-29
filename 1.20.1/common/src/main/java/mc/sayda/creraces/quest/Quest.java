@@ -13,8 +13,11 @@ import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
 
 import javax.annotation.Nullable;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
-/** A quest the Quest Board offers, loaded from data/creraces/quests/. */
+/** A quest for the Quest Board, from data/<namespace>/quests/. */
 public class Quest {
     private final ResourceLocation id;
     private final int tier;
@@ -103,22 +106,25 @@ public class Quest {
     }
 
     /**
-     * A quest's win condition. Each concrete type owns its own target matching so new
-     * objective types can be added without changing this interface.
+     * What the player has to do. Each type matches something else (entity, block or item), so there
+     * is no shared method for it.
      */
     public interface Objective {
         int count();
 
-        /** A short verb for GUI display, e.g. "Kill", "Mine", "Collect". */
+        /** E.g. "Kill", "Mine", "Collect". */
         Component verb();
 
-        /** A human-readable name for the target entity/block/item or tag. */
+        /** Name of the entity, block, item or tag. */
         Component targetName();
     }
 
-    /** "minecraft:gold_ingot" -> "Gold Ingot"; "minecraft:zombies" (tag path) -> "Zombies". */
+    /** "minecraft:gold_ingot" -> "Gold Ingot", "minecraft:zombies" -> "Zombies" */
     private static Component prettifyPath(ResourceLocation id) {
-        String[] words = id.getPath().split("_");
+        // Tags are read backwards, c:ores/coal -> "Coal Ores"
+        List<String> folders = new ArrayList<>(List.of(id.getPath().split("/")));
+        Collections.reverse(folders);
+        String[] words = String.join("_", folders).split("_");
         StringBuilder sb = new StringBuilder();
         for (String w : words) {
             if (w.isEmpty()) continue;
@@ -224,7 +230,7 @@ public class Quest {
         }
     }
 
-    /** Parses a "target" string as either a plain id or a #-prefixed tag. */
+    /** An id or a #tag. */
     public static final class TargetRef {
         @Nullable public final ResourceLocation id;
         public final boolean isTag;
@@ -236,8 +242,7 @@ public class Quest {
 
         public static TargetRef parse(String raw) {
             if (raw.startsWith("#")) {
-                ResourceLocation id = ResourceLocation.tryParse(raw.substring(1));
-                return new TargetRef(id, true);
+                return new TargetRef(ResourceLocation.tryParse(raw.substring(1)), true);
             }
             return new TargetRef(ResourceLocation.tryParse(raw), false);
         }

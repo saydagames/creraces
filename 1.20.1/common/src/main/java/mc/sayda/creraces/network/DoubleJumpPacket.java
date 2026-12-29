@@ -15,10 +15,7 @@ import net.minecraft.sounds.SoundSource;
 
 import java.util.function.Supplier;
 
-/**
- * C2S: the client performed a double jump. The server only broadcasts its sound and particles
- * to nearby players; the jump itself already happened client-side.
- */
+/** C2S: a double jump, for its sound and particles. The jump itself is done by the client. */
 @SuppressWarnings("null")
 public class DoubleJumpPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "double_jump");
@@ -39,7 +36,7 @@ public class DoubleJumpPacket {
         context.queue(() -> {
             if (!(context.getPlayer() instanceof ServerPlayer player)) return;
 
-            // Per-player cooldown so a spammed packet can't flood nearby players with effects
+            // Limits how often it can be sent
             CompoundTag data = ((IPersistentDataAccessor) player).creraces$getPersistentData();
             long now = player.level().getGameTime();
             if (now - data.getLong(LAST_JUMP_KEY) < CreRacesConfig.DOUBLE_JUMP_COOLDOWN_TICKS.get()) {
@@ -52,7 +49,7 @@ public class DoubleJumpPacket {
             }
 
             ServerLevel level = player.serverLevel();
-            // Passing the jumper excludes them: they already played the sound locally
+            // Skips the player, who already heard it
             level.playSound(player, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ENDER_DRAGON_FLAP, SoundSource.PLAYERS, 0.5f, 1.5f);
             level.sendParticles(ParticleTypes.CLOUD,

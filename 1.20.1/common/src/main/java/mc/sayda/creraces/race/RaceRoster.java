@@ -11,11 +11,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.UUID;
 
-/**
- * The race of every player who has picked one in this world, so /creraces total can count players
- * who are offline. RaceIncidents.transformPlayer records each change, and the roster is kept with
- * the overworld's saved data.
- */
+/** The race of every player, for /creraces total, which also counts offline ones. Saved with the overworld. */
 public final class RaceRoster extends SavedData {
     private static final String DATA_ID = "creraces_race_roster";
 
@@ -25,7 +21,7 @@ public final class RaceRoster extends SavedData {
         return server.overworld().getDataStorage().computeIfAbsent(RaceRoster::load, RaceRoster::new, DATA_ID);
     }
 
-    /** Records the player's race. RaceRegistry.NONE takes them off the roster. */
+    /** RaceRegistry.NONE removes the player. */
     public void record(UUID player, ResourceLocation race) {
         boolean changed = race.equals(RaceRegistry.NONE)
                 ? races.remove(player) != null
@@ -35,13 +31,13 @@ public final class RaceRoster extends SavedData {
         }
     }
 
-    /** The race recorded for the player, or null when they have none. */
+    /** Null if they have none. */
     @Nullable
     public ResourceLocation raceOf(UUID player) {
         return races.get(player);
     }
 
-    /** How many players have each race. */
+    /** Number of players per race. */
     public Map<ResourceLocation, Integer> counts() {
         Map<ResourceLocation, Integer> counts = new HashMap<>();
         for (ResourceLocation race : races.values()) {
@@ -60,7 +56,7 @@ public final class RaceRoster extends SavedData {
                     roster.races.put(UUID.fromString(key), race);
                 }
             } catch (IllegalArgumentException notAUuid) {
-                // Only this class writes the file, so a bad key means it was edited by hand: skip it.
+                // Skip keys that were edited by hand
             }
         }
         return roster;

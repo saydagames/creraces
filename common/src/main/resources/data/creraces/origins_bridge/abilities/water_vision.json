@@ -1,0 +1,14 @@
+{
+    "creraces:name": "ability.creraces.origins_bridge.water_vision.name",
+    "creraces:description": "Switches your underwater sight on or off: clear water and night vision while submerged.",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:cod",
+    "creraces:race": ["origins:merling"],
+    "creraces:persistent": true,
+    "creraces:actions": [
+        {
+            "type": "creraces:toggle_state",
+            "state": "self"
+        }
+    ]
+}

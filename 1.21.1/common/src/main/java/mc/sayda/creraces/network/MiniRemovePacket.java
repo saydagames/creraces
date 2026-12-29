@@ -2,43 +2,44 @@ package mc.sayda.creraces.network;
 
 import dev.architectury.networking.NetworkManager;
 import mc.sayda.creraces.CreRaces;
-import mc.sayda.creraces.block.entity.MicroBlockEntity;
+import mc.sayda.creraces.block.entity.MiniBlockEntity;
+import mc.sayda.creraces.block.scaled.ScaledMining;
+import mc.sayda.creraces.block.scaled.SlotView;
+import mc.sayda.creraces.config.CreRacesConfig;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.Direction;
 import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
-import net.minecraft.world.level.block.DoorBlock;
-import net.minecraft.world.level.block.JukeboxBlock;
-import net.minecraft.world.level.block.LevelEvent;
 import net.minecraft.world.level.block.state.BlockState;
-import net.minecraft.world.level.block.state.properties.BedPart;
-import net.minecraft.world.level.block.state.properties.BlockStateProperties;
-import net.minecraft.world.level.block.state.properties.DoubleBlockHalf;
-import net.minecraft.world.level.gameevent.GameEvent;
 
+import java.util.ArrayList;
+import java.util.List;
 import java.util.function.Supplier;
 
-/** C2S: removes the mini-block in one slot and hands its item to the player (or drops it). */
+/**
+ * C2S: starts mining a slot, or breaks it. The start is only sent with timed mining, to check the
+ * time (see ScaledMining).
+ */
 @SuppressWarnings("null")
 public class MiniRemovePacket {
-
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "mini_remove");
 
     private final BlockPos hostPos;
     private final int slotX, slotY, slotZ;
+    private final boolean finished;
 
-    public MiniRemovePacket(BlockPos hostPos, int slotX, int slotY, int slotZ) {
+    public MiniRemovePacket(BlockPos hostPos, int slotX, int slotY, int slotZ, boolean finished) {
         this.hostPos = hostPos;
         this.slotX = slotX;
         this.slotY = slotY;
         this.slotZ = slotZ;
+        this.finished = finished;
     }
 
     public MiniRemovePacket(FriendlyByteBuf buf) {
@@ -46,6 +47,7 @@ public class MiniRemovePacket {
         this.slotX = buf.readByte();
         this.slotY = buf.readByte();
         this.slotZ = buf.readByte();
+        this.finished = buf.readBoolean();
     }
 
     public void encode(FriendlyByteBuf buf) {
@@ -53,6 +55,7 @@ public class MiniRemovePacket {
         buf.writeByte(slotX);
         buf.writeByte(slotY);
         buf.writeByte(slotZ);
+        buf.writeBoolean(finished);
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> ctxSupplier) {
@@ -64,58 +67,78 @@ public class MiniRemovePacket {
                 return;
 
             ServerLevel level = serverPlayer.serverLevel();
-            if (!(level.getBlockEntity(hostPos) instanceof MicroBlockEntity micro))
+            if (!(level.getBlockEntity(hostPos) instanceof MiniBlockEntity mini))
                 return;
-
-            BlockState removed = micro.getSlot(slotX, slotY, slotZ);
-            if (removed.isAir())
+            if (!finished) {
+                ScaledMining.started(serverPlayer, hostPos, MiniBlockEntity.toIndex(slotX, slotY, slotZ));
                 return;
-
-            ItemStack drop = new ItemStack(removed.getBlock().asItem());
-            if (!drop.isEmpty() && !serverPlayer.getInventory().add(drop)) {
-                ItemEntity itemEntity = new ItemEntity(level, serverPlayer.getX(), serverPlayer.getY(),
-                        serverPlayer.getZ(), drop);
-                itemEntity.setDefaultPickUpDelay();
-                level.addFreshEntity(itemEntity);
             }
 
-            micro.setSlot(slotX, slotY, slotZ, Blocks.AIR.defaultBlockState());
-            clearLinkedParts(serverPlayer, level, removed);
+            BlockState removed = mini.getSlot(slotX, slotY, slotZ);
+            if (removed.isAir())
+                return;
+            boolean survival = !serverPlayer.isCreative();
+            boolean timed = survival && CreRacesConfig.MINI_TIMED_MINING.get();
+            if (survival && !mayBreak(serverPlayer, level, removed, timed)) {
+                // Undo it on the client
+                BlockState hostState = level.getBlockState(hostPos);
+                level.sendBlockUpdated(hostPos, hostState, hostState, Block.UPDATE_CLIENTS);
+                return;
+            }
 
-            micro.updateConnections(slotX, slotY, slotZ);
-            BlockState hostState = level.getBlockState(hostPos);
-            level.sendBlockUpdated(hostPos, hostState, hostState, Block.UPDATE_ALL);
+            // No drops without the right tool
+            boolean harvested = !timed || serverPlayer.hasCorrectToolForDrops(removed);
+            boolean silkTouch = CreRacesConfig.MINI_SILK_TOUCH.get();
+            ItemStack tool = ScaledMining.dropTool(serverPlayer);
 
-            if (micro.isEmpty()) {
-                level.removeBlock(hostPos, false);
+            // The block's own code removes its other half and spills its contents. Drops are
+            // calculated here for the held tool or silk touch, including the other half's
+            List<ItemStack> spilled = new ArrayList<>();
+            List<ItemStack> taken = SlotView.runWithoutDrops(level, hostPos, slotX, slotY, slotZ, spilled, pos -> {
+                BlockState state = level.getBlockState(pos);
+                List<ItemStack> drops = Block.getDrops(state, level, pos, level.getBlockEntity(pos), serverPlayer,
+                        tool);
+                state.getBlock().playerWillDestroy(level, pos, state, serverPlayer);
+                if (level.setBlock(pos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL)) {
+                    state.getBlock().destroy(level, pos, state);
+                }
+                // Such as experience from ores
+                if (survival && harvested && !silkTouch) {
+                    state.spawnAfterBreak(level, pos, tool, true);
+                }
+                return drops;
+            });
+            if (timed) {
+                ScaledMining.afterMining(serverPlayer, hostPos, slotX, slotY, slotZ, removed, harvested);
+            }
+            // Nothing in creative, except for what a chest spills
+            if (!survival || !harvested) {
+                return;
+            }
+            // Silk touch gives the block itself if it has no drops
+            Item own = removed.getBlock().asItem();
+            if (silkTouch && taken.isEmpty() && spilled.stream().noneMatch(stack -> stack.is(own))) {
+                taken = List.of(new ItemStack(own));
+            }
+            for (ItemStack stack : taken) {
+                if (CreRacesConfig.MINI_BREAK_DROPS_ITEMS.get()) {
+                    SlotView.dropAtSlot(level, hostPos, slotX, slotY, slotZ, stack);
+                } else if (!stack.isEmpty() && !serverPlayer.getInventory().add(stack)) {
+                    ItemEntity itemEntity = new ItemEntity(level, serverPlayer.getX(), serverPlayer.getY(),
+                            serverPlayer.getZ(), stack);
+                    itemEntity.setDefaultPickUpDelay();
+                    level.addFreshEntity(itemEntity);
+                }
             }
         });
     }
 
-    /**
-     * Doors and beds fill two slots, so the other half is cleared too; otherwise it could be
-     * removed again for a second item. A removed jukebox also stops its music.
-     */
-    private void clearLinkedParts(ServerPlayer player, ServerLevel level, BlockState removed) {
-        if (removed.getBlock() instanceof DoorBlock) {
-            DoubleBlockHalf half = removed.getValue(BlockStateProperties.DOUBLE_BLOCK_HALF);
-            int otherY = half == DoubleBlockHalf.LOWER ? slotY + 1 : slotY - 1;
-            clearIfSameBlock(level, removed, slotX, otherY, slotZ);
-        } else if (removed.getBlock() instanceof BedBlock) {
-            BedPart part = removed.getValue(BlockStateProperties.BED_PART);
-            Direction facing = removed.getValue(BlockStateProperties.HORIZONTAL_FACING);
-            int step = part == BedPart.FOOT ? 1 : -1;
-            clearIfSameBlock(level, removed, slotX + step * facing.getStepX(), slotY, slotZ + step * facing.getStepZ());
-        } else if (removed.getBlock() instanceof JukeboxBlock) {
-            // The remover is left out: MiniBlockPlaceMixin fires this event on their client already
-            level.levelEvent(player, LevelEvent.SOUND_STOP_JUKEBOX_SONG, hostPos, 0);
-            level.gameEvent(GameEvent.JUKEBOX_STOP_PLAY, hostPos, GameEvent.Context.of(removed));
+    /** Checks for unbreakable blocks and the mining time. */
+    private boolean mayBreak(ServerPlayer player, ServerLevel level, BlockState state, boolean timed) {
+        if (CreRacesConfig.MINI_RESPECT_HARDNESS.get()
+                && SlotView.run(level, hostPos, slotX, slotY, slotZ, pos -> state.getDestroySpeed(level, pos)) < 0) {
+            return false;
         }
-    }
-
-    private void clearIfSameBlock(ServerLevel level, BlockState removed, int x, int y, int z) {
-        if (MicroBlockEntity.getSlotGlobal(level, hostPos, x, y, z).getBlock() == removed.getBlock()) {
-            MicroBlockEntity.setSlotGlobal(level, hostPos, x, y, z, Blocks.AIR.defaultBlockState());
-        }
+        return !timed || ScaledMining.minedLongEnough(player, hostPos, slotX, slotY, slotZ, state);
     }
 }

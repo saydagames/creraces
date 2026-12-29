@@ -13,7 +13,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Plays the item activation animation (as with a totem) for an item on the caster's screen. */
+/** Shows an item on the caster's screen, like a totem. */
 public class ItemAnimationAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("item_animation");
 

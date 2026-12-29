@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 
-/** Drops "amount" of "item" on the ground at "position" (the caster by default). */
+/** Drops "amount" of "item" at "position". */
 @SuppressWarnings("null")
 public class DropItemAction implements ActionRegistry.RaceAction {
     private final Item item;

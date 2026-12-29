@@ -19,10 +19,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Keeps one "effect" or a list of "effects" on the player while "condition" holds (always, without
- * one), checked every "interval" ticks. Only the effect this trait added is ever removed: a potion
- * of the same effect is left alone, and if it was stronger, this trait's own copy is removed once
- * the potion runs out and it surfaces again.
+ * Keeps "effect" or "effects" on the player while "condition" holds. Only removes what it added
+ * itself, so potions of the same effect stay.
  */
 @SuppressWarnings("null")
 public class KeepEffectTrait extends PeriodicTrait {
@@ -55,15 +53,16 @@ public class KeepEffectTrait extends PeriodicTrait {
             if (effectId == null) {
                 continue;
             }
-            // Remembers that this trait's copy is on the player, so a later removal never takes someone else's.
+            // To not remove someone else's effect later
             ResourceLocation appliedId = traitId.withSuffix("/" + effectId.getNamespace() + "/" + effectId.getPath());
             int amplifier = (int) Math.round(data.amplifier().evaluate(player));
             MobEffectInstance current = player.getEffect(data.effect());
             boolean ours = current != null && isOurs(current, amplifier);
 
             if (wanted && !RaceUtils.isImmuneToEffect(player, effectId)) {
-                if (current != null && current.isInfiniteDuration() && !ours && vars.getPersistentState(appliedId) > 0) {
-                    // Our own copy at an old amplifier: vanilla never lowers one, so swap it out.
+                if (current != null && current.isInfiniteDuration() && !ours
+                        && vars.getPersistentState(appliedId) > 0) {
+                    // Vanilla never lowers the amplifier, so remove ours first
                     player.removeEffect(data.effect());
                 }
                 player.addEffect(new MobEffectInstance(data.effect(), MobEffectInstance.INFINITE_DURATION, amplifier,
@@ -76,7 +75,7 @@ public class KeepEffectTrait extends PeriodicTrait {
                     player.removeEffect(data.effect());
                     vars.setPersistentState(appliedId, 0.0);
                 }
-                // Otherwise a stronger potion is on top; ours is removed once it runs out.
+                // A stronger potion is active, ours goes when it runs out
             }
         }
     }

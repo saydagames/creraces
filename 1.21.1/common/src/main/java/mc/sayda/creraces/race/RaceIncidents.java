@@ -8,19 +8,25 @@ import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.TraitDispatch;
+import mc.sayda.creraces.engine.actions.MorphAction;
+import mc.sayda.creraces.faith.FaithLedger;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.registry.ModAttributes;
+import mc.sayda.creraces.registry.ModTriggers;
 import mc.sayda.creraces.team.RaceTeamManager;
 import mc.sayda.creraces.territory.FactionLeaderManager;
 import mc.sayda.creraces.territory.TerritoryManager;
+import mc.sayda.creraces.worldgen.FairyRealmTrees;
+import mc.sayda.creraces.worldgen.ModWorldgen;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
-import net.minecraft.resources.ResourceKey;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.TagParser;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -29,6 +35,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 import virtuoel.pehkui.api.ScaleData;
 import virtuoel.pehkui.api.ScaleType;
 import virtuoel.pehkui.api.ScaleTypes;
@@ -38,21 +45,19 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class RaceIncidents {
     /**
-     * What applyScale last set on each player, so rescaleIfChanged only touches what moved. Weak
-     * identity keys: a respawned player is a new object and gets applyScale again anyway.
+     * The scales set by applyScale, for rescaleIfChanged. Weak identity keys, since respawning
+     * creates a new player.
      */
     private static final Map<Player, float[]> APPLIED_SCALES = new MapMaker().weakKeys().makeMap();
 
-    private static final ResourceLocation FAIRY_REALM = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "fairy_realm");
     private static final float FAIRY_REALM_SCALE_MULTIPLIER = 4.0f;
-    /** Starting abilities always fill these slots first. */
+    /** Starting abilities go here first. */
     private static final List<AbilitySlot> DEFAULT_STARTING_SLOTS = List.of(AbilitySlot.A1, AbilitySlot.A2);
 
-    /** A1 and A2, plus each later slot whose ability key the player has bound (a bit per slot ordinal). */
+    /** A1, A2, and slots with a bound key (bit per slot). */
     public static List<AbilitySlot> startingSlots(int boundAbilityKeys) {
         List<AbilitySlot> slots = new ArrayList<>(DEFAULT_STARTING_SLOTS);
         for (AbilitySlot slot : AbilitySlot.values()) {
@@ -67,7 +72,7 @@ public class RaceIncidents {
         transformPlayer(player, raceId, DEFAULT_STARTING_SLOTS);
     }
 
-    /** Starting abilities fill startingSlots in order; any beyond them are only unlocked. */
+    /** Fills startingSlots with the starting abilities, the rest are only unlocked. */
     public static void transformPlayer(ServerPlayer player, ResourceLocation raceId, List<AbilitySlot> startingSlots) {
         if (raceId.equals(RaceRegistry.NONE)) {
             leaveCurrentRace(player, null);
@@ -96,48 +101,40 @@ public class RaceIncidents {
             vars.setAh(race.baseAh());
             vars.setCr(race.baseCr());
 
-            // Base stats first: max mana/energy below depend on the modifiers this applies.
+            // Before setting mana and energy, whose maxima depend on it
             AttributeIncidents.eikiJudgment(player);
 
-            vars.setMana((int) player.getAttributeValue(Objects.requireNonNull(ModAttributes.resolve(ModAttributes.MAX_MANA))));
+            vars.setMana((int) player.getAttributeValue(ModAttributes.resolve(ModAttributes.MAX_MANA)));
             vars.setGrit(0);
-            vars.setEnergy((int) player.getAttributeValue(Objects.requireNonNull(ModAttributes.resolve(ModAttributes.MAX_ENERGY))));
+            vars.setEnergy((int) player.getAttributeValue(ModAttributes.resolve(ModAttributes.MAX_ENERGY)));
             vars.setRage(0);
             player.setHealth(player.getMaxHealth());
 
-            if (race.customization() != null) {
-                for (RaceCustomization cust : race.customization()) {
-                    vars.setCustomization(cust.id(), cust.getDefaultValue(raceId));
-                }
+            for (RaceCustomization cust : race.customization()) {
+                vars.setCustomization(cust.id(), cust.getDefaultValue(raceId));
             }
-            // Must run before applyCustomizations so trait-based addons see the gState addons.
-            CosmeticIncidents.applyGStateCosmetics(player, race, vars);
+            CosmeticIncidents.applyGStateCosmetics(player, vars);
             CosmeticIncidents.applyCustomizations(player, vars.getCustomizations(), race);
 
-            if (race.startingAbilities() != null) {
-                int index = 0;
-                for (ResourceLocation abilityId : race.startingAbilities()) {
-                    vars.unlockAbility(abilityId);
-                    if (index < startingSlots.size()) {
-                        vars.equipAbility(startingSlots.get(index), abilityId);
-                    }
-                    index++;
+            int index = 0;
+            for (ResourceLocation abilityId : race.startingAbilities()) {
+                vars.unlockAbility(abilityId);
+                if (index < startingSlots.size()) {
+                    vars.equipAbility(startingSlots.get(index), abilityId);
+                }
+                index++;
+            }
+
+            for (ResourceLocation itemId : race.startingItems()) {
+                Item item = BuiltInRegistries.ITEM.get(itemId);
+                if (item != Items.AIR) {
+                    player.getInventory().add(new ItemStack(item));
                 }
             }
 
-            if (race.startingItems() != null) {
-                for (ResourceLocation itemId : race.startingItems()) {
-                    if (itemId == null)
-                        continue;
-                    Item item = BuiltInRegistries.ITEM.get(itemId);
-                    if (item != null && item != Items.AIR) {
-                        player.getInventory().add(new ItemStack(item));
-                    }
-                }
-            }
-
-            // Syncs to the player and everyone tracking them.
+            // Also syncs to everyone tracking them
             vars.sync(player);
+            ModTriggers.RACE_CHOSEN.trigger(player, raceId.toString());
 
             TraitDispatch.runVoid("RaceIncidents.onSelect", player, trait -> trait.onSelect(player));
         });
@@ -145,29 +142,33 @@ public class RaceIncidents {
         teleportToSelectionDimension(player, race);
     }
 
-    /** Clears what the old race left behind, before either a reset or a new race is applied. */
+    /** Cleans up after the old race, for a reset or before the new one. */
     private static void leaveCurrentRace(ServerPlayer player, @Nullable Race newRace) {
-        // Passives and traits may have left effects behind. Clearing them before the purge lets
-        // vanilla remove the attribute modifiers they own.
+        TraitDispatch.runVoid("RaceIncidents.onDeselect", player, trait -> trait.onDeselect(player));
+        // Before the purge, so vanilla removes the modifiers of the effects
         player.removeAllEffects();
         AttributeIncidents.purgeRacialAttributes(player);
+        // Morphs belong to the old race. The new scale is set later
+        MorphAction.unmorph(player);
 
-        // Territory is race-bound. This runs while the old race is still set, so leadership
-        // passes within the old faction group.
+        // Still with the old race, to pass on leadership in its faction group
         FactionLeaderManager.onRaceChange(player, newRace);
         TerritoryManager.get().unclaimAllForPlayer(player.getUUID());
 
-        // A race change is a fresh start, so the player leaves their team too.
         RaceTeamManager.leaveTeam(player);
-        // Their bodies carry states only the old race knew what to do with.
+        // Their states only make sense for the old race
         BodyManager.removeBodies(player);
+        // Donation boxes stay, for when they get faith again
+        FaithLedger.get(player.server).leaveRace(player.getUUID());
+        // Might still be waiting for the old race's spot
+        FairyRealmTrees.cancelArrival(player);
     }
 
     private static void resetToNoRace(ServerPlayer player) {
         DataUtils.getVariables(player).ifPresent(vars -> {
             vars.fantasySealReset();
             CosmeticIncidents.clearAllRacialAddons(player);
-            // Clearing addons also dropped the gState model/chest, so restore those.
+            // Clearing addons also removed the gState chest
             CosmeticIncidents.applyGStateAddons(player);
 
             AttributeIncidents.eikiJudgment(player);
@@ -185,7 +186,7 @@ public class RaceIncidents {
         });
     }
 
-    /** Starts the player over in the new race's selection dimension, if it has one. */
+    /** Teleports to the race's selection dimension, if there is one. */
     private static void teleportToSelectionDimension(ServerPlayer player, Race race) {
         if (race.selectionDimension() == null || player.getServer() == null)
             return;
@@ -199,49 +200,73 @@ public class RaceIncidents {
         double x = pos != null ? pos[0] : 0.5;
         double y = pos != null ? pos[1] : 65.0;
         double z = pos != null ? pos[2] : 0.5;
-        player.teleportTo(targetLevel, x, y, z, player.getYRot(), player.getXRot());
+        teleportToRaceSpot(player, targetLevel, x, y, z);
         BoundaryHandler.resyncForAllTrackers(player);
         BoundaryHandler.resyncVariables(player, player);
     }
 
     /**
-     * Re-applies attributes, scale and cosmetics for the player's current race without resetting
-     * anything, e.g. on login.
+     * Teleports to a race's spot. Waits for the fairy realm tree there if needed, and moves up if
+     * there is no space.
      */
+    public static void teleportToRaceSpot(ServerPlayer player, ServerLevel level, double x, double y, double z) {
+        Vec3 spot = new Vec3(x, y, z);
+        if (FairyRealmTrees.isGrowing(level, spot)) {
+            FairyRealmTrees.whenGrown(player, level, spot, () -> teleportToRaceSpot(player, level, x, y, z));
+            return;
+        }
+        // Unloaded chunks look empty
+        level.getChunk(BlockPos.containing(spot));
+        double arrival = y;
+        while (arrival < level.getMaxBuildHeight() - 2 && !hasRoom(level, x, arrival, z)) {
+            arrival = Math.floor(arrival) + 1;
+        }
+        player.teleportTo(level, x, arrival, z, player.getYRot(), player.getXRot());
+    }
+
+    /** Whether a normal player fits. Between blocks they can touch four columns. */
+    private static boolean hasRoom(ServerLevel level, double x, double y, double z) {
+        return level.noCollision(EntityType.PLAYER.getDimensions().makeBoundingBox(x, y, z));
+    }
+
+    /** Applies attributes, scale and cosmetics again without a reset, e.g. on login. */
     public static void refreshPlayer(ServerPlayer player) {
         DataUtils.getVariables(player).ifPresent(vars -> {
             Race race = RaceRegistry.get(vars.getRace());
+            if (race == null && !vars.getRace().equals(RaceRegistry.NONE)) {
+                // The race doesn't exist anymore, so let them pick a new one
+                CreRaces.LOGGER.info("Player {} had race {}, which no longer exists; resetting them to pick again.",
+                        player.getName().getString(), vars.getRace());
+                transformPlayer(player, RaceRegistry.NONE);
+                return;
+            }
 
-            // Runs even without a race: eikiJudgment purges leftover racial modifiers then.
+            // Also without a race, to remove old modifiers
             AttributeIncidents.eikiJudgment(player);
 
             if (race != null) {
                 applyScaleWithDimensionOverride(player, race);
-                CosmeticIncidents.applyGStateCosmetics(player, race, vars);
-                CosmeticIncidents.applyCustomizations(player, vars.getCustomizations(), race);
-            } else {
-                // Players without a race still get their gState model/chest.
-                CosmeticIncidents.applyGStateAddons(player, true);
-                // Clears flight left over from a previous race.
-                if (!player.isCreative() && !player.isSpectator()
-                        && (player.getAbilities().mayfly || player.getAbilities().flying)) {
-                    player.getAbilities().mayfly = false;
-                    player.getAbilities().flying = false;
-                    player.onUpdateAbilities();
-                }
+            } else if (!player.isCreative() && !player.isSpectator()
+                    && (player.getAbilities().mayfly || player.getAbilities().flying)) {
+                // Could still be on from an old race
+                player.getAbilities().mayfly = false;
+                player.getAbilities().flying = false;
+                player.onUpdateAbilities();
             }
+            CosmeticIncidents.refreshCosmetics(player, vars);
 
             vars.sync(player);
         });
     }
 
     /**
-     * Applies the race scale, then the fairy realm override if the player is inside it. Use this
-     * wherever a race change can happen so the dimension is always respected.
+     * Applies the race's scale for the current dimension, and the fairy realm's if the race has
+     * none for it. Use this for every race or dimension change.
      */
     public static void applyScaleWithDimensionOverride(ServerPlayer player, Race race) {
-        applyScale(player, race.scale());
-        if (player.level().dimension().location().equals(FAIRY_REALM)) {
+        ResourceKey<Level> dimension = player.level().dimension();
+        applyScale(player, race.scaleIn(dimension));
+        if (dimension.equals(ModWorldgen.FAIRY_REALM) && !race.hasDimensionScale(dimension)) {
             applyFairyRealmScale(player, race);
         }
     }
@@ -256,7 +281,7 @@ public class RaceIncidents {
         }
     }
 
-    /** Sets every scale type a race scale covers, in the order evaluateScale gives them. */
+    /** In the order of evaluateScale. */
     public static boolean setScales(LivingEntity entity, float[] values) {
         try {
             ScaleType[] types = raceScaleTypes();
@@ -265,16 +290,14 @@ public class RaceIncidents {
             }
             return true;
         } catch (Throwable e) {
-            // Throwable so a Pehkui API mismatch (a LinkageError) is logged instead of aborting the race change.
-            CreRaces.LOGGER.warn("Failed to apply scale for entity {}: {}", entity.getName().getString(), e.getMessage());
+            // Also catches a LinkageError from other Pehkui versions
+            CreRaces.LOGGER.warn("Failed to apply scale for entity {}: {}", entity.getName().getString(),
+                    e.getMessage());
             return false;
         }
     }
 
-    /**
-     * Brings the player's race attribute modifiers and size up to date at once, rather than at the
-     * next regular check, for right after a state they scale with has changed.
-     */
+    /** Updates modifiers and size right away, after changing a state they depend on. */
     public static void refreshStats(ServerPlayer player) {
         DataUtils.getVariables(player).ifPresent(vars -> {
             Race race = RaceRegistry.get(vars.getRace());
@@ -286,18 +309,30 @@ public class RaceIncidents {
         });
     }
 
+    /** Updates addons, trackers and modifiers that use customizations, like the Kitsune's health with tail_count. */
+    public static void applyCustomizationChange(ServerPlayer player) {
+        DataUtils.getVariables(player).ifPresent(vars -> {
+            Race race = RaceRegistry.get(vars.getRace());
+            if (race == null)
+                return;
+            CosmeticIncidents.applyCustomizations(player, vars.getCustomizations(), race);
+            BoundaryHandler.resyncForAllTrackers(player);
+            AttributeIncidents.eikiJudgment(player);
+        });
+    }
+
     /**
-     * Re-applies the scale types whose race value has moved since applyScale, such as a base that
-     * scales with a state. The rest are left alone, so a change_size holds until the race's own
-     * value for that type changes.
+     * Updates scales whose value changed since applyScale, for example ones using a state. Leaves
+     * others alone, to keep change_size.
      */
     public static void rescaleIfChanged(ServerPlayer player, Race race) {
         float[] applied = APPLIED_SCALES.get(player);
         if (applied == null) {
-            // Nothing applied to this player yet; refreshPlayer will.
+            // refreshPlayer will set it
             return;
         }
-        float[] values = evaluateScale(race.scale(), player);
+        ResourceKey<Level> dimension = player.level().dimension();
+        float[] values = evaluateScale(race.scaleIn(dimension), player);
         if (Arrays.equals(applied, values)) {
             return;
         }
@@ -309,7 +344,8 @@ public class RaceIncidents {
                 }
             }
             APPLIED_SCALES.put(player, values);
-            if (values[0] != applied[0] && player.level().dimension().location().equals(FAIRY_REALM)) {
+            if (values[0] != applied[0] && dimension.equals(ModWorldgen.FAIRY_REALM)
+                    && !race.hasDimensionScale(dimension)) {
                 applyFairyRealmScale(player, race);
             }
         } catch (Throwable e) {
@@ -317,7 +353,7 @@ public class RaceIncidents {
         }
     }
 
-    /** The race's scale for the player, one value per scale type it covers. */
+    /** One value per scale type. */
     public static float[] evaluateScale(RaceScale scale, Player player) {
         ScalingValue[] values = {scale.base(), scale.width(), scale.height(), scale.hitboxWidth(),
                 scale.hitboxHeight(), scale.eyeHeight(), scale.reach(), scale.miningSpeed(), scale.motion(),
@@ -329,7 +365,7 @@ public class RaceIncidents {
         return result;
     }
 
-    /** Built on each call rather than held in a field, so a Pehkui mismatch can't break loading this class. */
+    /** Not a field, so another Pehkui version can't break loading this class. */
     private static ScaleType[] raceScaleTypes() {
         return new ScaleType[] {ScaleTypes.BASE, ScaleTypes.WIDTH, ScaleTypes.HEIGHT, ScaleTypes.HITBOX_WIDTH,
                 ScaleTypes.HITBOX_HEIGHT, ScaleTypes.EYE_HEIGHT, ScaleTypes.REACH, ScaleTypes.MINING_SPEED,
@@ -338,10 +374,14 @@ public class RaceIncidents {
     }
 
     /**
-     * Sets only Pehkui's BASE scale, to 4x the race's configured base, and lets Pehkui derive
-     * every other scale type from it.
+     * Sets Pehkui's BASE to 4x the race's own in the fairy realm, which makes mini races (0.25)
+     * normal size. Races with a creraces:dimension_scale for it use that.
      */
     public static void applyFairyRealmScale(ServerPlayer player, Race race) {
+        if (race.hasDimensionScale(player.level().dimension())) {
+            applyScale(player, race.scaleIn(player.level().dimension()));
+            return;
+        }
         float base = (float) race.scale().base().evaluate(player) * FAIRY_REALM_SCALE_MULTIPLIER;
         applyFlatBaseScale(player, base);
     }
@@ -354,7 +394,7 @@ public class RaceIncidents {
         }
     }
 
-    /** Spawns the race's creraces:spawn_on_death entities where the player died, with their NBT as /summon would. */
+    /** Spawns the entities of creraces:spawn_on_death with their NBT. */
     public static void spawnOnDeath(ServerPlayer player, Race race) {
         Race.EntitySpawnData spawn = RacePassives.of(player).spawnOnDeath();
         if (spawn == null) {
@@ -364,7 +404,8 @@ public class RaceIncidents {
         try {
             tag = TagParser.parseTag(spawn.nbt());
         } catch (CommandSyntaxException e) {
-            CreRaces.LOGGER.warn("Race {} has malformed spawn_on_death nbt '{}': {}", race.id(), spawn.nbt(), e.getMessage());
+            CreRaces.LOGGER.warn("Race {} has malformed spawn_on_death nbt '{}': {}", race.id(), spawn.nbt(),
+                    e.getMessage());
             return;
         }
         tag.putString("id", spawn.entityType());
@@ -375,17 +416,15 @@ public class RaceIncidents {
                 return created;
             });
             if (entity == null) {
-                CreRaces.LOGGER.warn("Race {} has an unknown spawn_on_death entity '{}'", race.id(), spawn.entityType());
+                CreRaces.LOGGER.warn("Race {} has an unknown spawn_on_death entity '{}'", race.id(),
+                        spawn.entityType());
                 return;
             }
             level.tryAddFreshEntityWithPassengers(entity);
         }
     }
 
-    /**
-     * Gives {@code copy} the same Pehkui size as {@code original}: how big it looks and how big its
-     * hitbox is. Other scales (health, motion, reach, ...) are left alone.
-     */
+    /** Copies the model and hitbox size, not other scales like health or reach. */
     public static void copySize(LivingEntity original, LivingEntity copy) {
         try {
             ScaleType[] sizeTypes = {ScaleTypes.BASE, ScaleTypes.WIDTH, ScaleTypes.HEIGHT, ScaleTypes.EYE_HEIGHT,
@@ -393,7 +432,7 @@ public class RaceIncidents {
             for (ScaleType type : sizeTypes) {
                 ScaleData from = type.getScaleData(original);
                 ScaleData to = type.getScaleData(copy);
-                // Only on a change, so Pehkui doesn't resync every tick.
+                // Pehkui syncs every time it's set
                 if (to.getBaseScale() != from.getBaseScale() || to.getTargetScale() != from.getTargetScale()) {
                     to.fromScale(from);
                 }

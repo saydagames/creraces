@@ -1,0 +1,4 @@
+{
+    "name": "spellcraft.creraces.function.dispel",
+    "actions": [{ "type": "creraces:remove_effect", "all": true, "entity": "target" }]
+}

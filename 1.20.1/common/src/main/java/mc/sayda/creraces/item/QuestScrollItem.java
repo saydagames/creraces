@@ -20,10 +20,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.List;
 import java.util.Optional;
 
-/**
- * A quest taken from a Quest Board. Tracks its own progress, owner, tier, and expiration
- * window directly on the ItemStack's NBT, matching ScrollItem's per-stack storage approach.
- */
+/** A quest from a Quest Board. The stack has the quest, owner, tier, progress and deadline. */
 public class QuestScrollItem extends Item {
     public enum State {
         ACTIVE, COMPLETED
@@ -50,8 +47,7 @@ public class QuestScrollItem extends Item {
     }
 
     public static ItemStack create(Quest quest, ServerPlayer owner) {
-        // A re-taken quest must not be immediately self-removed by a stale abandoned flag
-        // left over from a previous instance of the same quest.
+        // An earlier copy may have been abandoned, which would remove this one too
         QuestSessionRegistry.clearAbandoned(owner.getUUID(), quest.id());
 
         ItemStack stack = new ItemStack(ModItems.QUEST_SCROLL.get());
@@ -66,11 +62,8 @@ public class QuestScrollItem extends Item {
         tag.putLong(TAG_TARGET_DAY, dayObtained + quest.durationDays());
         tag.putInt(TAG_DURATION_DAYS, quest.durationDays());
         tag.putString(TAG_STATE, State.ACTIVE.name());
-        // Collect-item quests track progress by the player's highest-ever held count of the
-        // target since accepting the quest, not by raw pickup events - otherwise dropping an
-        // already-owned item and picking it back up would farm free progress. Seeding this to
-        // whatever they already own means only genuinely new items above that count, and above
-        // any later peak, ever grant progress. See QuestTracker.onItemPickup.
+        // Only count items above the most the player ever held, or dropping and picking them up
+        // would count again (see QuestTracker.recheckCollectProgress). Starts at what they have now
         if (quest.objective() instanceof Quest.CollectItemObjective objective) {
             tag.putInt(TAG_COLLECT_PEAK, countMatching(owner, objective));
         }
@@ -78,7 +71,7 @@ public class QuestScrollItem extends Item {
         return stack;
     }
 
-    /** Sums stack sizes across the player's inventory for every stack the objective matches. */
+    /** Counts the items in the inventory that match the objective. */
     public static int countMatching(Player player, Quest.CollectItemObjective objective) {
         int total = 0;
         for (ItemStack stack : player.getInventory().items) {
@@ -87,7 +80,6 @@ public class QuestScrollItem extends Item {
         return total;
     }
 
-    /** Shrinks matching stacks across the player's inventory until `amount` total count is removed. */
     public static void removeMatching(Player player, Quest.CollectItemObjective objective, int amount) {
         for (ItemStack stack : player.getInventory().items) {
             if (amount <= 0) break;
@@ -98,7 +90,7 @@ public class QuestScrollItem extends Item {
         }
     }
 
-    /** A minimal stack carrying only Tier/State tags, used as a villager trade cost template. */
+    /** Only has a tier and state, for villager trades. */
     public static ItemStack createTemplate(int tier, State state) {
         ItemStack stack = new ItemStack(ModItems.QUEST_SCROLL.get());
         CompoundTag tag = new CompoundTag();
@@ -120,7 +112,7 @@ public class QuestScrollItem extends Item {
         return tag != null ? tag.getInt(TAG_PROGRESS) : 0;
     }
 
-    /** The highest total count of the target item this scroll's owner has held since accepting it. */
+    /** The most of the target item the owner has held since accepting the quest. */
     public static int getCollectPeak(ItemStack stack) {
         CompoundTag tag = stack.getTag();
         return tag != null ? tag.getInt(TAG_COLLECT_PEAK) : 0;
@@ -140,7 +132,7 @@ public class QuestScrollItem extends Item {
         }
     }
 
-    /** Tier from the cached NBT tag if present (trade templates), otherwise from the quest definition. */
+    /** The stack's tier, or the quest's own. */
     public static int getTier(ItemStack stack) {
         CompoundTag tag = stack.getTag();
         if (tag != null && tag.contains(TAG_TIER)) return tag.getInt(TAG_TIER);
@@ -168,7 +160,7 @@ public class QuestScrollItem extends Item {
         return questId.toString().equals(tag.getString(TAG_QUEST_ID));
     }
 
-    /** Mutates the stack's tag in place. Returns true if this increment completed the quest. */
+    /** Returns true if this completed the quest. */
     public static boolean incrementProgress(ItemStack stack, int amount) {
         Optional<Quest> questOpt = getQuest(stack);
         if (questOpt.isEmpty()) return false;
@@ -183,11 +175,9 @@ public class QuestScrollItem extends Item {
     }
 
     /**
-     * The single abandon path for both the board's Abandon button and expiry. Marks the
-     * (player, quest) pair abandoned in the session registry and sweeps every matching ACTIVE
-     * scroll out of the inventory now; the periodic sweep (see sweepAbandoned) catches copies
-     * that were elsewhere at the time, e.g. in a chest. Also starts a re-take cooldown as long
-     * as the quest's own duration.
+     * Abandons the quest after a click or when it expires. Marks it as abandoned, removes its
+     * scrolls from the inventory and starts a cooldown as long as the quest. Scrolls stored
+     * elsewhere are removed by the sweep.
      */
     public static void abandonQuest(ServerPlayer player, ResourceLocation questId) {
         Quest quest = QuestRegistry.get(questId);
@@ -203,10 +193,7 @@ public class QuestScrollItem extends Item {
         sweepAbandoned(player);
     }
 
-    /**
-     * Removes every ACTIVE scroll in the player's inventory whose quest is flagged abandoned.
-     * Silent: abandonQuest sends the message once, not once per removed copy.
-     */
+    /** Removes active scrolls of abandoned quests, without a message. */
     public static void sweepAbandoned(ServerPlayer player) {
         var items = player.getInventory().items;
         for (int i = 0; i < items.size(); i++) {
@@ -219,7 +206,7 @@ public class QuestScrollItem extends Item {
         }
     }
 
-    /** Checks tamper-corrected expiration for a single active scroll stack; abandons it if expired. */
+    /** Abandons the quest after its deadline. */
     public static void tick(ServerPlayer player, ItemStack stack) {
         if (getState(stack) != State.ACTIVE) return;
         CompoundTag tag = stack.getTag();
@@ -229,7 +216,7 @@ public class QuestScrollItem extends Item {
         long targetDay = tag.getLong(TAG_TARGET_DAY);
         int durationDays = tag.getInt(TAG_DURATION_DAYS);
 
-        // Tamper check: an admin rewinding time (e.g. /time set 0) must not grant free time.
+        // The time was set back, don't give extra time
         if (targetDay - currentDay > durationDays) {
             targetDay = currentDay + durationDays;
             tag.putLong(TAG_TARGET_DAY, targetDay);

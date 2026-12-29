@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.lycan.name",
+    "creraces:state": "unfinished",
     "creraces:index": 10,
     "creraces:description": "race.creraces.lycan.description",
     "creraces:icon": "creraces:textures/screens/lycanthrope_icon.png",
@@ -8,6 +9,13 @@
     "creraces:name_texture": "creraces:textures/screens/lycanthrope_text.png",
     "creraces:resource_type": "rage",
     "creraces:difficulty": 1,
+    "creraces:skill_wheel": {
+        "damage": { "base": 2, "potential": 3 },
+        "toughness": 1,
+        "crowd_control": 1,
+        "mobility": 2,
+        "utility": 1
+    },
     "creraces:regeneration_multiplier": 1.2,
     "creraces:starting_abilities": ["creraces:wild_hunt", "creraces:trophy_hunter"],
     "lunar_cycle": [
@@ -100,12 +108,5 @@
             ]
         }
     ],
-    "creraces:wiki_page": "Lycanthrope",
-    "creraces:splash_x": -17,
-    "creraces:splash_y": -3,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 180,
-    "creraces:name_tex_x": 26,
-    "creraces:name_tex_w": 119,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Lycanthrope"
 }

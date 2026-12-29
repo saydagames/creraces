@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/death_essence_shard",
+    "tints": [
+      {
+        "type": "creraces:essence",
+        "essence": "death"
+      }
+    ]
+  }
+}

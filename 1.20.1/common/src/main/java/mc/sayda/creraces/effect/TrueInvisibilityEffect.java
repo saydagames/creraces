@@ -9,8 +9,8 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nonnull;
 
 /**
- * Full invisibility (hidden model and name tag, zero mob detection; see ModMobEffects.isInvisible).
- * Players pay for it with mana every tick and drop out of it when they run dry.
+ * Hides the model, the name tag and the entity from mobs (see ModMobEffects.isInvisible). Uses mana
+ * for players and ends without any.
  */
 public class TrueInvisibilityEffect extends MobEffect {
     private static final double MANA_PER_TICK = 2.0;

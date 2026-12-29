@@ -1,0 +1,14 @@
+{
+  "model": {
+    "type": "minecraft:condition",
+    "property": "creraces:spell_page_written",
+    "on_true": {
+      "type": "minecraft:model",
+      "model": "creraces:item/spell_page_written"
+    },
+    "on_false": {
+      "type": "minecraft:model",
+      "model": "creraces:item/spell_page"
+    }
+  }
+}

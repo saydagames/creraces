@@ -42,6 +42,8 @@ public class EssenceBeltItem extends Item {
         ItemStack belt = EssenceBeltMenu.findBeltStack(player);
         if (belt == null) return;
         SimpleContainer beltInv = loadInventory(belt);
+        // Save after every click, or bottles could be duplicated by moving the belt
+        beltInv.addListener(changed -> saveInventory(belt, beltInv));
         MenuRegistry.openExtendedMenu(player, new ExtendedMenuProvider() {
             @Override
             public void saveExtraData(FriendlyByteBuf buf) {}
@@ -51,7 +53,7 @@ public class EssenceBeltItem extends Item {
             }
             @Override
             public AbstractContainerMenu createMenu(int syncId, Inventory inv, Player p) {
-                return new EssenceBeltMenu(syncId, inv, beltInv);
+                return new EssenceBeltMenu(syncId, inv, beltInv, belt);
             }
         });
     }
@@ -89,7 +91,7 @@ public class EssenceBeltItem extends Item {
         return EssenceBeltHelper.countInContainer(loadInventory(beltStack), type);
     }
 
-    /** Drains {@code amount} charges from the belt's bottles. Leaves the belt untouched and returns false if it holds too few. */
+    /** Returns false and takes nothing if there isn't enough. */
     public boolean consumeEssence(ItemStack beltStack, EssenceType type, int amount) {
         SimpleContainer inv = loadInventory(beltStack);
         if (EssenceBeltHelper.drainFromContainer(inv, type, amount) > 0) return false;

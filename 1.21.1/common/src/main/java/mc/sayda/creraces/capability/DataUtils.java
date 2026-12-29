@@ -1,6 +1,8 @@
 package mc.sayda.creraces.capability;
 
+import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.util.RaceUtils;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
 import net.minecraft.resources.ResourceLocation;
@@ -10,13 +12,12 @@ import javax.annotation.Nullable;
 import java.util.Optional;
 import java.util.UUID;
 
-/** Reaching a player's CreRaces variables, plus a few small checks and NBT helpers built on them. */
+/** Access to a player's CreRaces variables, plus small checks and NBT helpers. */
 public class DataUtils {
-    private static final ResourceLocation MINI_BUILD_ABILITY = ResourceLocation.fromNamespaceAndPath("creraces", "mini_build");
+    private static final ResourceLocation MINI_BUILD_ABILITY = CreRaces.id("mini_build");
+    private static final ResourceLocation LARGE_BUILD_ABILITY = CreRaces.id("large_build");
 
-    /**
-     * Obtains the player variables via the IPlayerVariables mixin applied to Player.
-     */
+    /** A cast, since PlayerMixin implements IPlayerVariables on Player. */
     public static Optional<IPlayerVariables> getVariables(Player player) {
         if (player instanceof IPlayerVariables vars) {
             return Optional.of(vars);
@@ -25,19 +26,24 @@ public class DataUtils {
     }
 
     /**
-     * Checks if the player can interact with the mini-build system.
+     * Everyone, unless MINI_BUILD_REQUIRES_LEARNED is on. Then only mini races and players with the
+     * mini_build ability.
      */
     public static boolean canInteractWithMiniBuild(Player player) {
-        if (!CreRacesConfig.MINI_BUILD_REQUIRES_LEARNED.get())
-            return true;
-
-        return getVariables(player).map(vars -> vars.isAbilityUnlocked(MINI_BUILD_ABILITY)).orElse(false);
+        return !CreRacesConfig.MINI_BUILD_REQUIRES_LEARNED.get() || RaceUtils.isMini(player)
+                || getVariables(player).map(vars -> vars.isAbilityUnlocked(MINI_BUILD_ABILITY)).orElse(false);
     }
 
     /**
-     * Reads a UUID stored either the standard way (int array) or, as some older data did, as a
-     * string. Returns null if the key is missing or unreadable.
+     * Everyone, unless LARGE_BUILD_REQUIRES_LEARNED is on. Then only large races and players with
+     * the large_build ability.
      */
+    public static boolean canInteractWithLargeBuild(Player player) {
+        return !CreRacesConfig.LARGE_BUILD_REQUIRES_LEARNED.get() || RaceUtils.isLarge(player)
+                || getVariables(player).map(vars -> vars.isAbilityUnlocked(LARGE_BUILD_ABILITY)).orElse(false);
+    }
+
+    /** Reads a UUID saved as an int array or a string. Null if it is missing or invalid. */
     @Nullable
     public static UUID loadUUID(CompoundTag nbt, String key) {
         if (!nbt.contains(key))

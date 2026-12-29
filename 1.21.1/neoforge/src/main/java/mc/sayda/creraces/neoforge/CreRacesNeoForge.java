@@ -4,31 +4,33 @@ import dev.architectury.platform.Platform;
 import dev.architectury.utils.Env;
 import dev.architectury.utils.EnvExecutor;
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.block.entity.MiniBlockEntity;
+import mc.sayda.creraces.block.scaled.MiniFluids;
 import mc.sayda.creraces.client.CreRacesClient;
-import mc.sayda.creraces.config.neoforge.NeoForgeConfig;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.config.CreRacesConfigSpec;
 import mc.sayda.creraces.neoforge.compat.CuriosBeltCompat;
 import mc.sayda.creraces.neoforge.migration.LegacyBlockRemaps;
 import mc.sayda.creraces.neoforge.migration.LegacyMigrationHooks;
-import mc.sayda.creraces.registry.ModItems;
 import mc.sayda.creraces.registry.ModPotions;
 import mc.sayda.creraces.util.PlatformServices;
 import mc.sayda.creraces.worldgen.VeilwoodBiomeInjector;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.world.item.alchemy.Potions;
-import net.minecraft.world.level.LevelReader;
-import net.minecraft.world.level.material.FluidState;
 import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.material.FluidState;
 import net.neoforged.bus.api.IEventBus;
 import net.neoforged.fml.ModContainer;
 import net.neoforged.fml.common.Mod;
 import net.neoforged.fml.config.ModConfig;
+import net.neoforged.fml.event.config.ModConfigEvent;
 import net.neoforged.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.neoforged.neoforge.client.extensions.common.IClientFluidTypeExtensions;
 import net.neoforged.neoforge.common.NeoForge;
 import net.neoforged.neoforge.common.SoundActions;
+import net.neoforged.neoforge.common.util.FakePlayerFactory;
 import net.neoforged.neoforge.event.brewing.RegisterBrewingRecipesEvent;
 import net.neoforged.neoforge.fluids.FluidType;
 import net.neoforged.neoforge.registries.DeferredHolder;
@@ -42,51 +44,56 @@ import java.util.function.Consumer;
 @Mod(CreRaces.MODID)
 public class CreRacesNeoForge {
 
-    /** Populated during mod construction; read by FairyFluidTypeMixin via getFluidType(). */
+    /** Used by FairyFluidTypeMixin for Fluid.getFluidType(). */
     public static DeferredHolder<FluidType, FluidType> FAIRY_FLUID_TYPE;
     public static DeferredHolder<FluidType, FluidType> ETERVEIL_FLUID_TYPE;
 
     /**
-     * FluidTypes that should get full vanilla-water semantics (isInWater(), swim splash, fall-reset,
-     * fire-clear, see WaterEquivalentFluidMixin), beyond just the #minecraft:water fluid tag. The
-     * fluid rewrite hardcodes that behavior to literal identity with NeoForgeMod.WATER_TYPE, so a
-     * modded FluidType has to opt in here explicitly. Fairy Source is deliberately not in this list,
-     * fairy wings are meant to go soggy in real water, and their own fluid shouldn't trigger that.
+     * Fluid types that count as water, for splashes, fall distance and fire (see
+     * WaterEquivalentFluidMixin). NeoForge only checks for its own WATER_TYPE. Without Fairy
+     * Source, since water makes fairy wings soggy.
      */
     public static final List<DeferredHolder<FluidType, FluidType>> WATER_EQUIVALENT_FLUID_TYPES = new ArrayList<>();
 
     public CreRacesNeoForge(IEventBus modBus, ModContainer container) {
-        // Must run before CreRaces.init() below: it registers a PLAYER_JOIN handler that has to
-        // resolve a migrated race before IncidentResolver's own PLAYER_JOIN handler syncs state
-        // to the client, so registration order here matters.
+        // Before CreRaces.init(), to run its join handler before IncidentResolver
         LegacyMigrationHooks.init();
         LegacyBlockRemaps.init();
         CreRacesNeoForgeVillagerTrades.init();
+        MiniFluids.loaderFluids = new NeoForgeMiniFluids();
+        MiniBlockEntity.loaderBlockEntities = new MiniBlockEntity.LoaderBlockEntities() {
+            @Override
+            public void loaded(BlockEntity entity) {
+                entity.onLoad();
+            }
+
+            @Override
+            public void chunkUnloaded(BlockEntity entity) {
+                entity.onChunkUnloaded();
+            }
+        };
         CreRacesNeoForgeVillageStructures.init();
 
-        PlatformServices.burnTimeHandler = stack -> stack.getBurnTime(null);
-        // Curios is not a hard dependency (neoforge.mods.toml has no entry for it), so only assign the
-        // Curios-backed lookup when it is actually loaded. The default beltFinder (Optional.empty())
-        // otherwise avoids a NoClassDefFoundError on CuriosApi the moment a player uses the belt.
+        PlatformServices.fakePlayer = FakePlayerFactory::get;
+        // Optional dependency, beltFinder returns nothing without it
         if (Platform.isModLoaded("curios")) {
             PlatformServices.beltFinder = CuriosBeltCompat::findBelt;
         }
 
-        container.registerConfig(ModConfig.Type.COMMON, NeoForgeConfig.COMMON_SPEC,
+        // Files update CreRacesConfig when they load or change
+        modBus.addListener((ModConfigEvent.Loading event) -> CreRacesConfigSpec.apply(event.getConfig().getSpec()));
+        modBus.addListener((ModConfigEvent.Reloading event) -> CreRacesConfigSpec.apply(event.getConfig().getSpec()));
+        container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.COMMON_SPEC,
                 "creraces/creraces-common.toml");
-        container.registerConfig(ModConfig.Type.CLIENT, NeoForgeConfig.CLIENT_SPEC,
+        container.registerConfig(ModConfig.Type.CLIENT, CreRacesConfigSpec.CLIENT_SPEC,
                 "creraces/creraces-client.toml");
-        container.registerConfig(ModConfig.Type.COMMON, NeoForgeConfig.ENTITIES_SPEC,
+        container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
 
         registerFluidTypes(modBus);
 
-        // Brewing registration is a game-bus event, not a mod-bus one. The potion goes in as the
-        // registry's own holder: a RegistrySupplier is not a Holder.Reference, and a potion stack
-        // built from one fails to save ("Unregistered holder").
-        NeoForge.EVENT_BUS.addListener((RegisterBrewingRecipesEvent event) ->
-                event.getBuilder().addMix(Potions.AWKWARD, ModItems.VEIL_BLOOM_ITEM.get(),
-                        BuiltInRegistries.POTION.wrapAsHolder(ModPotions.REVEALING.get())));
+        // This event is on the game bus
+        NeoForge.EVENT_BUS.addListener((RegisterBrewingRecipesEvent event) -> ModPotions.addMixes(event.getBuilder()));
 
         modBus.addListener((FMLCommonSetupEvent event) -> event.enqueueWork(() -> {
             VeilwoodBiomeInjector.init();
@@ -100,7 +107,7 @@ public class CreRacesNeoForge {
         EnvExecutor.runInEnv(Env.CLIENT, () -> CreRacesClient::init);
     }
 
-    /** One FluidType per fluid, shared by that fluid's source and flowing variants. */
+    /** One FluidType for both the source and flowing fluid. */
     private static void registerFluidTypes(IEventBus modBus) {
         DeferredRegister<FluidType> fluidTypes =
                 DeferredRegister.create(NeoForgeRegistries.Keys.FLUID_TYPES, CreRaces.MODID);
@@ -123,7 +130,7 @@ public class CreRacesNeoForge {
                             ResourceLocation.fromNamespaceAndPath("creraces", "block/fairy_source_flow");
                     @Override public ResourceLocation getStillTexture() { return STILL; }
                     @Override public ResourceLocation getFlowingTexture() { return FLOW; }
-                    /** 0xAA = ~67% opacity; preserves texture colours, adds water-like transparency. */
+                    /** 0xAA is about 67% opacity. */
                     @Override public int getTintColor() { return 0xAAFFFFFF; }
                 });
             }

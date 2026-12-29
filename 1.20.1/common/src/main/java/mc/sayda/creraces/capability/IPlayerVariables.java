@@ -1,7 +1,9 @@
 package mc.sayda.creraces.capability;
 
 import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.engine.EntitySets;
 import mc.sayda.creraces.engine.ManagedModifier;
+import mc.sayda.creraces.spellcraft.SpellBook;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.player.Player;
 
@@ -11,7 +13,7 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-/** Everything CreRaces keeps on a player: race, resources, states, cooldowns, abilities and flags. */
+/** Everything CreRaces stores on a player. */
 public interface IPlayerVariables extends ISerializableData {
     ResourceLocation getRace();
 
@@ -45,6 +47,22 @@ public interface IPlayerVariables extends ISerializableData {
 
     void setCoins(double coins);
 
+    double getFaith();
+
+    void setFaith(double faith);
+
+    /** Online ticks as the current race, read in days as race:age. */
+    long getRaceAgeTicks();
+
+    void setRaceAgeTicks(long ticks);
+
+    long NO_DAY = Long.MIN_VALUE;
+
+    /** NO_DAY until the first check after joining. Not saved. */
+    long getLastDay();
+
+    void setLastDay(long day);
+
     double getMana();
 
     void setMana(double mana);
@@ -73,7 +91,6 @@ public interface IPlayerVariables extends ISerializableData {
 
     void setCooldown(ResourceLocation abilityId, int ticks);
 
-    // Channeled Ability State
     boolean isAbilityActive();
 
     void setAbilityActive(boolean active);
@@ -92,7 +109,7 @@ public interface IPlayerVariables extends ISerializableData {
 
     int getCooldown(ResourceLocation abilityId);
 
-    void sakuyaTimeLeap();
+    void sakuyaTimeControl();
 
     Set<ResourceLocation> getUnlockedAbilities();
 
@@ -116,11 +133,14 @@ public interface IPlayerVariables extends ISerializableData {
 
     Map<String, String> getCustomizations();
 
-    /** Addons this mod put on the player, which a race refresh takes off again. */
+    /** Twilight Lib addons added by this mod. */
     Set<String> getRacialAddons();
 
-    /** Ids of the creraces:passives traits whose condition held at the last check; see RacePassives. */
+    /** The creraces:passives traits that were active at the last check, see RacePassives. */
     Set<String> getGrantedPassives();
+
+    /** Powers from equipment at the last check, see ItemPowerTracker. Kept through death and race changes. */
+    Set<ResourceLocation> getHeldItemPowers();
 
     void setCustomization(String key, String value);
 
@@ -130,10 +150,9 @@ public interface IPlayerVariables extends ISerializableData {
 
     void setPersistentState(ResourceLocation id, double value);
 
-    /** Marks a specific state ID as persistent across player death. */
+    /** Persistent states survive death. */
     void setStatePersistent(ResourceLocation id, boolean persistent);
 
-    /** Returns true if the state ID is marked as persistent. */
     boolean isStatePersistent(ResourceLocation id);
 
     AbilitySlot getSlotForAbility(ResourceLocation abilityId);
@@ -153,6 +172,11 @@ public interface IPlayerVariables extends ISerializableData {
     int getGState();
 
     void setGState(int state);
+
+    /** GState.MASCULINE or FEMININE, used by Automatic when the race allows both. */
+    int getGStatePreference();
+
+    void setGStatePreference(int preference);
 
     boolean hasPocket();
 
@@ -220,6 +244,21 @@ public interface IPlayerVariables extends ISerializableData {
 
     void setMiniBuild(boolean miniBuild);
 
+    /** Mini Build: Special, which shows full-size textures. */
+    boolean isMiniBuildFullScale();
+
+    void setMiniBuildFullScale(boolean fullScale);
+
+    /** Placed blocks fill a 2×2×2 cell. */
+    boolean isLargeBuild();
+
+    void setLargeBuild(boolean largeBuild);
+
+    /** Digging mines a whole 2×2×2 cell, see LargeMining. */
+    boolean isLargeMine();
+
+    void setLargeMine(boolean largeMine);
+
     boolean isUndead();
 
     void setUndead(boolean undead);
@@ -232,9 +271,18 @@ public interface IPlayerVariables extends ISerializableData {
 
     void setSpirit(boolean spirit);
 
-    boolean isTiny();
+    boolean isMini();
 
-    void setTiny(boolean tiny);
+    void setMini(boolean mini);
+
+    boolean isLarge();
+
+    void setLarge(boolean large);
+
+    /** "head", "left_shoulder", "right_shoulder" or "". */
+    String getShoulderSeat();
+
+    void setShoulderSeat(String seat);
 
     Map<ResourceLocation, Integer> getTraitTimers();
 
@@ -246,13 +294,21 @@ public interface IPlayerVariables extends ISerializableData {
 
     void resetOnDeath();
 
-    // Attribute modifiers re-evaluated on their own interval by AttributeIncidents.
+    // Checked again on their own interval by AttributeIncidents
     Collection<ManagedModifier> getManagedModifiers();
+
     Optional<ManagedModifier> getManagedModifier(UUID uuid);
+
     void addManagedModifier(ManagedModifier mod);
+
     void removeManagedModifier(UUID uuid);
+
     void clearManagedModifiers();
 
-    /** Triggers a network sync for this data. */
+    SpellBook getSpellBook();
+
+    EntitySets getEntitySets();
+
+    /** Sends the data to the player's own client. */
     void sync(Player player);
 }

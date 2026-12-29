@@ -18,9 +18,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Injects the Guild Receptionist's guild_hut into all five vanilla village house pools
- * (plains/savanna/taiga/snowy/desert) at server start. Pool weight is not the real spawn rate -
- * village generation skips any candidate that doesn't fit against already-placed houses.
+ * Adds the guild_hut to all five vanilla villages on server start. The real chance is lower than
+ * the weight, since it also has to fit between the other houses.
  */
 public final class VillageStructureInjector {
     private VillageStructureInjector() {
@@ -30,16 +29,17 @@ public final class VillageStructureInjector {
     private static final ResourceLocation GUILD_HUT = new ResourceLocation("creraces", "guild_hut");
 
     public static void inject(MinecraftServer server) {
-        Registry<StructureTemplatePool> poolRegistry = server.registryAccess().registryOrThrow(Registries.TEMPLATE_POOL);
-        Registry<StructureProcessorList> processorRegistry = server.registryAccess().registryOrThrow(Registries.PROCESSOR_LIST);
+        Registry<StructureTemplatePool> poolRegistry = server.registryAccess()
+                .registryOrThrow(Registries.TEMPLATE_POOL);
+        Registry<StructureProcessorList> processorRegistry = server.registryAccess()
+                .registryOrThrow(Registries.PROCESSOR_LIST);
 
         addPiece(poolRegistry, processorRegistry, "plains", "creraces:guild_hut_plains");
         addPiece(poolRegistry, processorRegistry, "savanna", "creraces:oak_to_acacia");
         addPiece(poolRegistry, processorRegistry, "taiga", "creraces:oak_to_spruce");
-        // Snowy reuses the taiga (spruce) swap - vanilla's own snowy houses are spruce-trimmed too.
+        // Snowy houses also use spruce
         addPiece(poolRegistry, processorRegistry, "snowy", "creraces:oak_to_spruce");
-        // Desert has no vanilla wood-reskin convention (its houses are sandstone-dominant with
-        // oak trim, same as plains) - reuse the plains processor rather than inventing a mapping.
+        // Desert houses have no wood of their own, so use the plains one
         addPiece(poolRegistry, processorRegistry, "desert", "creraces:guild_hut_plains");
     }
 

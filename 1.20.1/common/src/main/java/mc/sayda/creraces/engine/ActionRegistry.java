@@ -8,6 +8,8 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.client.render.AnimationHandler;
 import mc.sayda.creraces.engine.actions.AOEAction;
+import mc.sayda.creraces.engine.actions.ActFromAction;
+import mc.sayda.creraces.engine.actions.AnimalActions;
 import mc.sayda.creraces.engine.actions.ApplyEffectAction;
 import mc.sayda.creraces.engine.actions.ApplyVelocityAction;
 import mc.sayda.creraces.engine.actions.AttributeModifierAction;
@@ -19,10 +21,12 @@ import mc.sayda.creraces.engine.actions.ChangeSizeAction;
 import mc.sayda.creraces.engine.actions.ChannelAction;
 import mc.sayda.creraces.engine.actions.ClaimTerritoryAction;
 import mc.sayda.creraces.engine.actions.ClearCooldownsAction;
+import mc.sayda.creraces.engine.actions.CollectItemsAction;
 import mc.sayda.creraces.engine.actions.CommandAction;
 import mc.sayda.creraces.engine.actions.CommandBodyAction;
 import mc.sayda.creraces.engine.actions.ConditionalAction;
 import mc.sayda.creraces.engine.actions.ConsumeItemAction;
+import mc.sayda.creraces.engine.actions.ConvertBlocksAction;
 import mc.sayda.creraces.engine.actions.DamageAction;
 import mc.sayda.creraces.engine.actions.DashAction;
 import mc.sayda.creraces.engine.actions.DelayAction;
@@ -30,46 +34,65 @@ import mc.sayda.creraces.engine.actions.DisableShieldAction;
 import mc.sayda.creraces.engine.actions.DropItemAction;
 import mc.sayda.creraces.engine.actions.DurabilityAction;
 import mc.sayda.creraces.engine.actions.EnchantAction;
+import mc.sayda.creraces.engine.actions.EndPossessionAction;
+import mc.sayda.creraces.engine.actions.EntitySetActions;
 import mc.sayda.creraces.engine.actions.ExpandPocketAction;
+import mc.sayda.creraces.engine.actions.ExplodeAction;
+import mc.sayda.creraces.engine.actions.ForEachItemAction;
+import mc.sayda.creraces.engine.actions.GameEventAction;
 import mc.sayda.creraces.engine.actions.GiveItemAction;
+import mc.sayda.creraces.engine.actions.HarvestAction;
 import mc.sayda.creraces.engine.actions.HealAction;
 import mc.sayda.creraces.engine.actions.InteractBlockAction;
+import mc.sayda.creraces.engine.actions.InventoryActions;
 import mc.sayda.creraces.engine.actions.ItemAnimationAction;
+import mc.sayda.creraces.engine.actions.ItemEditActions;
 import mc.sayda.creraces.engine.actions.LaunchProjectileAction;
 import mc.sayda.creraces.engine.actions.MergeBodiesAction;
 import mc.sayda.creraces.engine.actions.MessageAction;
 import mc.sayda.creraces.engine.actions.ModifyEntityDataAction;
 import mc.sayda.creraces.engine.actions.ModifyValueAction;
 import mc.sayda.creraces.engine.actions.MorphAction;
+import mc.sayda.creraces.engine.actions.MountActions;
 import mc.sayda.creraces.engine.actions.OpenGUIAction;
+import mc.sayda.creraces.engine.actions.OpenInventoryAction;
+import mc.sayda.creraces.engine.actions.PhaseBlocksAction;
 import mc.sayda.creraces.engine.actions.PlaceBlockAction;
 import mc.sayda.creraces.engine.actions.PlaySoundAction;
 import mc.sayda.creraces.engine.actions.PocketEntryAction;
+import mc.sayda.creraces.engine.actions.PossessAction;
+import mc.sayda.creraces.engine.actions.RandomTeleportAction;
 import mc.sayda.creraces.engine.actions.RaycastAction;
 import mc.sayda.creraces.engine.actions.RecallProjectilesAction;
 import mc.sayda.creraces.engine.actions.RefreshStatsAction;
 import mc.sayda.creraces.engine.actions.RemoveEffectAction;
 import mc.sayda.creraces.engine.actions.RemoveEntityAction;
 import mc.sayda.creraces.engine.actions.RemoveModifierAction;
+import mc.sayda.creraces.engine.actions.RepeatAction;
 import mc.sayda.creraces.engine.actions.SetCustomizationAction;
 import mc.sayda.creraces.engine.actions.SetFlagAction;
 import mc.sayda.creraces.engine.actions.SetOnFireAction;
 import mc.sayda.creraces.engine.actions.SleepAction;
+import mc.sayda.creraces.engine.actions.SmeltBlocksAction;
 import mc.sayda.creraces.engine.actions.SmeltItemAction;
 import mc.sayda.creraces.engine.actions.SpawnParticlesAction;
 import mc.sayda.creraces.engine.actions.SplitBodyAction;
 import mc.sayda.creraces.engine.actions.StealItemAction;
 import mc.sayda.creraces.engine.actions.StopSoundAction;
-import mc.sayda.creraces.engine.actions.SummonEntityAction;
 import mc.sayda.creraces.engine.actions.SummonClonesAction;
+import mc.sayda.creraces.engine.actions.SummonEntityAction;
 import mc.sayda.creraces.engine.actions.SwapBodyAction;
+import mc.sayda.creraces.engine.actions.SwapPlacesAction;
 import mc.sayda.creraces.engine.actions.TeleportAction;
 import mc.sayda.creraces.engine.actions.TemplateAction;
 import mc.sayda.creraces.engine.actions.TetherAction;
 import mc.sayda.creraces.engine.actions.ToggleStateAction;
+import mc.sayda.creraces.engine.actions.TriggerAdvancementAction;
 import mc.sayda.creraces.engine.actions.UnbindAbilityAction;
 import mc.sayda.creraces.engine.actions.UnclaimTerritoryAction;
 import mc.sayda.creraces.engine.actions.UpdateBlockAction;
+import mc.sayda.creraces.engine.actions.UseAbilityAction;
+import mc.sayda.creraces.engine.actions.WorldActions;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.LivingEntity;
@@ -87,7 +110,7 @@ import java.util.stream.Stream;
 public class ActionRegistry {
 
     public interface RaceAction {
-        /** Returns false when the action failed or was cancelled; action chains stop there. */
+        /** Returns false on failure, which stops the chain. */
         boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
                 @Nullable BlockPos interactPos);
     }
@@ -100,26 +123,23 @@ public class ActionRegistry {
     private static final ThreadLocal<Integer> RECURSION_DEPTH = ThreadLocal.withInitial(() -> 0);
     private static final int MAX_RECURSION_DEPTH = 16;
 
-    /**
-     * Actions that only make sense on the real player: their resources, slots, inventory, body and
-     * screen. A clone repeating an ability skips them (see CastSource), and the chain carries on.
-     */
+    /** Actions that need the real player. Clones skip them when they repeat an ability (see CastSource). */
     private static final Set<ResourceLocation> PLAYER_ONLY = Stream.of("bind", "unbind", "change_size",
             "channel", "claim_territory", "clear_cooldowns", "command", "command_body", "consume_item",
             "dash", "drop_item", "durability", "enchant", "enter_pocket", "expand_pocket", "give_item",
             "interact_block", "item_animation", "merge_bodies", "message", "modify_value", "morph",
             "open_gui", "place_block", "recall_projectiles", "refresh_stats", "set_customization", "set_flag",
             "sleep", "smelt_item", "split_body", "steal_item", "stop_sound", "summon_clones", "swap_body",
-            "teleport", "tether", "toggle_state", "unclaim_territory", "update_block")
+            "teleport", "tether", "toggle_state", "trigger_advancement", "unclaim_territory", "update_block",
+            "use_ability")
             .map(CreRaces::id).collect(Collectors.toSet());
 
-    /** Stands in for an action that could not be parsed; failing keeps the rest of its chain from running. */
+    /** Used for actions that couldn't be parsed. Fails, to stop the chain. */
     private static final RaceAction INVALID_ACTION = (player, target, slot, interactPos) -> false;
 
     /**
-     * Drops a player's transient action state (beams, tethers, channels) and resets the client-side
-     * renderers. Runs on logout (on both sides) and on death. Drawn beams and tethers are left
-     * alone: the server stops them, and the client forgets them when leaving the world.
+     * Clears a player's beams, tethers, channels and client animations. Runs on death and, on both
+     * sides, on logout.
      */
     public static void cleanup(Player player) {
         if (player == null)
@@ -132,7 +152,7 @@ public class ActionRegistry {
         EnvExecutor.runInEnv(Env.CLIENT, () -> () -> AnimationHandler.clear());
     }
 
-    /** Drops every player's beams, tethers and channels when the server stops, so none reach the next world opened. */
+    /** For when the server stops, so nothing carries over to the next world. */
     public static void clearAll() {
         BeamAction.clearAll();
         TetherAction.clearAll();
@@ -176,8 +196,8 @@ public class ActionRegistry {
 
                 int depth = RECURSION_DEPTH.get();
                 if (depth >= MAX_RECURSION_DEPTH) {
-                    CreRaces.LOGGER.warn(
-                            "Action recursion depth limit reached ({})! Skipping action to prevent stack overflow.", MAX_RECURSION_DEPTH);
+                    CreRaces.LOGGER.warn("Actions nested {} deep; skipping '{}' to avoid a stack overflow.",
+                            MAX_RECURSION_DEPTH, type);
                     return true;
                 }
 
@@ -201,10 +221,7 @@ public class ActionRegistry {
         }
     }
 
-    /**
-     * Parses the action array under {@code key}. A missing key gives an empty list; a malformed
-     * array or entry is logged and skipped.
-     */
+    /** Reads the action array under {@code key}, empty if there is none. Broken entries are logged and skipped. */
     public static List<RaceAction> listFromJson(JsonObject json, String key) {
         List<RaceAction> actions = new ArrayList<>();
         if (!json.has(key)) {
@@ -224,7 +241,7 @@ public class ActionRegistry {
         return actions;
     }
 
-    /** Runs the actions in order and stops at the first one that fails. Returns false if any failed. */
+    /** Runs actions until one fails. Returns false if one did. */
     public static boolean runChain(List<RaceAction> actions, Player player, @Nullable LivingEntity target,
             @Nullable AbilitySlot slot, @Nullable BlockPos interactPos) {
         for (RaceAction action : actions) {
@@ -235,7 +252,7 @@ public class ActionRegistry {
         return true;
     }
 
-    /** Runs every action in order, even after one fails. */
+    /** Runs all actions, even if some fail. */
     public static void runAll(List<RaceAction> actions, Player player, @Nullable LivingEntity target,
             @Nullable AbilitySlot slot, @Nullable BlockPos interactPos) {
         for (RaceAction action : actions) {
@@ -273,9 +290,30 @@ public class ActionRegistry {
         ChangeSizeAction.register();
         DisableShieldAction.register();
         OpenGUIAction.register();
+        OpenInventoryAction.register();
+        ExplodeAction.register();
+        MountActions.register();
+        RandomTeleportAction.register();
+        InventoryActions.register();
+        ItemEditActions.register();
+        EntitySetActions.register();
+        ForEachItemAction.register();
+        AnimalActions.register();
+        WorldActions.register();
+        RepeatAction.register();
+        ConvertBlocksAction.register();
+        HarvestAction.register();
+        CollectItemsAction.register();
+        SwapPlacesAction.register();
+        PossessAction.register();
+        EndPossessionAction.register();
+        SmeltBlocksAction.register();
+        PhaseBlocksAction.register();
+        GameEventAction.register();
         SmeltItemAction.register();
         TeleportAction.register();
         SetCustomizationAction.register();
+        TriggerAdvancementAction.register();
         SetFlagAction.register();
         BeamAction.register();
         SleepAction.register();
@@ -289,6 +327,8 @@ public class ActionRegistry {
         RecallProjectilesAction.register();
         RemoveEntityAction.register();
         BindAbilityAction.register();
+        UseAbilityAction.register();
+        ActFromAction.register();
         UnbindAbilityAction.register();
         EnchantAction.register();
         UpdateBlockAction.register();

@@ -30,11 +30,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/**
- * The Ratkin's stationary poison emitter.
- * Pulses Ratvenom to enemies within the configured radius (5.5 blocks by default).
- * Stacks increase every 0.2 of the emitter's lifetime.
- */
+/** The Ratkin's stationary poison emitter. Gives Ratvenom to enemies in range, stronger the longer it lasts. */
 @SuppressWarnings("null")
 public class PoisonEmitterEntity extends TamableAnimal {
 
@@ -70,14 +66,14 @@ public class PoisonEmitterEntity extends TamableAnimal {
     }
 
     /**
-     * One server tick of the venom aura, shared with PoisonEmitterMobileEntity: particles, a
-     * Ratvenom pulse on every enemy in range, and self-destruct once the lifetime runs out.
+     * One tick for both kinds of emitter: particles, Ratvenom for enemies in range, and removal
+     * once the lifetime is over.
      */
     static void pulseVenom(TamableAnimal emitter, int ticksAlive) {
         Level level = emitter.level();
         double lifetime = Math.max(1, CreRacesConfig.ENTITY_POISON_EMITTER_LIFETIME_TICKS.get());
         int stacks = venomStacks(ticksAlive / lifetime);
-        // Open sky strengthens the venom by one more stack.
+        // One level stronger under open sky
         if (level.canSeeSky(emitter.blockPosition())) {
             stacks += 1;
         }
@@ -91,8 +87,8 @@ public class PoisonEmitterEntity extends TamableAnimal {
         var venomEffect = ModMobEffects.RAT_VENOM.get();
         if (venomEffect != null) {
             LivingEntity owner = emitter.getOwner();
-            // A player owner who died or logged out takes the emitter with them.
-            if (owner instanceof Player p && (!p.isAlive() || !level.players().contains(p))) {
+            // Disappears when the owner dies or logs out
+            if (owner instanceof Player player && (!player.isAlive() || !level.players().contains(player))) {
                 emitter.discard();
                 return;
             }
@@ -105,14 +101,13 @@ public class PoisonEmitterEntity extends TamableAnimal {
                             && !RaceUtils.isImmuneToEffect(e, RAT_VENOM_ID));
 
             for (LivingEntity target : nearby) {
-                // Lets the venom's damage be credited to the owner.
+                // To credit the damage to the owner
                 if (owner != null && target instanceof IPersistentDataAccessor accessor) {
                     CompoundTag data = accessor.creraces$getPersistentData();
                     data.putString(SourceTrackedEffect.SOURCE_KEY, owner.getUUID().toString());
                 }
 
-                // Only apply or upgrade: re-applying every tick would keep resetting the duration,
-                // so RatVenomEffect's every-10-ticks damage would never line up.
+                // Don't renew it every tick. RatVenomEffect damages every 10 ticks, which would never be reached
                 MobEffectInstance existing = target.getEffect(venomEffect);
                 if (existing == null || existing.getAmplifier() < stacks) {
                     target.addEffect(new MobEffectInstance(venomEffect, 100, stacks, true, true));
@@ -126,7 +121,7 @@ public class PoisonEmitterEntity extends TamableAnimal {
         }
     }
 
-    /** One stack per fifth of the lifetime elapsed, 0 to 4. */
+    /** One level per fifth of the lifetime, 0 to 4. */
     private static int venomStacks(double lifetimeProgress) {
         if (lifetimeProgress >= 0.8) return 4;
         if (lifetimeProgress >= 0.6) return 3;

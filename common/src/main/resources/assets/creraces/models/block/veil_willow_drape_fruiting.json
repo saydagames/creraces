@@ -1,0 +1,7 @@
+{
+  "parent": "creraces:block/veil_willow_drape",
+  "textures": {
+    "veil": "creraces:block/veil_willow_drape_fruiting",
+    "particle": "creraces:block/veil_willow_drape_fruiting"
+  }
+}

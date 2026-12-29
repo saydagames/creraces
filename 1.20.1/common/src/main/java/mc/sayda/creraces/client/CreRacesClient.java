@@ -1,10 +1,14 @@
 package mc.sayda.creraces.client;
 
+import dev.architectury.event.EventResult;
 import dev.architectury.event.events.client.ClientGuiEvent;
 import dev.architectury.event.events.client.ClientLifecycleEvent;
 import dev.architectury.event.events.client.ClientPlayerEvent;
+import dev.architectury.event.events.client.ClientRawInputEvent;
 import dev.architectury.event.events.client.ClientTickEvent;
+import dev.architectury.event.events.client.ClientTooltipEvent;
 import dev.architectury.platform.Platform;
+import dev.architectury.registry.ReloadListenerRegistry;
 import dev.architectury.registry.client.level.entity.EntityModelLayerRegistry;
 import dev.architectury.registry.client.level.entity.EntityRendererRegistry;
 import dev.architectury.registry.client.particle.ParticleProviderRegistry;
@@ -18,7 +22,10 @@ import mc.sayda.creraces.ability.EssenceRegistry;
 import mc.sayda.creraces.ability.EssenceType;
 import mc.sayda.creraces.block.EssenceCauldronBlock;
 import mc.sayda.creraces.block.entity.EssenceCauldronBlockEntity;
+import mc.sayda.creraces.block.scaled.SlotLight;
 import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.client.gui.GuiParts;
+import mc.sayda.creraces.client.model.GoblinTurretModel;
 import mc.sayda.creraces.client.model.PoisonEmitterMobileModel;
 import mc.sayda.creraces.client.model.PoisonEmitterModel;
 import mc.sayda.creraces.client.model.RemainsModel;
@@ -31,17 +38,24 @@ import mc.sayda.creraces.client.particle.PoisonEmitterParticle;
 import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
-import mc.sayda.creraces.client.render.DryadBoatRenderer;
 import mc.sayda.creraces.client.render.BeamRenderer;
 import mc.sayda.creraces.client.render.BodyRenderer;
+import mc.sayda.creraces.client.render.ChalkStrokeRenderer;
 import mc.sayda.creraces.client.render.CloneRenderer;
+import mc.sayda.creraces.client.render.DryadBoatRenderer;
 import mc.sayda.creraces.client.render.ElysianVeilBloomBlockEntityRenderer;
 import mc.sayda.creraces.client.render.EssenceVortexRenderer;
+import mc.sayda.creraces.client.render.FairyStairsRenderer;
 import mc.sayda.creraces.client.render.FloatingMoteRenderer;
-import mc.sayda.creraces.client.render.MiniBlockEntityRenderer;
+import mc.sayda.creraces.client.render.GoblinTurretRenderer;
+import mc.sayda.creraces.client.render.LargeChunkMesh;
+import mc.sayda.creraces.client.render.LightRebuilds;
 import mc.sayda.creraces.client.render.PoisonEmitterMobileRenderer;
 import mc.sayda.creraces.client.render.PoisonEmitterRenderer;
 import mc.sayda.creraces.client.render.RemainsRenderer;
+import mc.sayda.creraces.client.render.RunicEnhancerRenderer;
+import mc.sayda.creraces.client.render.RunicPillarRenderer;
+import mc.sayda.creraces.client.render.SlotHolderRenderer;
 import mc.sayda.creraces.client.render.SpiritRealmRenderer;
 import mc.sayda.creraces.client.render.TetherRenderer;
 import mc.sayda.creraces.client.render.ToriiBellRenderer;
@@ -54,22 +68,32 @@ import mc.sayda.creraces.client.render.WaypointRenderer;
 import mc.sayda.creraces.client.screen.BadAppleScreen;
 import mc.sayda.creraces.client.screen.DebugScreen;
 import mc.sayda.creraces.client.screen.DynamicMirrorScreen;
-import mc.sayda.creraces.client.screen.GStateWarningScreen;
 import mc.sayda.creraces.client.screen.EssenceBeltScreen;
+import mc.sayda.creraces.client.screen.GStateWarningScreen;
 import mc.sayda.creraces.client.screen.HUDEditorScreen;
+import mc.sayda.creraces.client.screen.LevitationStoneScreen;
 import mc.sayda.creraces.client.screen.MenuGUIScreen;
 import mc.sayda.creraces.client.screen.QuestBoardScreen;
 import mc.sayda.creraces.client.screen.RaceDetailsScreen;
+import mc.sayda.creraces.client.screen.RaceInventoryScreen;
 import mc.sayda.creraces.client.screen.RaceSelectionScreen;
 import mc.sayda.creraces.client.screen.ResearchTableScreen;
+import mc.sayda.creraces.client.screen.RunicAltarScreen;
+import mc.sayda.creraces.client.screen.RunicControlPanelScreen;
+import mc.sayda.creraces.client.screen.RunicPillarScreen;
+import mc.sayda.creraces.client.screen.ShopScreen;
 import mc.sayda.creraces.client.screen.SkillWheelScreen;
+import mc.sayda.creraces.client.screen.SpellComposerScreen;
+import mc.sayda.creraces.client.screen.SpellStoneScreen;
 import mc.sayda.creraces.client.screen.SubRaceScreen;
 import mc.sayda.creraces.client.screen.TerritoryMapScreen;
+import mc.sayda.creraces.client.screen.TinkerersWorkshopScreen;
 import mc.sayda.creraces.client.waypoint.WaypointDiscovery;
 import mc.sayda.creraces.client.waypoint.WaypointStore;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.item.EssenceBucketItem;
+import mc.sayda.creraces.item.UmbrellaItem;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.network.CastAbilityPacket;
 import mc.sayda.creraces.registry.ModBlocks;
@@ -87,44 +111,64 @@ import net.minecraft.client.player.LocalPlayer;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.Item;
+
+import javax.annotation.Nullable;
 
 public class CreRacesClient {
     private static final ResourceLocation VEILWOOD_FOREST = new ResourceLocation("creraces", "veilwood_forest");
-    // The server drops an invalid race pick without replying, so an unconfirmed pick only holds the
-    // forced race menu back for this long.
+    // An invalid pick gets no answer from the server, so stop waiting after this
     private static final int RACE_CONFIRM_TIMEOUT_TICKS = 100;
 
     private static Player lastPlayerInstance = null;
     private static int raceConfirmWaitTicks = 0;
-    // Set when Esc on the race menu opened the pause menu while a race still had to be picked.
+    // Set when the race menu was left with Esc before choosing
     private static boolean pausedWhileChoosing = false;
 
     public static void init() {
         ModKeyMappings.register();
         BoundaryHandler.registerS2C();
         SpiritMobilityClient.init();
+        LevitationClient.init();
 
         registerParticles();
         registerVeilwoodEmbers();
+        ClientTickEvent.CLIENT_LEVEL_POST.register(SlotLight::tick);
+        ClientTickEvent.CLIENT_POST.register(LargeChunkMesh::tick);
         AmbientParticles.register();
 
-        // Forge's menu types are not bound yet during mod construction, so Forge registers these
-        // from client setup instead (see runClientSetupRegistrations).
+        // Too early for Forge, which does this in runClientSetupRegistrations
         if (Platform.isFabric()) {
             registerMenuScreens();
         }
 
         registerEntityRenderers();
         registerClientSetupHandlers();
+        ReloadListenerRegistry.register(PackType.CLIENT_RESOURCES, new GuiParts.Loader());
+        // Sneak-scrolling with chalk resizes the guide
+        ClientRawInputEvent.MOUSE_SCROLLED.register((client, amount) ->
+                ChalkGuide.scroll(client, amount) ? EventResult.interruptFalse() : EventResult.pass());
 
+        ClientTooltipEvent.ITEM.register((stack, lines, flag) -> ItemTooltips.append(stack, lines, flag));
         ClientGuiEvent.RENDER_HUD.register((graphics, tickDelta) -> {
-            // The HUD editor draws its own preview of the overlay
-            if (!(Minecraft.getInstance().screen instanceof HUDEditorScreen)) {
+            Minecraft minecraft = Minecraft.getInstance();
+            // Every loader runs this after the F3 screen, which must stay readable
+            boolean showsHud = !minecraft.options.renderDebug;
+            ScreenOverlays.render(graphics);
+            // Below the bars and waypoints
+            CharmClient.renderOutline(graphics, tickDelta);
+            // The HUD editor draws its own preview
+            if (showsHud && CreRacesConfig.RACE_OVERLAYS_ENABLED.get()
+                    && !(minecraft.screen instanceof HUDEditorScreen)) {
                 RaceOverlay.render(graphics, tickDelta);
             }
             SpiritRealmRenderer.renderScreenTint(graphics);
-            WaypointRenderer.render(graphics);
+            if (showsHud) {
+                WaypointRenderer.render(graphics);
+            }
+            StruggleOverlay.render(graphics, tickDelta);
         });
 
         ClientPlayerEvent.CLIENT_PLAYER_JOIN.register(player -> {
@@ -135,13 +179,19 @@ public class CreRacesClient {
             CreRaces.LOGGER.info("CreRacesClient: Requested initial sync from server.");
         });
 
+        PossessionClient.register();
+
         ClientPlayerEvent.CLIENT_PLAYER_QUIT.register(player -> {
             ClientAccess.lastSyncedPlayer = null;
+            lastPlayerInstance = null;
             ClientAccess.isWaitingForRaceSelection = false;
             ActionRegistry.cleanup(player);
             BeamRenderer.clear();
             TetherRenderer.clear();
             SpiritMobilityClient.reset();
+            ChalkGuide.clear();
+            LightRebuilds.clear();
+            CharmClient.clear();
         });
 
         registerTickHandler();
@@ -165,10 +215,7 @@ public class CreRacesClient {
         ParticleProviderRegistry.register(ModParticles.RAT_VENOM, SpriteParticle.PUFF::provider);
     }
 
-    /**
-     * Night-only embers around the player in the Veilwood Forest. Spawned from a client tick
-     * rather than the biome's ambient particle settings, which have no way to depend on the time.
-     */
+    /** Embers in the Veilwood Forest at night. Biome particles can't depend on the time. */
     private static void registerVeilwoodEmbers() {
         ClientTickEvent.CLIENT_POST.register(client -> {
             if (client.isPaused()) return;
@@ -176,7 +223,7 @@ public class CreRacesClient {
             Player player = client.player;
             if (level == null || player == null) return;
             long timeOfDay = level.getDayTime() % 24000L;
-            if (timeOfDay < 13000L || timeOfDay > 23000L) return; // daytime
+            if (timeOfDay < 13000L || timeOfDay > 23000L) return; // day
             if (!level.getBiome(player.blockPosition()).is(VEILWOOD_FOREST)) return;
             int sparks = 2 + level.random.nextInt(2);
             for (int i = 0; i < sparks; i++) {
@@ -191,8 +238,17 @@ public class CreRacesClient {
 
     private static void registerMenuScreens() {
         MenuRegistry.registerScreenFactory(ModMenuTypes.RESEARCH_TABLE.get(), ResearchTableScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.SPELLCRAFTING_TABLE.get(), SpellComposerScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.SPELL_STONE.get(), SpellStoneScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.LEVITATION_STONE.get(), LevitationStoneScreen::new);
         MenuRegistry.registerScreenFactory(ModMenuTypes.ESSENCE_BELT.get(), EssenceBeltScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.RACE_INVENTORY.get(), RaceInventoryScreen::new);
         MenuRegistry.registerScreenFactory(ModMenuTypes.QUEST_BOARD.get(), QuestBoardScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.SHOP.get(), ShopScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.RUNIC_ALTAR.get(), RunicAltarScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.RUNIC_PILLAR.get(), RunicPillarScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.RUNIC_CONTROL_PANEL.get(), RunicControlPanelScreen::new);
+        MenuRegistry.registerScreenFactory(ModMenuTypes.TINKERERS_WORKSHOP.get(), TinkerersWorkshopScreen::new);
     }
 
     private static void registerEntityRenderers() {
@@ -200,6 +256,18 @@ public class CreRacesClient {
 
         EntityModelLayerRegistry.register(TrollPillarModel.LAYER_LOCATION, TrollPillarModel::createBodyLayer);
         EntityRendererRegistry.register(ModEntities.TROLL_PILLAR, TrollPillarRenderer::new);
+        EntityModelLayerRegistry.register(GoblinTurretModel.LAYER_LOCATION, GoblinTurretModel::createBodyLayer);
+        EntityModelLayerRegistry.register(GoblinTurretModel.ADVANCED_LAYER_LOCATION,
+                GoblinTurretModel::createAdvancedLayer);
+        EntityRendererRegistry.register(ModEntities.GOBLIN_TURRET,
+                context -> new GoblinTurretRenderer(context, GoblinTurretModel.LAYER_LOCATION, "goblin_turret",
+                        "mad_turret"));
+        EntityRendererRegistry.register(ModEntities.GOBLIN_TURRET_ADVANCED, context -> new GoblinTurretRenderer(
+                context, GoblinTurretModel.ADVANCED_LAYER_LOCATION, "goblin_turret_advanced"));
+        EntityRendererRegistry.register(ModEntities.SLINGSHOT_STONE, ThrownItemRenderer::new);
+        EntityRendererRegistry.register(ModEntities.TURRET_BULLET,
+                context -> new ThrownItemRenderer<>(context, 0.5f, false));
+        EntityRendererRegistry.register(ModEntities.CHALK_STROKE, ChalkStrokeRenderer::new);
 
         EntityModelLayerRegistry.register(PoisonEmitterModel.LAYER_LOCATION, PoisonEmitterModel::createBodyLayer);
         EntityRendererRegistry.register(ModEntities.POISON_EMITTER, PoisonEmitterRenderer::new);
@@ -227,11 +295,8 @@ public class CreRacesClient {
     }
 
     private static void registerClientSetupHandlers() {
-        // Fabric can run this immediately: architectury-fabric's own client entrypoint may fire
-        // CLIENT_SETUP before ours gets a chance to register a listener (Fabric doesn't guarantee
-        // entrypoint order between mods), so waiting on the event risks silently missing it entirely.
-        // Forge and NeoForge still need the deferred event, since their registry entries are not
-        // bound yet during mod construction.
+        // On Fabric CLIENT_SETUP may already have fired, since the order of entrypoints isn't
+        // fixed. Forge has to wait until its registries are filled
         if (Platform.isFabric()) {
             runClientSetupRegistrations();
         } else {
@@ -249,11 +314,15 @@ public class CreRacesClient {
     }
 
     private static void registerBlockEntityRenderers() {
-        BlockEntityRendererRegistry.register(ModBlocks.MICRO_BLOCK_ENTITY.get(), MiniBlockEntityRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.MINI_BLOCK_ENTITY.get(), SlotHolderRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.LARGE_BLOCK_ENTITY.get(), SlotHolderRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.FAIRY_STAIRS_ENTITY.get(), FairyStairsRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.TORII_BELL_ENTITY.get(), ToriiBellRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.VEIL_MUSHROOM_BE.get(), VeilMushroomBlockEntityRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.VEIL_BLOOM_BE.get(), ElysianVeilBloomBlockEntityRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.ESSENCE_VORTEX_ENTITY.get(), EssenceVortexRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.RUNIC_PILLAR_ENTITY.get(), RunicPillarRenderer::new);
+        BlockEntityRendererRegistry.register(ModBlocks.RUNIC_ENHANCER_ENTITY.get(), RunicEnhancerRenderer::new);
         BlockEntityRendererRegistry.register(ModBlocks.VEIL_WILLOW_SAPLING_BE.get(),
                 VeilWillowSaplingBlockEntityRenderer::new);
     }
@@ -262,29 +331,30 @@ public class CreRacesClient {
         ColorHandlerRegistry.registerBlockColors(
                 (state, world, pos, tintIndex) -> 0xFF00FFFF,
                 ModBlocks.VEIL_WILLOW_LEAVES.get(),
-                ModBlocks.VEIL_WILLOW_DRAPE.get());
+                ModBlocks.VEIL_WILLOW_DRAPE.get(),
+                ModBlocks.VEIL_WILLOW_DRAPE_FLOWERING.get());
         ColorHandlerRegistry.registerItemColors(
                 (stack, tintIndex) -> 0xFF00FFFF,
                 ModBlocks.VEIL_WILLOW_LEAVES.get(),
-                ModBlocks.VEIL_WILLOW_DRAPE.get());
+                ModBlocks.VEIL_WILLOW_DRAPE.get(),
+                ModBlocks.VEIL_WILLOW_DRAPE_FLOWERING.get());
 
-        // Essence cauldron: the liquid face (tintindex 0) takes the stored essence type's colour
+        // Essence cauldron liquid
         ColorHandlerRegistry.registerBlockColors(
                 (state, world, pos, tintIndex) -> {
                     if (tintIndex != 0 || world == null || pos == null) return -1;
-                    // Gate on the block state rather than the block entity alone: the state is
-                    // always current at render time, while block entity data can lag its packet.
+                    // Check the block state, the block entity may arrive later
                     if (state.getValue(EssenceCauldronBlock.HAS_ESSENCE)
                             && world.getBlockEntity(pos) instanceof EssenceCauldronBlockEntity be
                             && be.getEssenceType() != null) {
                         return 0xFF000000 | be.getEssenceType().getColor();
                     }
-                    return 0xFF3F76E4; // vanilla water blue
+                    return 0xFF3F76E4;
                 },
                 ModBlocks.ESSENCE_CAULDRON.get());
         ColorHandlerRegistry.registerItemColors((stack, tintIndex) -> -1, ModBlocks.ESSENCE_CAULDRON.get());
 
-        // Essence bucket: the layer1 overlay takes the stored essence type's colour
+        // Essence bucket contents
         ColorHandlerRegistry.registerItemColors(
                 (stack, tintIndex) -> {
                     if (tintIndex != 1) return -1;
@@ -293,17 +363,23 @@ public class CreRacesClient {
                 },
                 ModItems.ESSENCE_BUCKET.get());
 
-        // Shards, bottles, clusters and vortexes share one texture per shape, tinted per essence type
+        // Umbrella canopy
+        ColorHandlerRegistry.registerItemColors(
+                (stack, tintIndex) -> tintIndex == 0 && stack.getItem() instanceof UmbrellaItem umbrella
+                        ? 0xFF000000 | umbrella.getColor(stack)
+                        : -1,
+                ModItems.UMBRELLA.get());
+
+        // Shards, bottles, clusters and vortexes share their textures
         for (EssenceType type : EssenceType.values()) {
-            // EssenceType stores plain RGB. 1.21 honours the alpha byte of tint colours (1.20.1
-            // ignores it), so force it opaque or these would render fully transparent there.
+            // 1.21 reads the alpha of tints, so make it opaque
             int color = 0xFF000000 | type.getColor();
             ColorHandlerRegistry.registerItemColors(
                     (stack, tintIndex) -> tintIndex == 0 ? color : -1,
                     EssenceRegistry.SHARDS.get(type).get(),
                     EssenceRegistry.CLUSTER_ITEMS.get(type).get(),
                     EssenceRegistry.VORTEX_ITEMS.get(type).get());
-            // A bottle draws the glass first and the tinted essence over it, as layer 1.
+            // Layer 0 is the glass, layer 1 the essence
             ColorHandlerRegistry.registerItemColors(
                     (stack, tintIndex) -> tintIndex == 1 ? color : -1,
                     EssenceRegistry.BOTTLES.get(type).get());
@@ -320,15 +396,15 @@ public class CreRacesClient {
                 ModBlocks.WEATHERED_TORII_BELL.get(),
                 ModBlocks.DRYAD_LEAVES.get(),
                 ModBlocks.DRYAD_LEAVES_FLOWERING.get(),
-                ModBlocks.DRYAD_LEAVES_FRUIT.get(),
                 ModBlocks.DRYAD_LANTERN.get(),
                 ModBlocks.RAT_HOLE.get(),
+                ModBlocks.RUNIC_PILLAR.get(),
                 ModBlocks.VEIL_BLOOM.get(),
                 ModBlocks.VEIL_WILLOW_LEAVES.get(),
-                ModBlocks.VEIL_WILLOW_DRAPE.get());
+                ModBlocks.VEIL_WILLOW_DRAPE.get(),
+                ModBlocks.VEIL_WILLOW_DRAPE_FLOWERING.get());
 
-        // Clusters are cross-shaped with transparent pixels; vortexes are translucent so their
-        // item alpha is respected
+        // Clusters have transparent pixels, vortexes are translucent
         for (EssenceType type : EssenceType.values()) {
             RenderTypeRegistry.register(RenderType.cutout(), EssenceRegistry.CLUSTERS.get(type).get());
             RenderTypeRegistry.register(RenderType.translucent(), EssenceRegistry.VORTEXES.get(type).get());
@@ -337,10 +413,17 @@ public class CreRacesClient {
         RenderTypeRegistry.register(RenderType.cutout(),
                 ModBlocks.DRYAD_SAPLING.get(),
                 ModBlocks.VEIL_WILLOW_SAPLING.get(),
+                ModBlocks.AUTUMN_SAPLING_ORANGE.get(),
+                ModBlocks.AUTUMN_SAPLING_RED.get(),
+                ModBlocks.AUTUMN_SAPLING_YELLOW.get(),
                 ModBlocks.VEIL_MUSHROOM.get());
-        RenderTypeRegistry.register(RenderType.translucent(), ModBlocks.MICRO_BLOCK.get());
+        RenderTypeRegistry.register(RenderType.translucent(), ModBlocks.MINI_BLOCK.get());
+        RenderTypeRegistry.register(RenderType.translucent(), ModBlocks.CONJURED_BLOCK.get());
+        RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.LIGHT_ORB.get());
+        RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.JAR.get());
+        RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.SPIKES.get(), ModBlocks.POISON_SPIKES.get());
 
-        // Fairy source liquid block, translucent like water
+        // Fairy source block
         RenderTypeRegistry.register(RenderType.translucent(), ModBlocks.FAIRY_SOURCE_BLOCK.get());
     }
 
@@ -351,31 +434,36 @@ public class CreRacesClient {
                 return;
             }
             enforceRaceSelection(minecraft, player);
+            MirrorPrompt.tick(minecraft, player);
             WaypointStore.get().tick(player);
+            KeyTraitInput.tick(minecraft);
+            ShaderView.tick(minecraft);
+            BlockRenderRules.tick(minecraft);
             WaypointDiscovery.tick(player);
+            GestureInput.tick(minecraft);
+            ChalkInput.tick(minecraft);
+            ChalkGuide.tick(minecraft);
             handleKeyPresses(minecraft);
         });
     }
 
-    /** With forced selection on, keeps putting the race menu back up until a race is chosen. */
+    /** Reopens the race menu until a race is chosen. */
     private static void enforceRaceSelection(Minecraft minecraft, LocalPlayer player) {
-        // A new player instance means a respawn or rejoin, so any earlier wait no longer applies
+        // Respawned or rejoined
         if (player != lastPlayerInstance) {
             lastPlayerInstance = player;
             ClientAccess.isWaitingForRaceSelection = false;
             pausedWhileChoosing = false;
         }
 
-        // A picked race is on its way to the server. Until the sync confirming it clears the flag
-        // (ClientAccess.handleSyncIncident), a sync sent before the pick must not reopen the menu.
+        // Wait for the server to confirm the pick, an older sync must not reopen the menu
         if (ClientAccess.isWaitingForRaceSelection && ++raceConfirmWaitTicks < RACE_CONFIRM_TIMEOUT_TICKS) {
             return;
         }
         ClientAccess.isWaitingForRaceSelection = false;
         raceConfirmWaitTicks = 0;
 
-        // The player paused from the race menu: the pause menu, and whatever they open from it
-        // (options, mod list, ...), stays until they are back in the game.
+        // Leave the pause menu and everything opened from it alone
         if (pausedWhileChoosing) {
             if (minecraft.screen != null) {
                 return;
@@ -388,7 +476,6 @@ public class CreRacesClient {
         }
     }
 
-    /** Whether forced selection is waiting for this player to pick a race. */
     private static boolean mustChooseRace(LocalPlayer player) {
         return CreRacesConfig.FORCED_SELECTION.get()
                 && player.isAlive()
@@ -396,10 +483,7 @@ public class CreRacesClient {
                 && DataUtils.getVariables(player).map(vars -> !vars.hasChosenRace()).orElse(false);
     }
 
-    /**
-     * Esc on a race menu screen. While forced selection is waiting for a race this opens the pause
-     * menu instead of returning to the game, so the player can still save and quit.
-     */
+    /** Closes a race menu screen. Opens the pause menu if a race still has to be chosen, so the player can quit. */
     public static void closeRaceMenu(Minecraft minecraft) {
         if (minecraft.player != null && mustChooseRace(minecraft.player)) {
             pausedWhileChoosing = true;
@@ -409,7 +493,7 @@ public class CreRacesClient {
         }
     }
 
-    /** Screens that forced selection leaves open rather than replacing with the race menu. */
+    /** Screens that aren't replaced by the race menu. */
     private static boolean isExemptFromForcedSelection(Screen screen) {
         return screen instanceof RaceSelectionScreen
                 || screen instanceof RaceDetailsScreen
@@ -442,6 +526,23 @@ public class CreRacesClient {
         while (ModKeyMappings.ESSENCE_BELT.consumeClick()) {
             BoundaryHandler.sendOpenEssenceBelt();
         }
+        while (ModKeyMappings.OPEN_SPELLBOOK.consumeClick()) {
+            if (carries(minecraft.player, ModItems.SPELLBOOK.get())) {
+                ClientAccess.openSpellbook();
+            }
+        }
+    }
+
+    private static boolean carries(@Nullable Player player, Item item) {
+        if (player == null) {
+            return false;
+        }
+        for (int i = 0; i < player.getInventory().getContainerSize(); i++) {
+            if (player.getInventory().getItem(i).is(item)) {
+                return true;
+            }
+        }
+        return false;
     }
 
     private static void castOnPress(KeyMapping key, AbilitySlot slot) {

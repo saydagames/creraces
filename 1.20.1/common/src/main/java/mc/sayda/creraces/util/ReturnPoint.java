@@ -12,16 +12,15 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nullable;
 
 /**
- * Where a player stood before a teleport took them into another dimension, so a way out of that
- * dimension (the tree gateways) can put them back. It lives in the player's persistent data, which a
- * respawn does not carry over, so dying forgets it.
+ * Where a player was before entering another dimension, for the tree gateways to send them back. In
+ * the persistent data, which is lost on death.
  */
 public final class ReturnPoint {
     private static final String KEY = "creraces:return_point";
 
     private ReturnPoint() {}
 
-    /** Remembers the player's current position as the way back out of {@code destination}. */
+    /** Stores the current position as the way back from {@code destination}. */
     public static void save(ServerPlayer player, ResourceKey<Level> destination) {
         CompoundTag point = new CompoundTag();
         point.putString("dimension", player.level().dimension().location().toString());
@@ -34,7 +33,7 @@ public final class ReturnPoint {
         data(player).put(KEY, point);
     }
 
-    /** Sends the player back to their saved point and forgets it. Returns false if there was none to use. */
+    /** Teleports the player back and clears the point. Returns false if there was none. */
     public static boolean sendBack(ServerPlayer player) {
         CompoundTag data = data(player);
         if (!data.contains(KEY, Tag.TAG_COMPOUND)) {
@@ -51,7 +50,7 @@ public final class ReturnPoint {
         return true;
     }
 
-    /** Forgets the saved point once the player ends up anywhere other than the dimension it leads out of. */
+    /** Clears the point if the player is in any other dimension. */
     public static void forgetUnlessIn(ServerPlayer player, ResourceKey<Level> current) {
         CompoundTag data = data(player);
         if (data.contains(KEY, Tag.TAG_COMPOUND)

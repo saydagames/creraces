@@ -6,16 +6,14 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * Who an ability's actions act from. Normally that is the casting player; while a clone repeats an
- * ability it is the clone. The "self" entity, "self" and "look" positions and the aim of raycasts,
- * beams and projectiles then mean the clone, while the player stays the caster for stats, teams
- * and ownership. Actions that only make sense on the real player (resources, slots, morphing, ...)
- * are skipped during such a replay; see ActionRegistry.
+ * Who an ability's actions act from: the caster, or a clone that repeats their ability. "self",
+ * positions and aim then use the clone, while stats, teams and ownership stay with the player.
+ * ActionRegistry skips actions that need the real player.
  */
 public final class CastSource {
     private static final ThreadLocal<Replay> CURRENT = new ThreadLocal<>();
 
-    /** A clone repeating a cast: where it acts from, and how hard its damage hits. */
+    /** A clone repeating a cast, with its damage multiplier. */
     public record Replay(LivingEntity source, double damageMultiplier) {
     }
 
@@ -31,19 +29,19 @@ public final class CastSource {
         return CURRENT.get() != null;
     }
 
-    /** The entity actions treat as "self": the clone repeating the cast, else the caster. */
+    /** The clone repeating the cast, or the caster. */
     public static LivingEntity self(Player caster) {
         Replay replay = CURRENT.get();
         return replay != null ? replay.source() : caster;
     }
 
-    /** Scales the damage of damage actions; 1 outside a replay. */
+    /** 1 outside of a replay. */
     public static double damageMultiplier() {
         Replay replay = CURRENT.get();
         return replay != null ? replay.damageMultiplier() : 1.0;
     }
 
-    /** Runs {@code body} inside {@code replay} (none when null), then restores what was current before. */
+    /** Runs {@code body} as part of {@code replay}, null for none. */
     public static void run(@Nullable Replay replay, Runnable body) {
         Replay previous = CURRENT.get();
         CURRENT.set(replay);

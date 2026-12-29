@@ -1,0 +1,36 @@
+package mc.sayda.creraces.network;
+
+import dev.architectury.networking.NetworkManager;
+import dev.architectury.utils.Env;
+import dev.architectury.utils.EnvExecutor;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.client.render.SpiritRealmRenderer;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+
+import java.util.function.Supplier;
+
+/** S2C: the spirit flame visibility gamerule. */
+public class SyncGamerulePacket {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CreRaces.MODID, "sync_gamerule");
+
+    private final boolean spiritFlameVisible;
+
+    public SyncGamerulePacket(boolean spiritFlameVisible) {
+        this.spiritFlameVisible = spiritFlameVisible;
+    }
+
+    public SyncGamerulePacket(FriendlyByteBuf buf) {
+        this.spiritFlameVisible = buf.readBoolean();
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(spiritFlameVisible);
+    }
+
+    public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
+        var context = contextSupplier.get();
+        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT,
+                () -> () -> SpiritRealmRenderer.CLIENT_SPIRIT_FLAME_VISIBLE = spiritFlameVisible));
+    }
+}

@@ -34,13 +34,13 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
-import org.jetbrains.annotations.Nullable;
 
+import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * A flying vortex that deflects hostile projectiles and pulls in and dizzies enemies within its
- * radius until its lifetime runs out. Its owner and their allies are left alone, shots included.
+ * A flying vortex that deflects projectiles and pulls in enemies, who get dizzy. Ignores its owner
+ * and their allies.
  */
 @SuppressWarnings("null")
 public class TornadoEntity extends TamableAnimal {
@@ -52,7 +52,6 @@ public class TornadoEntity extends TamableAnimal {
         super(type, level);
         this.setMaxUpStep(0.6f);
         this.xpReward = 0;
-        this.setNoAi(false);
         this.moveControl = new FlyingMoveControl(this, 10, true);
     }
 
@@ -101,7 +100,7 @@ public class TornadoEntity extends TamableAnimal {
         return true;
     }
 
-    // Returning PASS keeps Animal's feeding/breeding interaction off the tornado entirely.
+    // Skip feeding and breeding
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         return InteractionResult.PASS;
@@ -128,7 +127,7 @@ public class TornadoEntity extends TamableAnimal {
         LivingEntity owner = this.getOwner();
         AABB area = new AABB(center, center).inflate(radius);
 
-        // Deflect moving projectiles that aren't from the owner's side.
+        // Deflect hostile projectiles
         List<Projectile> projectiles = this.level().getEntitiesOfClass(Projectile.class, area,
                 p -> p.getDeltaMovement().lengthSqr() > 0 && !isOnOwnersSide(p.getOwner(), owner));
         for (Projectile p : projectiles) {
@@ -145,7 +144,7 @@ public class TornadoEntity extends TamableAnimal {
             target.addEffect(new MobEffectInstance(ModMobEffects.DIZZINESS.get(),
                     CreRacesConfig.ENTITY_TORNADO_DIZZINESS_DURATION.get(), 0, false, false));
 
-            // Subtle pull towards the center
+            // Pull towards the centre
             Vec3 delta = center.subtract(target.position());
             if (delta.length() > 0.5) {
                 target.setDeltaMovement(target.getDeltaMovement()
@@ -154,10 +153,7 @@ public class TornadoEntity extends TamableAnimal {
         }
     }
 
-    /**
-     * The owner, their pets and their allies, matching the "allies" target filter. An untamed tornado
-     * has no side, and neither does a projectile without a shooter.
-     */
+    /** Same as the "allies" target filter. False without an owner or shooter. */
     private static boolean isOnOwnersSide(@Nullable Entity entity, @Nullable LivingEntity owner) {
         if (entity == null || owner == null) {
             return false;
@@ -165,8 +161,7 @@ public class TornadoEntity extends TamableAnimal {
         return entity == owner || (entity instanceof LivingEntity living && !RaceTeamManager.canHurt(living, owner));
     }
 
-    // Projectiles go straight through the vortex: hostile ones are flung away before they reach it,
-    // and the owner's side can shoot through it.
+    // Projectiles go through, hostile ones are deflected before
     @Override
     public boolean canBeHitByProjectile() {
         return false;

@@ -27,6 +27,11 @@ allprojects {
         maven { url "https://maven.virtuoel.dev/releases" }
         maven { url "https://www.cursemaven.com" }
         maven { url "https://maven.blamejared.com" }
+        maven { url "https://thedarkcolour.github.io/KotlinForForge/" }
+        maven {
+            url "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
+            content { includeGroup "fuzs.forgeconfigapiport" }
+        }
     }
 
     tasks.withType(JavaCompile) {

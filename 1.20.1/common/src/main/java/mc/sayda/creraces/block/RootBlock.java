@@ -13,9 +13,8 @@ import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.MapColor;
 
 /**
- * Anchor for race-specific locations such as the Dryad's tree; the interaction logic lives in race
- * traits (JSON). Territory anchors are registered by ClaimTerritoryAction rather than on placement,
- * so a hand-placed block can't create a spurious anchor that later unclaims territory.
+ * Anchor for race locations such as the Dryad's tree. ClaimTerritoryAction registers the territory,
+ * a block placed by hand claims nothing.
  */
 @SuppressWarnings({"null", "deprecation"})
 public class RootBlock extends Block {
@@ -31,7 +30,7 @@ public class RootBlock extends Block {
     @Override
     public void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean isMoving) {
         if (!level.isClientSide() && !state.is(newState.getBlock())) {
-            TerritoryManager.get().removeRootBlock(pos);
+            TerritoryManager.get().removeRootBlock(level, pos);
         }
         super.onRemove(state, level, pos, newState, isMoving);
     }
@@ -39,12 +38,12 @@ public class RootBlock extends Block {
     public static Properties getDefaultProperties() {
         return Properties.of()
                 .mapColor(MapColor.DIRT)
-                .strength(-1.0f, 3600000.0f) // Indestructible
+                .strength(-1.0f, 3600000.0f)
                 .sound(SoundType.GRAVEL)
                 .noLootTable();
     }
 
-    /** True if {@code pos} is the node recorded in the player's node_x/y/z persistent state. */
+    /** Whether {@code pos} is saved as the player's node. */
     public static boolean isOwner(Player player, BlockPos pos) {
         return DataUtils.getVariables(player).map(vars -> {
             double tx = vars.getPersistentState(NODE_X);

@@ -1,11 +1,13 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.engine.SpiritMobilityHandler;
 import mc.sayda.creraces.effect.CharmedEffect;
+import mc.sayda.creraces.engine.SpiritMobilityHandler;
+import mc.sayda.creraces.faith.Believers;
 import mc.sayda.creraces.race.SocialPassivesHelper;
 import mc.sayda.creraces.registry.ModMobEffects;
 import mc.sayda.creraces.util.CombatUtils;
 import net.minecraft.world.entity.EntitySelector;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.player.Player;
@@ -17,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-/** Mob targeting rules for the social passives, the spirit realm and servants, plus Sun Resistance. */
+/** Targeting rules for mobs, charm, Sun Resistance and believers that convert. */
 @Mixin(Mob.class)
 public abstract class MobMixin {
 
@@ -31,29 +33,19 @@ public abstract class MobMixin {
     public abstract LivingEntity getTarget();
 
     /**
-     * Refuses targets the mob may not pick: players it respects ("respectedByEntities"), spirit-realm
-     * entities when the mob isn't a spirit itself, and anything sharing its servant commander.
+     * Mobs can't target the source of their charm, players they respect
+     * (creraces:respected_by_entities), entities in the spirit realm, or mobs with the same owner.
      */
     @Inject(method = "setTarget", at = @At("HEAD"), cancellable = true)
     private void creraces$preventRespectedTargeting(LivingEntity target, CallbackInfo ci) {
-        if (target != null && CharmedEffect.isCharmedBy((Mob) (Object) this, target)) {
-            ci.cancel();
+        if (target == null)
             return;
-        }
-        if (target instanceof Player player && SocialPassivesHelper.isRespectedBy(player, (Mob) (Object) this)) {
-            ci.cancel();
-            return;
-        }
-        if (target != null
-                && SpiritMobilityHandler.isOnSpiritPlane(target)
-                && !SpiritMobilityHandler.isOnSpiritPlane((LivingEntity) (Object) this)) {
-            ci.cancel();
-            return;
-        }
 
-        // Blocking this at the source means a servant never acquires a fellow servant (or its
-        // commander) as a target, rather than getting stuck on one it can never hurt.
-        if (target != null && creraces$sharesServantOwner((Mob) (Object) this, target)) {
+        Mob self = (Mob) (Object) this;
+        if (CharmedEffect.isCharmedBy(self, target)
+                || target instanceof Player player && SocialPassivesHelper.isRespectedBy(player, self)
+                || SpiritMobilityHandler.isOnSpiritPlane(target) && !SpiritMobilityHandler.isOnSpiritPlane(self)
+                || creraces$sharesServantOwner(self, target)) {
             ci.cancel();
         }
     }
@@ -73,18 +65,18 @@ public abstract class MobMixin {
         CharmedEffect.steer((Mob) (Object) this);
     }
 
-    /** Once a second, an idle mob picks a fight with the nearest player whose race it hates ("hatedByEntities"). */
+    /** Mobs without a target look for players they hate once a second (creraces:hated_by_entities). */
     @Inject(method = "customServerAiStep", at = @At("HEAD"))
     private void creraces$hateRaces(CallbackInfo ci) {
         Mob mob = (Mob) (Object) this;
 
-        // Staggered by entity id so every mob doesn't scan on the same tick.
+        // By id, so they don't all search on the same tick
         if (mob.level().getGameTime() % 20 != mob.getId() % 20)
             return;
         if (this.getTarget() != null)
             return;
 
-        // Creative and spectator players are skipped, as in vanilla targeting.
+        // Skips creative and spectator, like vanilla
         Player nearestHatedPlayer = mob.level().getNearestPlayer(
                 mob.getX(), mob.getY(), mob.getZ(), CRERACES_HATE_SCAN_RANGE,
                 entity -> entity instanceof Player player
@@ -96,10 +88,16 @@ public abstract class MobMixin {
         }
     }
 
-    /**
-     * Sun Resistance stops daylight burning, no helmet needed. Covers every mob whose burn check goes
-     * through Mob.isSunBurnTick: zombies (except husks), skeletons and phantoms.
-     */
+    /** Keeps the faith, e.g. of cured zombie villagers. */
+    @Inject(method = "convertTo", at = @At("RETURN"))
+    private void creraces$keepBelief(EntityType<?> type, boolean keepEquipment, CallbackInfoReturnable<Mob> cir) {
+        Mob converted = cir.getReturnValue();
+        if (converted != null) {
+            Believers.copyMarks((Mob) (Object) this, converted);
+        }
+    }
+
+    /** Sun Resistance protects mobs from burning in daylight. */
     @Inject(method = "isSunBurnTick", at = @At("HEAD"), cancellable = true)
     private void creraces$blockSunBurnWithResistance(CallbackInfoReturnable<Boolean> cir) {
         if (((Mob) (Object) this).hasEffect(ModMobEffects.SUN_RESISTANCE.get())) {

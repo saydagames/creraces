@@ -28,12 +28,12 @@ public class EssenceClusterBlock extends Block {
 
     public static final DirectionProperty FACING = BlockStateProperties.FACING;
 
-    private static final VoxelShape SHAPE_UP    = Block.box(3, 0, 3, 13, 11, 13);
-    private static final VoxelShape SHAPE_DOWN  = Block.box(3, 5, 3, 13, 16, 13);
+    private static final VoxelShape SHAPE_UP = Block.box(3, 0, 3, 13, 11, 13);
+    private static final VoxelShape SHAPE_DOWN = Block.box(3, 5, 3, 13, 16, 13);
     private static final VoxelShape SHAPE_NORTH = Block.box(3, 3, 5, 13, 13, 16);
     private static final VoxelShape SHAPE_SOUTH = Block.box(3, 3, 0, 13, 13, 11);
-    private static final VoxelShape SHAPE_EAST  = Block.box(0, 3, 3, 11, 13, 13);
-    private static final VoxelShape SHAPE_WEST  = Block.box(5, 3, 3, 16, 13, 13);
+    private static final VoxelShape SHAPE_EAST = Block.box(0, 3, 3, 11, 13, 13);
+    private static final VoxelShape SHAPE_WEST = Block.box(5, 3, 3, 16, 13, 13);
 
     private final EssenceType essenceType;
 
@@ -68,12 +68,12 @@ public class EssenceClusterBlock extends Block {
     @Override
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext ctx) {
         return switch (state.getValue(FACING)) {
-            case DOWN  -> SHAPE_DOWN;
+            case DOWN -> SHAPE_DOWN;
             case NORTH -> SHAPE_NORTH;
             case SOUTH -> SHAPE_SOUTH;
-            case EAST  -> SHAPE_EAST;
-            case WEST  -> SHAPE_WEST;
-            default    -> SHAPE_UP;
+            case EAST -> SHAPE_EAST;
+            case WEST -> SHAPE_WEST;
+            default -> SHAPE_UP;
         };
     }
 
@@ -104,7 +104,7 @@ public class EssenceClusterBlock extends Block {
         addEssenceParticle(level, essenceType, px, py, pz);
     }
 
-    /** Spawns one essence particle tinted with the essence type's colour. Shared with EssenceVortexBlock. */
+    /** Spawns a particle in the essence's colour. */
     static void addEssenceParticle(Level level, EssenceType type, double x, double y, double z) {
         int color = type.getColor();
         float r = ((color >> 16) & 0xFF) / 255.0f;

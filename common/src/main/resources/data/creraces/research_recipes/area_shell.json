@@ -1,0 +1,12 @@
+{
+  "area": "creraces:shell",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "void" },
+    { "q":  1, "r":  0, "essence": "air" },
+    { "q":  1, "r": -1, "essence": "air" },
+    { "q":  0, "r": -1, "essence": "air" },
+    { "q": -1, "r":  0, "essence": "air" },
+    { "q": -1, "r":  1, "essence": "air" },
+    { "q":  0, "r":  1, "essence": "air" }
+  ]
+}

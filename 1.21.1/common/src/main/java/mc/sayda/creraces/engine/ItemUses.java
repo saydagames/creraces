@@ -12,10 +12,9 @@ import javax.annotation.Nullable;
 import java.util.Map;
 
 /**
- * Items a race holds in use like food before an item_interaction trait runs (its "use_time"). The
- * item asks how long a use lasts and how it looks without knowing who holds it, so each stack in
- * such a use is remembered here. By identity: the client and server hold different stacks, even
- * in singleplayer.
+ * Items that a race uses over time, like food (an item_interaction trait with "use_time"). Items
+ * don't know who holds them when asked for the duration, so this remembers the stacks in use.
+ * Compared by identity, since client and server have different stacks.
  */
 public final class ItemUses {
     private static final Map<ItemStack, ItemInteractionTrait> IN_USE = new MapMaker().weakKeys().makeMap();
@@ -23,7 +22,7 @@ public final class ItemUses {
     private ItemUses() {
     }
 
-    /** Starts holding the item in use, if the player's race uses it over time and may do so now. */
+    /** Starts using the item if a trait allows it. */
     public static boolean begin(Player player, InteractionHand hand) {
         ItemStack stack = player.getItemInHand(hand);
         ItemInteractionTrait trait = timedUseOf(player, stack);
@@ -36,7 +35,7 @@ public final class ItemUses {
         return true;
     }
 
-    /** Keeps up with the stack in hand, which an inventory sync can swap for a copy mid-use. */
+    /** Inventory syncs can replace the stack with a copy. */
     public static void keep(LivingEntity entity, ItemStack stack) {
         if (!IN_USE.containsKey(stack) && entity instanceof Player player) {
             ItemInteractionTrait trait = timedUseOf(player, stack);
@@ -51,10 +50,7 @@ public final class ItemUses {
         return IN_USE.get(stack);
     }
 
-    /**
-     * Finishes a use: the server runs the trait. Null when this wasn't a race's use, so the item
-     * finishes its own way.
-     */
+    /** Runs the trait on the server. Null if it wasn't used by a race. */
     @Nullable
     public static ItemStack finish(Level level, LivingEntity entity, ItemStack stack) {
         IN_USE.remove(stack);

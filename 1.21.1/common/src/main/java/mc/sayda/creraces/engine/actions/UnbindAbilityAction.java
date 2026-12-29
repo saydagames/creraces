@@ -12,9 +12,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * Unbinds an ability from a specific slot, optionally restoring a previously saved ability from a customization key.
- */
+/** Clears "slot", or puts back the ability saved in the customization "restore_from". */
 public class UnbindAbilityAction implements ActionRegistry.RaceAction {
     private final AbilitySlot slot;
     @Nullable
@@ -35,7 +33,7 @@ public class UnbindAbilityAction implements ActionRegistry.RaceAction {
                 if (saved != null && !saved.isEmpty()) {
                     toRestore = ResourceLocation.tryParse(saved);
                 }
-                // Consume the saved id so a second unbind can't restore it again.
+                // Only restore it once
                 vars.setCustomization(restoreFrom, null);
             }
             vars.equipAbility(slot, toRestore);

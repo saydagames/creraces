@@ -1,0 +1,22 @@
+{
+    "creraces:name": "ability.creraces.invisibility.name",
+    "creraces:description": "ability.creraces.invisibility.description",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:textures/mob_effect/invisibility.png",
+    "creraces:cooldown": 240,
+    "creraces:cost": 10,
+    "creraces:race": ["creraces:spirit"],
+    "creraces:actions": [
+        {
+            "type": "creraces:apply_effect",
+            "effect": "creraces:true_invisibility"
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:block.note_block.chime",
+            "volume": 1,
+            "pitch": 1
+        }
+    ],
+    "creraces:wiki_page": "Ability:Invisibility"
+}

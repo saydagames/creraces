@@ -7,10 +7,10 @@ import mc.sayda.creraces.network.BoundaryHandler;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.Containers;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.entity.Entity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.BlockGetter;
@@ -27,8 +27,6 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
-import net.minecraft.world.level.storage.loot.LootParams;
-import net.minecraft.world.level.storage.loot.parameters.LootContextParams;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.Shapes;
@@ -36,41 +34,38 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nullable;
 import java.util.EnumMap;
-import java.util.List;
 import java.util.Map;
 
 public class ResearchTableBlock extends BaseEntityBlock {
 
     public static final DirectionProperty FACING = BlockStateProperties.HORIZONTAL_FACING;
     public static final EnumProperty<ResearchTablePart> PART = EnumProperty.create("part", ResearchTablePart.class);
+    public static final MapCodec<ResearchTableBlock> CODEC = simpleCodec(ResearchTableBlock::new);
 
     private static final Map<Direction, VoxelShape> LEFT_SHAPES = new EnumMap<>(Direction.class);
     private static final Map<Direction, VoxelShape> RIGHT_SHAPES = new EnumMap<>(Direction.class);
 
     static {
-        // Shapes for FACING=NORTH; each facing rotates via blockstate y-rotation rules
-        // LEFT NORTH: legs at x=1-3, shelf extends east (x=1.1-16)
+        // The model faces NORTH, the other facings are the same boxes turned clockwise. LEFT NORTH:
+        // legs at x=1-3, shelf extends east (x=1.1-16)
         LEFT_SHAPES.put(Direction.NORTH, Shapes.or(
             Block.box(1, 0, 1, 3, 14, 3),
             Block.box(1, 0, 13, 3, 14, 15),
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(1.1, 7, 1.1, 16, 8, 14.9)
         ));
-        // LEFT EAST (y=90): rotate NORTH 90 degrees CW: (minX,minZ,maxX,maxZ) -> (16-maxZ, minX, 16-minZ, maxX)
         LEFT_SHAPES.put(Direction.EAST, Shapes.or(
             Block.box(13, 0, 1, 15, 14, 3),
             Block.box(1, 0, 1, 3, 14, 3),
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(1.1, 7, 1.1, 14.9, 8, 16)
         ));
-        // LEFT SOUTH (y=180): rotate NORTH 180 degrees
         LEFT_SHAPES.put(Direction.SOUTH, Shapes.or(
             Block.box(13, 0, 13, 15, 14, 15),
             Block.box(13, 0, 1, 15, 14, 3),
             Block.box(0, 14, 0, 16, 16, 16),
             Block.box(0, 7, 1.1, 14.9, 8, 14.9)
         ));
-        // LEFT WEST (y=270): rotate NORTH 270 degrees CW
         LEFT_SHAPES.put(Direction.WEST, Shapes.or(
             Block.box(1, 0, 13, 3, 14, 15),
             Block.box(13, 0, 13, 15, 14, 15),
@@ -104,16 +99,6 @@ public class ResearchTableBlock extends BaseEntityBlock {
         ));
     }
 
-    @Override
-    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
-        Direction facing = state.getValue(FACING);
-        return state.getValue(PART) == ResearchTablePart.LEFT
-                ? LEFT_SHAPES.get(facing)
-                : RIGHT_SHAPES.get(facing);
-    }
-
-    public static final MapCodec<ResearchTableBlock> CODEC = simpleCodec(ResearchTableBlock::new);
-
     public ResearchTableBlock(Properties properties) {
         super(properties);
         this.registerDefaultState(this.stateDefinition.any()
@@ -129,6 +114,14 @@ public class ResearchTableBlock extends BaseEntityBlock {
     @Override
     protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
         builder.add(FACING, PART);
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        Direction facing = state.getValue(FACING);
+        return state.getValue(PART) == ResearchTablePart.LEFT
+                ? LEFT_SHAPES.get(facing)
+                : RIGHT_SHAPES.get(facing);
     }
 
     @Override
@@ -150,7 +143,8 @@ public class ResearchTableBlock extends BaseEntityBlock {
     }
 
     @Override
-    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer, ItemStack stack) {
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
+            ItemStack stack) {
         super.setPlacedBy(level, pos, state, placer, stack);
         if (!level.isClientSide) {
             Direction facing = state.getValue(FACING);
@@ -161,31 +155,29 @@ public class ResearchTableBlock extends BaseEntityBlock {
         }
     }
 
+    /** Only the left half drops the table, so in creative it is cleared first without drops. Doors do the same. */
     @Override
     public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
-        if (!level.isClientSide) {
-            Direction facing = state.getValue(FACING);
-            ResearchTablePart part = state.getValue(PART);
-            BlockPos partnerPos = part == ResearchTablePart.LEFT
-                    ? pos.relative(facing.getClockWise())
-                    : pos.relative(facing.getCounterClockWise());
-            BlockState partnerState = level.getBlockState(partnerPos);
-            if (partnerState.is(this) && partnerState.getValue(PART) != part) {
-                level.setBlock(partnerPos, Blocks.AIR.defaultBlockState(), Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
-                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, partnerPos, Block.getId(partnerState));
+        boolean creative = player.getAbilities().instabuild;
+        if (!level.isClientSide && creative && state.getValue(PART) == ResearchTablePart.RIGHT) {
+            BlockPos leftPos = pos.relative(state.getValue(FACING).getCounterClockWise());
+            BlockState leftState = level.getBlockState(leftPos);
+            if (leftState.is(this) && leftState.getValue(PART) == ResearchTablePart.LEFT) {
+                level.setBlock(leftPos, Blocks.AIR.defaultBlockState(),
+                        Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, leftPos, Block.getId(leftState));
             }
         }
         return super.playerWillDestroy(level, pos, state, player);
     }
 
-    /** Creative breakers never get a drop, whichever break path consults the loot table. */
+    /** The right half drops the quill and scroll. */
     @Override
-    public List<ItemStack> getDrops(BlockState state, LootParams.Builder params) {
-        Entity entity = params.getOptionalParameter(LootContextParams.THIS_ENTITY);
-        if (entity instanceof Player player && player.getAbilities().instabuild) {
-            return List.of();
+    protected void onRemove(BlockState state, Level level, BlockPos pos, BlockState newState, boolean movedByPiston) {
+        if (!state.is(newState.getBlock()) && level.getBlockEntity(pos) instanceof ResearchTableBlockEntity table) {
+            Containers.dropContents(level, pos, table.getInventory());
         }
-        return super.getDrops(state, params);
+        super.onRemove(state, level, pos, newState, movedByPiston);
     }
 
     @Override

@@ -12,10 +12,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/**
- * Sets a "flag" (in_spirit_realm, mini_build, spirit, tiny) on the caster, or the target with
- * "entity": "target", to "value", or flips it with "operation": "toggle". Mobs carry flags as tags.
- */
+/** Sets or toggles a "flag" (see EntityFlag). */
 public class SetFlagAction implements ActionRegistry.RaceAction {
     private final EntityFlag flag;
     private final boolean value;
@@ -44,8 +41,8 @@ public class SetFlagAction implements ActionRegistry.RaceAction {
             String name = GsonHelper.getAsString(json, "flag");
             EntityFlag flag = EntityFlag.byId(name);
             if (flag == null || !flag.isWritable()) {
-                throw new IllegalArgumentException("flag '" + name + "' can't be set; settable: in_spirit_realm, "
-                        + "mini_build, spirit, tiny");
+                throw new IllegalArgumentException("flag '" + name + "' can't be set; settable: "
+                        + EntityFlag.writableIds());
             }
             String operation = GsonHelper.getAsString(json, "operation", "set");
             if (!operation.equals("set") && !operation.equals("toggle")) {

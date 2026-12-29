@@ -11,21 +11,26 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * Multiplies the food and saturation the player gets from eating by "multiplier" while "condition"
- * holds. Several of these multiply together (see RaceUtils.getFoodMultiplier).
+ * Changes what food gives the player: "add" is added to its food points, "multiplier" also affects
+ * saturation. The food is the event's item. Several of these multiply (see
+ * RaceUtils.getFoodMultiplier).
  */
 public class FoodMultiplierTrait implements TraitRegistry.RaceTrait {
+    private final ScalingValue add;
     private final ScalingValue multiplier;
     @Nullable
     private final Condition condition;
 
     FoodMultiplierTrait(JsonObject json) {
+        this.add = ScalingValue.fromJson(json, "add", 0.0);
         this.multiplier = ScalingValue.fromJson(json, "multiplier", 1.0);
         this.condition = ConditionRegistry.optional(json, "condition");
     }
 
-    public ScalingValue getMultiplier() {
-        return multiplier;
+    /** "add" does nothing for food worth 0. */
+    public double factor(Player player, int foodPoints) {
+        double factor = multiplier.evaluate(player);
+        return foodPoints > 0 ? factor * Math.max(0, foodPoints + add.evaluate(player)) / foodPoints : factor;
     }
 
     public boolean applies(Player player) {

@@ -1,5 +1,6 @@
 {
     "creraces:parent_races": ["creraces:elves"],
+    "creraces:state": "unfinished",
     "creraces:index": 12.2,
     "creraces:name": "race.creraces.velox.name",
     "creraces:description": "race.creraces.velox.description",
@@ -8,6 +9,13 @@
     "creraces:portrait": "creraces:textures/screens/velox_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/velox_text.png",
     "creraces:difficulty": 3,
+    "creraces:skill_wheel": {
+        "damage": 3,
+        "toughness": 0,
+        "crowd_control": 1,
+        "mobility": 2,
+        "utility": 2
+    },
     "combat_buffs": [
         {
             "id": "race_attack_speed",
@@ -107,11 +115,5 @@
         }
     ],
     "creraces:starting_abilities": ["creraces:slash_n_dash", "creraces:crescent_swivel"],
-    "creraces:wiki_page": "Velox",
-    "creraces:splash_x": 13,
-    "creraces:splash_y": -13,
-    "creraces:name_tex_x": 49,
-    "creraces:name_tex_y": -34,
-    "creraces:name_tex_w": 74,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Velox"
 }

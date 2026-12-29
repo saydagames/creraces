@@ -10,8 +10,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// FairySourceFluid/EterveilFluid are shared with Fabric and can't reference NeoForge's FluidType
-// directly, so bind them here instead.
+// The fluids are in common, so they can't use NeoForge's FluidType
 @Mixin(Fluid.class)
 public class FairyFluidTypeMixin {
 

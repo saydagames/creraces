@@ -31,26 +31,22 @@ import java.util.UUID;
 import java.util.WeakHashMap;
 
 /**
- * Keeps track of each player's bodies (see BodyEntity) and moves states, health and the player
- * between them: splitting a body off, merging bodies back in, swapping places, and taking a body
- * over instead of dying. Server side.
+ * Tracks players' bodies (see BodyEntity). Handles splitting, merging, swapping places and taking
+ * over a body on death. Server only.
  */
 @SuppressWarnings("null")
 public final class BodyManager {
-    /** Each owner's loaded bodies. Weak, so bodies unloaded with their chunk don't linger here. */
+    /** Loaded bodies by owner. Weak sets, for unloaded chunks. */
     private static final Map<UUID, Set<BodyEntity>> BODIES = new HashMap<>();
-    /** The scale last given to each body, so Pehkui only resyncs one that changed. */
+    /** Last applied scales, to not sync them again. */
     private static final Map<BodyEntity, float[]> APPLIED_SCALES = new MapMaker().weakKeys().makeMap();
 
-    /** What a new body copies from its owner as it is: these states and customizations. */
+    /** The states and customizations a new body copies from its owner. */
     public record Copied(List<ResourceLocation> states, List<String> customizations) {
         public static final Copied NOTHING = new Copied(List.of(), List.of());
     }
 
-    /**
-     * A tug of war kept in a pair: the customization names the side that is ahead and the state
-     * how far ahead it is, as the shift_affinity template keeps it.
-     */
+    /** A pair from the shift_affinity template: the customization is the side that leads, the state is by how much. */
     public record Tally(String customization, ResourceLocation state) {
     }
 
@@ -61,7 +57,7 @@ public final class BodyManager {
         BODIES.clear();
     }
 
-    /** Called by each body as it ticks, which also picks up bodies loaded with their chunk. */
+    /** Called when a body ticks. */
     public static void track(BodyEntity body) {
         UUID owner = body.getOwnerUUID();
         if (owner != null && body.isAlive()) {
@@ -69,7 +65,7 @@ public final class BodyManager {
         }
     }
 
-    /** The owner's bodies that are loaded and alive; costs nothing for a player without any. */
+    /** Only loaded and living bodies. */
     public static List<BodyEntity> bodiesOf(Player owner) {
         Set<BodyEntity> bodies = BODIES.get(owner.getUUID());
         if (bodies == null) {
@@ -87,10 +83,7 @@ public final class BodyManager {
         bodiesOf(owner).forEach(BodyEntity::vanish);
     }
 
-    /**
-     * Sizes the body, sets its max health and works out its addon tints as the owner's race would
-     * for the body's own states and customizations.
-     */
+    /** Updates a body's size, health and addon tints, based on its owner's race and its own states. */
     public static void applyOwnerRace(BodyEntity body, ServerPlayer owner) {
         Race race = raceOf(owner);
         if (race == null) {
@@ -116,10 +109,9 @@ public final class BodyManager {
     }
 
     /**
-     * Moves half of the player's {@code state}, rounded down to {@code step}, into a new body beside
-     * them, with the same share of their health and a copy of whatever {@code copied} names. Fails if
-     * either part would be under {@code min}, or if the player already has {@code maxParts} parts,
-     * themselves included.
+     * Moves half of the player's {@code state}, rounded down to {@code step}, to a new body with
+     * the same share of health. Fails if either part would be below {@code min} or there are
+     * already {@code maxParts}, including the player.
      */
     public static boolean split(ServerPlayer player, ResourceLocation state, double min, double step, int maxParts,
             Copied copied, BodyEntity.Behaviour behaviour) {
@@ -159,9 +151,8 @@ public final class BodyManager {
     }
 
     /**
-     * Merges the player's bodies within {@code radius} back into them, adding each one's
-     * {@code state} and health, as long as the state stays at or under {@code max}, and settling
-     * each of the {@code tallies} between them. Fails if none could be merged.
+     * Merges bodies within {@code radius} into the player, with their {@code state} (up to
+     * {@code max}), health and {@code tallies}. Fails if none could be merged.
      */
     public static boolean merge(ServerPlayer player, ResourceLocation state, double radius, double max,
             List<Tally> tallies) {
@@ -194,9 +185,8 @@ public final class BodyManager {
     }
 
     /**
-     * Settles a tally between the player and the bodies merging into them. Each side counts as
-     * much as its strongest part, and the strongest side stays ahead by what it has over the
-     * runner-up: 7 water against 4 fire and 4 air leaves 3 water. A tie at the top leaves none.
+     * Combines the tally of the player and the merged bodies. The strongest side leads by the
+     * difference to the second: 7 water, 4 fire and 4 air makes 3 water. A tie makes 0.
      */
     private static void settle(IPlayerVariables vars, Tally tally, List<BodyEntity> merged) {
         Map<String, Double> sides = new HashMap<>();
@@ -235,10 +225,7 @@ public final class BodyManager {
         customizations.forEach((key, value) -> vars.setCustomization(key, value.isEmpty() ? null : value));
     }
 
-    /**
-     * The player and their body trade places, and with them their health and the states and
-     * customizations the body carries.
-     */
+    /** Swaps the places, health, states and customizations of a player and their body. */
     public static boolean swap(ServerPlayer player, BodyEntity body) {
         IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
         if (vars == null || !body.isOwnedBy(player) || !body.isAlive() || body.level() != player.level()) {
@@ -271,8 +258,8 @@ public final class BodyManager {
     }
 
     /**
-     * Instead of dying, the player wakes up in their sturdiest body that allows it, taking its
-     * states, customizations and health, and that body is used up. Damage nothing survives, such as /kill, still kills.
+     * Moves a dying player into their healthiest body that allows it, which uses it up. Doesn't
+     * help against /kill and the like.
      */
     public static boolean takeOverOnDeath(ServerPlayer player, DamageSource source) {
         if (source.is(DamageTypeTags.BYPASSES_INVULNERABILITY)) {

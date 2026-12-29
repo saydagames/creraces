@@ -13,10 +13,9 @@ import java.util.List;
 import java.util.Map;
 
 /**
- * A customization option for a race (tails, colors, ...): an "id", a "type" ("property", or "tint"
- * for a "#RRGGBB" value that tints its addon), the "options", a "default" and "hidden". "addon" is
- * an addon always shown with it, and "addons" maps each value to the addons it shows. Per-race
- * defaults come from the race's creraces:race_defaults.
+ * A customization of a race, like tails or colours. "type" is "property", or "tint" for a "#RRGGBB"
+ * colour. "addon" is always shown, "addons" depends on the value. Default values can be set per
+ * race with creraces:race_defaults.
  */
 public class RaceCustomization {
     private final String id;
@@ -65,7 +64,7 @@ public class RaceCustomization {
         return defaultValue;
     }
 
-    /** The race-specific default when one is configured, otherwise the general default. */
+    /** The race's own default if it has one. */
     public String getDefaultValue(ResourceLocation raceId) {
         if (raceId != null && raceDefaults.containsKey(raceId.toString())) {
             return raceDefaults.get(raceId.toString());
@@ -94,7 +93,7 @@ public class RaceCustomization {
 
         String type = GsonHelper.getAsString(json, "type", "property");
         if (!type.equals("property") && !type.equals("tint")) {
-            CreRaces.LOGGER.error("Unknown customization type '{}' (property, tint) in {}", type, json);
+            CreRaces.LOGGER.error("Unknown customization type '{}' in {}; expected property or tint", type, json);
         }
         return new RaceCustomization(
                 GsonHelper.getAsString(json, "id", "unknown"),

@@ -1,8 +1,8 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.CreRaces;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
+import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.capability.PlayerVariables;
@@ -10,27 +10,41 @@ import mc.sayda.creraces.effect.ShieldEffect;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.AttackCharge;
 import mc.sayda.creraces.engine.Breathing;
+import mc.sayda.creraces.engine.EntitySets;
 import mc.sayda.creraces.engine.ManagedModifier;
+import mc.sayda.creraces.item.CommandingStaffItem;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.race.RacePassives;
 import mc.sayda.creraces.race.ResourceTicker;
 import mc.sayda.creraces.registry.ModAttributes;
 import mc.sayda.creraces.registry.ModMobEffects;
+import mc.sayda.creraces.spellcraft.SpellBook;
 import mc.sayda.creraces.util.CriticalStrikes;
 import mc.sayda.creraces.util.ItemNbt;
 import mc.sayda.creraces.util.RaceUtils;
+import net.minecraft.ChatFormatting;
+import net.minecraft.core.Holder;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.particles.SimpleParticleType;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.Tag;
+import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.sounds.SoundSource;
+import net.minecraft.tags.TagKey;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.core.Holder;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.level.material.Fluid;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
@@ -40,17 +54,6 @@ import org.spongepowered.asm.mixin.injection.ModifyConstant;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
-import net.minecraft.world.item.ItemStack;
-import net.minecraft.sounds.SoundEvents;
-import net.minecraft.sounds.SoundSource;
-import net.minecraft.ChatFormatting;
-import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
-import mc.sayda.creraces.item.CommandingStaffItem;
-import mc.sayda.creraces.race.RacePassives;
-import net.minecraft.server.level.ServerLevel;
-import net.minecraft.tags.TagKey;
-import net.minecraft.world.level.material.Fluid;
 
 import java.util.Collection;
 import java.util.Map;
@@ -58,7 +61,6 @@ import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
 
-@SuppressWarnings("null")
 @Mixin(Player.class)
 public class PlayerMixin implements IPlayerVariables {
     @Unique
@@ -67,8 +69,7 @@ public class PlayerMixin implements IPlayerVariables {
     @Inject(method = "tick", at = @At("TAIL"))
     private void creraces$tick(CallbackInfo ci) {
         Player player = (Player) (Object) this;
-        // On the server IncidentResolver.onIncidentTick drives ResourceTicker; ticking it here as well
-        // would double-tick cooldowns and resources, so this only covers the client.
+        // Only the client, IncidentResolver.onIncidentTick already does this on the server
         if (!player.level().isClientSide()) {
             creraces$handleStaffPreselection(player);
             return;
@@ -76,7 +77,7 @@ public class PlayerMixin implements IPlayerVariables {
         ResourceTicker.tick(player);
     }
 
-    /** Runs before vanilla empties the attack meter, so attack_charged can still read this swing. */
+    /** For attack_charged, before vanilla resets the meter. */
     @Inject(method = "attack", at = @At("HEAD"))
     private void creraces$rememberAttackCharge(Entity target, CallbackInfo ci) {
         Player player = (Player) (Object) this;
@@ -87,13 +88,7 @@ public class PlayerMixin implements IPlayerVariables {
 
     @Inject(method = "attack", at = @At("HEAD"), cancellable = true)
     private void creraces$cancelAttack(Entity target, CallbackInfo ci) {
-        Player player = (Player) (Object) this;
-        var stunned = ModMobEffects.STUNNED;
-        var disarmed = ModMobEffects.DISARMED;
-        var frozen = ModMobEffects.FROZEN;
-        if ((stunned != null && player.hasEffect(stunned)) ||
-                (disarmed != null && player.hasEffect(disarmed)) ||
-                (frozen != null && player.hasEffect(frozen))) {
+        if (creraces$isRestrained((Player) (Object) this)) {
             ci.cancel();
         }
     }
@@ -104,13 +99,13 @@ public class PlayerMixin implements IPlayerVariables {
         return Breathing.turtleHelmetSeesWater(player, original.call(player, fluid));
     }
 
-    /** The only 1.5F in attack() is the jump crit multiplier on every loader. */
-    @ModifyConstant(method = "attack", constant = @Constant(floatValue = 1.5F))
+    /** 1.5F is only used for jump crits. */
+    @ModifyConstant(method = "attack", constant = @Constant(floatValue = 1.5f))
     private float creraces$jumpCritDamage(float vanilla) {
         return CriticalStrikes.jumpCritMultiplier((Player) (Object) this, vanilla);
     }
 
-    /** Player replaces LivingEntity.actuallyHurt without calling it, so shields need this hook too. */
+    /** Player overrides LivingEntity.actuallyHurt, so shields are needed here too. */
     @ModifyVariable(method = "actuallyHurt", at = @At("HEAD"), argsOnly = true)
     private float creraces$applyPlayerShields(float amount, DamageSource source) {
         return ShieldEffect.absorb((Player) (Object) this, source, amount);
@@ -133,23 +128,24 @@ public class PlayerMixin implements IPlayerVariables {
     }
 
     @Inject(method = "interactOn", at = @At("HEAD"), cancellable = true)
-    private void creraces$cancelInteraction(Entity target,
-            InteractionHand hand,
+    private void creraces$cancelInteraction(Entity target, InteractionHand hand,
             CallbackInfoReturnable<InteractionResult> cir) {
-        Player player = (Player) (Object) this;
-        var stunned = ModMobEffects.STUNNED;
-        var disarmed = ModMobEffects.DISARMED;
-        var frozen = ModMobEffects.FROZEN;
-        if ((stunned != null && player.hasEffect(stunned)) ||
-                (disarmed != null && player.hasEffect(disarmed)) ||
-                (frozen != null && player.hasEffect(frozen))) {
+        if (creraces$isRestrained((Player) (Object) this)) {
             cir.setReturnValue(InteractionResult.FAIL);
         }
     }
 
+    /** Stunned, disarmed or frozen. */
+    @Unique
+    private static boolean creraces$isRestrained(Player player) {
+        return player.hasEffect(ModMobEffects.STUNNED)
+                || player.hasEffect(ModMobEffects.DISARMED)
+                || player.hasEffect(ModMobEffects.FROZEN);
+    }
+
     @Inject(method = "createAttributes", at = @At("RETURN"))
     private static void creraces$createAttributes(CallbackInfoReturnable<AttributeSupplier.Builder> cir) {
-        // Added here instead of through a loader attribute event so one code path covers every loader.
+        // Not through a loader event, to have the same code everywhere
         try {
             AttributeSupplier.Builder builder = cir.getReturnValue();
             @SuppressWarnings("unchecked")
@@ -173,15 +169,15 @@ public class PlayerMixin implements IPlayerVariables {
                     ModAttributes.ARMOR_SHRED,
                     ModAttributes.MAGIC_RESIST,
                     ModAttributes.MAGIC_PIERCE,
-                    ModAttributes.MAGIC_SHRED
+                    ModAttributes.MAGIC_SHRED,
+                    ModAttributes.SPELL_BALANCE
             };
             for (Holder<Attribute> attribute : attributes) {
+                // Null until the attribute is registered. BootstrapMixin does that early on Fabric
                 if (attribute != null)
                     builder.add(attribute);
             }
         } catch (Exception e) {
-            // Usually means ModAttributes wasn't registered before Player loaded. BootstrapMixin
-            // orders that on Fabric, so this should never fire, but it must be visible if it does.
             CreRaces.LOGGER.error(
                     "Failed to add custom attributes to Player.createAttributes: {}", e.getMessage());
         }
@@ -189,7 +185,7 @@ public class PlayerMixin implements IPlayerVariables {
 
     @Inject(method = "readAdditionalSaveData", at = @At("TAIL"))
     private void creraces$readAdditionalSaveData(CompoundTag tag, CallbackInfo ci) {
-        if (tag.contains("creraces:data", 10)) {
+        if (tag.contains("creraces:data", Tag.TAG_COMPOUND)) {
             this.deserialize(tag.getCompound("creraces:data"));
         }
     }
@@ -199,7 +195,6 @@ public class PlayerMixin implements IPlayerVariables {
         tag.put("creraces:data", this.serialize());
     }
 
-    // IPlayerVariables implementation
     @Override
     public ResourceLocation getRace() {
         return creraces$variables.getRace();
@@ -325,6 +320,36 @@ public class PlayerMixin implements IPlayerVariables {
     }
 
     @Override
+    public double getFaith() {
+        return creraces$variables.getFaith();
+    }
+
+    @Override
+    public void setFaith(double faith) {
+        creraces$variables.setFaith(faith);
+    }
+
+    @Override
+    public long getRaceAgeTicks() {
+        return creraces$variables.getRaceAgeTicks();
+    }
+
+    @Override
+    public void setRaceAgeTicks(long ticks) {
+        creraces$variables.setRaceAgeTicks(ticks);
+    }
+
+    @Override
+    public long getLastDay() {
+        return creraces$variables.getLastDay();
+    }
+
+    @Override
+    public void setLastDay(long day) {
+        creraces$variables.setLastDay(day);
+    }
+
+    @Override
     public double getMana() {
         return creraces$variables.getMana();
     }
@@ -400,8 +425,8 @@ public class PlayerMixin implements IPlayerVariables {
     }
 
     @Override
-    public void sakuyaTimeLeap() {
-        creraces$variables.sakuyaTimeLeap();
+    public void sakuyaTimeControl() {
+        creraces$variables.sakuyaTimeControl();
     }
 
     @Override
@@ -457,6 +482,11 @@ public class PlayerMixin implements IPlayerVariables {
     @Override
     public Set<String> getGrantedPassives() {
         return creraces$variables.getGrantedPassives();
+    }
+
+    @Override
+    public Set<ResourceLocation> getHeldItemPowers() {
+        return creraces$variables.getHeldItemPowers();
     }
 
     @Override
@@ -532,6 +562,16 @@ public class PlayerMixin implements IPlayerVariables {
     @Override
     public void setGState(int state) {
         creraces$variables.setGState(state);
+    }
+
+    @Override
+    public int getGStatePreference() {
+        return creraces$variables.getGStatePreference();
+    }
+
+    @Override
+    public void setGStatePreference(int preference) {
+        creraces$variables.setGStatePreference(preference);
     }
 
     @Override
@@ -700,6 +740,36 @@ public class PlayerMixin implements IPlayerVariables {
     }
 
     @Override
+    public boolean isMiniBuildFullScale() {
+        return creraces$variables.isMiniBuildFullScale();
+    }
+
+    @Override
+    public void setMiniBuildFullScale(boolean fullScale) {
+        creraces$variables.setMiniBuildFullScale(fullScale);
+    }
+
+    @Override
+    public boolean isLargeBuild() {
+        return creraces$variables.isLargeBuild();
+    }
+
+    @Override
+    public void setLargeBuild(boolean largeBuild) {
+        creraces$variables.setLargeBuild(largeBuild);
+    }
+
+    @Override
+    public boolean isLargeMine() {
+        return creraces$variables.isLargeMine();
+    }
+
+    @Override
+    public void setLargeMine(boolean largeMine) {
+        creraces$variables.setLargeMine(largeMine);
+    }
+
+    @Override
     public boolean isUndead() {
         return creraces$variables.isUndead();
     }
@@ -730,13 +800,33 @@ public class PlayerMixin implements IPlayerVariables {
     }
 
     @Override
-    public boolean isTiny() {
-        return creraces$variables.isTiny();
+    public boolean isMini() {
+        return creraces$variables.isMini();
     }
 
     @Override
-    public void setTiny(boolean tiny) {
-        creraces$variables.setTiny(tiny);
+    public void setMini(boolean mini) {
+        creraces$variables.setMini(mini);
+    }
+
+    @Override
+    public boolean isLarge() {
+        return creraces$variables.isLarge();
+    }
+
+    @Override
+    public void setLarge(boolean large) {
+        creraces$variables.setLarge(large);
+    }
+
+    @Override
+    public String getShoulderSeat() {
+        return creraces$variables.getShoulderSeat();
+    }
+
+    @Override
+    public void setShoulderSeat(String seat) {
+        creraces$variables.setShoulderSeat(seat);
     }
 
     @Override
@@ -855,12 +945,22 @@ public class PlayerMixin implements IPlayerVariables {
         creraces$variables.clearManagedModifiers();
     }
 
+    @Override
+    public SpellBook getSpellBook() {
+        return creraces$variables.getSpellBook();
+    }
+
+    @Override
+    public EntitySets getEntitySets() {
+        return creraces$variables.getEntitySets();
+    }
+
+    /** Applies the commanding staff's new mode once the player stops sneaking. */
     @Unique
     private void creraces$handleStaffPreselection(Player player) {
         if (player.isShiftKeyDown())
             return;
 
-        // Check both hands
         creraces$checkAndActivateStaff(player, player.getMainHandItem());
         creraces$checkAndActivateStaff(player, player.getOffhandItem());
     }
@@ -878,7 +978,7 @@ public class PlayerMixin implements IPlayerVariables {
                 t.remove("PendingMode");
             });
 
-            MutableComponent modeComp = switch (activatedMode) {
+            MutableComponent modeName = switch (activatedMode) {
                 case "follow" -> Component.translatable("msg.creraces.mode_follow").withStyle(ChatFormatting.GREEN);
                 case "move" -> Component.translatable("msg.creraces.mode_move").withStyle(ChatFormatting.AQUA);
                 case "attack" -> Component.translatable("msg.creraces.mode_attack").withStyle(ChatFormatting.RED);
@@ -886,20 +986,20 @@ public class PlayerMixin implements IPlayerVariables {
                 default -> Component.translatable("msg.creraces.mode_unknown");
             };
 
-            player.displayClientMessage(Component.translatable("msg.creraces.staff_activated", modeComp), true);
+            player.displayClientMessage(Component.translatable("msg.creraces.staff_activated", modeName), true);
             player.level().playSound(null, player.getX(), player.getY(), player.getZ(),
                     SoundEvents.ARROW_HIT_PLAYER, SoundSource.PLAYERS, 0.5f, 0.5f);
 
             if (player.level() instanceof ServerLevel serverLevel) {
-                SimpleParticleType pt = switch (activatedMode) {
+                SimpleParticleType particle = switch (activatedMode) {
                     case "follow" -> ParticleTypes.HAPPY_VILLAGER;
                     case "move" -> ParticleTypes.SOUL;
                     case "attack" -> ParticleTypes.SOUL_FIRE_FLAME;
                     case "free" -> ParticleTypes.GLOW;
                     default -> ParticleTypes.SOUL;
                 };
-                serverLevel.sendParticles(pt, player.getX(), player.getY() + 2.5, player.getZ(), 10, 0.4, 0.4, 0.4,
-                        0.05);
+                serverLevel.sendParticles(particle, player.getX(), player.getY() + 2.5, player.getZ(),
+                        10, 0.4, 0.4, 0.4, 0.05);
             }
         }
     }

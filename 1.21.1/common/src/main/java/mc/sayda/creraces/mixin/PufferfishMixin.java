@@ -14,7 +14,7 @@ import java.util.function.Predicate;
 @Mixin(Pufferfish.class)
 public abstract class PufferfishMixin {
 
-    // Pufferfish don't puff up at aquatic players, like they don't at other sea life.
+    // Aquatic players don't scare pufferfish
     @ModifyExpressionValue(method = "<clinit>", at = @At(value = "FIELD", opcode = Opcodes.GETSTATIC,
             target = "Lnet/minecraft/world/entity/animal/Pufferfish;SCARY_MOB:Ljava/util/function/Predicate;"))
     private static Predicate<LivingEntity> creraces$skipStandInSeaLife(Predicate<LivingEntity> selector) {

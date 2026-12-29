@@ -5,19 +5,18 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * LoL-style combat stat getters. All but healing go through ModAttributes.resolve, so Apothic
- * Attributes' version of a stat is used when that mod is loaded and CreRaces' own attribute otherwise.
+ * Getters for combat stats like in LoL. They use ModAttributes.resolve for Apothic Attributes,
+ * except armor and healing.
  */
 public class CombatAttributes {
 
-    // Always our own: Apothic Attributes applies its healing_received itself, and effects such as
-    // Grievous Wounds modify ours.
+    // Always our own, since Apothic Attributes applies its healing_received itself. Grievous Wounds changes ours
     public static double getHealingReceived(LivingEntity entity) {
         return entity.getAttributeValue(ModAttributes.HEALING_RECEIVED.get());
     }
 
     public static double getArmor(LivingEntity entity) {
-        // Physical defense is plain vanilla armor.
+        // Vanilla's armor
         return entity.getAttributeValue(Attributes.ARMOR);
     }
 

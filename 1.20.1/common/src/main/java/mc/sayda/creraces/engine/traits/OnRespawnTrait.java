@@ -6,7 +6,6 @@ import mc.sayda.creraces.engine.EventContext;
 import mc.sayda.creraces.engine.TraitRegistry;
 import net.minecraft.world.entity.player.Player;
 
-/** Runs when the player respawns. */
 public class OnRespawnTrait extends EventTrait {
     OnRespawnTrait(JsonObject json) {
         super(json, null);

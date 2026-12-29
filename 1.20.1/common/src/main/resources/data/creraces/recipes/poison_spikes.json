@@ -1,0 +1,25 @@
+{
+  "type": "minecraft:crafting_shapeless",
+  "category": "building",
+  "ingredients": [
+    {
+      "item": "creraces:spikes"
+    },
+    {
+      "item": "creraces:spikes"
+    },
+    {
+      "item": "creraces:spikes"
+    },
+    {
+      "item": "creraces:spikes"
+    },
+    {
+      "item": "minecraft:poisonous_potato"
+    }
+  ],
+  "result": {
+    "item": "creraces:poison_spikes",
+    "count": 4
+  }
+}

@@ -1,0 +1,6 @@
+{
+    "variants": {
+        "half=lower": { "model": "creraces:block/runic_pillar_lower" },
+        "half=upper": { "model": "creraces:block/runic_pillar_upper" }
+    }
+}

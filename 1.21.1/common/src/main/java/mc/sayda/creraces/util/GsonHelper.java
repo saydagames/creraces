@@ -4,9 +4,18 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
 import com.google.gson.JsonSyntaxException;
+import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.config.CreRacesConfig;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.RegistryAccess;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.TagParser;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.packs.PackResources;
+import net.minecraft.server.packs.resources.Resource;
 import net.minecraft.server.packs.resources.ResourceManager;
 
 import javax.annotation.Nonnull;
@@ -16,22 +25,28 @@ import java.io.FileReader;
 import java.io.InputStream;
 import java.io.InputStreamReader;
 import java.nio.charset.StandardCharsets;
-import java.util.HashMap;
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 
 public class GsonHelper {
+    /** Enough for text components. */
+    private static final HolderLookup.Provider STATIC_REGISTRIES =
+            RegistryAccess.fromRegistryOfRegistries(BuiltInRegistries.REGISTRY);
+
     @Nonnull
     public static String getAsString(JsonObject json, String memberName, @Nonnull String fallback) {
         if (!json.has(memberName) || json.get(memberName).isJsonNull())
             return fallback;
-        return Objects.requireNonNull(json.get(memberName).getAsString());
+        return json.get(memberName).getAsString();
     }
 
     @Nonnull
     public static String getAsString(JsonObject json, String memberName) {
         if (json.has(memberName))
-            return Objects.requireNonNull(json.get(memberName).getAsString());
+            return json.get(memberName).getAsString();
         throw new JsonSyntaxException("Missing " + memberName);
     }
 
@@ -40,6 +55,48 @@ public class GsonHelper {
         if (!json.has(memberName) || json.get(memberName).isJsonNull())
             return fallback;
         return json.get(memberName).getAsString();
+    }
+
+    /**
+     * Reads text, either a translation key (or plain text) or a component like {"text": "Fox",
+     * "color": "gold"}. Uses {@code fallbackKey} if it's missing or invalid.
+     */
+    public static Component getAsText(JsonObject json, String memberName, String fallbackKey) {
+        return asText(json.get(memberName), fallbackKey);
+    }
+
+    /** Same as {@link #getAsText}, for list entries. */
+    public static Component asText(@Nullable JsonElement element, String fallbackKey) {
+        if (element == null || element.isJsonNull())
+            return Component.translatable(fallbackKey);
+        if (element.isJsonPrimitive())
+            return Component.translatable(element.getAsString());
+        try {
+            Component text = Component.Serializer.fromJson(element, STATIC_REGISTRIES);
+            if (text != null)
+                return text;
+        } catch (RuntimeException e) {
+            CreRaces.LOGGER.error("Malformed text component {}: {}", element, e.getMessage());
+        }
+        return Component.translatable(fallbackKey);
+    }
+
+    /** Empty if it's missing or not a list. */
+    public static List<String> getStringList(JsonObject json, String memberName) {
+        List<String> strings = new ArrayList<>();
+        if (json.has(memberName) && json.get(memberName).isJsonArray()) {
+            json.getAsJsonArray(memberName).forEach(entry -> strings.add(entry.getAsString()));
+        }
+        return strings;
+    }
+
+    /** Reads SNBT, for example "{CustomModelData: 3}". */
+    public static CompoundTag getAsCompound(JsonObject json, String memberName) {
+        try {
+            return TagParser.parseTag(getAsString(json, memberName));
+        } catch (CommandSyntaxException e) {
+            throw new IllegalArgumentException("malformed " + memberName + ": " + e.getMessage());
+        }
     }
 
     public static int getAsInt(JsonObject json, String memberName, int fallback) {
@@ -59,20 +116,26 @@ public class GsonHelper {
     }
 
     /**
-     * Reads every .json under {@code folder} from all loaded packs, keyed by namespace and the path
-     * below the folder. When DEVELOPER_RESOURCE_PATH is set, that directory's files replace the
-     * packaged ones namespace by namespace.
+     * Reads all .json files in {@code folder}, sorted from the lowest priority pack to the highest.
+     * With DEVELOPER_RESOURCE_PATH set, files from there come last and replace the whole namespace.
      */
     @Nonnull
     public static Map<ResourceLocation, JsonElement> getJsonFiles(ResourceManager resourceManager, String folder) {
-        Map<ResourceLocation, JsonElement> map = new HashMap<>();
-        resourceManager.listResources(folder, path -> path.getPath().endsWith(".json")).forEach((id, resource) -> {
-            // JSON is UTF-8; the platform default charset (Java 17 on Windows) would mangle anything non-ASCII.
+        Map<ResourceLocation, JsonElement> map = new LinkedHashMap<>();
+        List<String> packOrder = resourceManager.listPacks().map(PackResources::packId).toList();
+        List<Map.Entry<ResourceLocation, Resource>> found = new ArrayList<>(
+                resourceManager.listResources(folder, path -> path.getPath().endsWith(".json")).entrySet());
+        found.sort(Comparator.comparingInt((Map.Entry<ResourceLocation, Resource> entry) ->
+                packOrder.indexOf(entry.getValue().sourcePackId())).thenComparing(Map.Entry::getKey));
+
+        for (Map.Entry<ResourceLocation, Resource> entry : found) {
+            ResourceLocation id = entry.getKey();
+            Resource resource = entry.getValue();
+            // Java 17 on Windows doesn't default to UTF-8
             try (InputStream is = resource.open()) {
                 JsonElement json = JsonParser.parseReader(new InputStreamReader(is, StandardCharsets.UTF_8));
 
                 String path = id.getPath();
-                // Find the index after the folder name and the following slash
                 int startIndex = path.lastIndexOf(folder + "/");
                 if (startIndex == -1) {
                     startIndex = path.indexOf("/") + 1;
@@ -87,24 +150,23 @@ public class GsonHelper {
                 CreRaces.LOGGER.info("Discovered JSON file: {} -> {} from pack: {}", id, registryId,
                         resource.sourcePackId());
             } catch (Exception e) {
-                // Covers I/O, Gson and bad-id failures alike; one broken file must not stop the reload.
+                // Skip broken files
                 CreRaces.LOGGER.error("Failed to parse JSON file {}: {}", id, e.getMessage());
             }
-        });
+        }
 
         String devPathStr = CreRacesConfig.DEVELOPER_RESOURCE_PATH.get();
         if (devPathStr != null && !devPathStr.isEmpty()) {
             File devDir = new File(devPathStr);
             if (devDir.exists() && devDir.isDirectory()) {
-                // Expected structure: <devPath>/<namespace>/<folder>/...
+                // <devPath>/<namespace>/<folder>/...
                 File[] namespaces = devDir.listFiles(File::isDirectory);
                 if (namespaces != null) {
                     for (File namespaceDir : namespaces) {
                         String namespace = namespaceDir.getName();
                         File categoryDir = new File(namespaceDir, folder);
                         if (categoryDir.exists() && categoryDir.isDirectory()) {
-                            // Clear this namespace's entries first so dev-path deletions aren't
-                            // masked by stale packaged files.
+                            // Remove the packaged ones, so files deleted from the dev path are gone too
                             map.keySet().removeIf(id -> id.getNamespace().equals(namespace));
 
                             scanDevDirectory(categoryDir, namespace, "", map);
@@ -117,10 +179,7 @@ public class GsonHelper {
         return map;
     }
 
-    /**
-     * Reads a "#RRGGBB" or "#AARRGGBB" colour as ARGB. A missing key gives {@code fallback}; a
-     * malformed one is reported and gives it too.
-     */
+    /** Reads "#RRGGBB" or "#AARRGGBB" as ARGB. Uses {@code fallback} if it's missing or invalid, which is logged. */
     public static int getAsColor(JsonObject json, String memberName, int fallback) {
         if (!json.has(memberName)) {
             return fallback;

@@ -18,36 +18,31 @@ import java.util.Optional;
 import java.util.Set;
 
 /**
- * Essence bookkeeping for the research table: counts and drains essence bottles from the
- * containers touching the table and from the player's essence belt.
+ * Counts and takes essence from bottles in containers, in the player's belt and in containers next
+ * to a research table.
  */
 public class EssenceBeltHelper {
 
-    /** Belt-only count, used by screens that don't have level access. */
+    /** Only the player's belt, since clients don't know what is in containers. */
     public static int getEssenceCount(Player player, EssenceType type) {
-        return findBelt(player)
+        return PlatformServices.findBelt(player)
                 .map(belt -> belt.getItem() instanceof EssenceBeltItem item
                         ? item.getEssenceCount(belt, type) : 0)
                 .orElse(0);
     }
 
-    /**
-     * Combined count scanning neighbors of all table-part positions (deduplicated).
-     * Storage is counted separately from the belt; both contribute to the total.
-     */
+    /** The belt and all containers next to the table. */
     public static int getEssenceCount(Player player, EssenceType type, Level level, Collection<BlockPos> tableParts) {
         return getStorageCount(type, level, tableParts) + getEssenceCount(player, type);
     }
 
-    /**
-     * Storage-first consume scanning neighbors of all table-part positions (deduplicated).
-     * Drains storage completely before touching the belt.
-     */
-    public static boolean consumeEssence(ServerPlayer player, EssenceType type, int amount, Level level, Collection<BlockPos> tableParts) {
+    /** Uses containers first, then the belt. Returns false without taking anything if there isn't enough. */
+    public static boolean consumeEssence(ServerPlayer player, EssenceType type, int amount, Level level,
+            Collection<BlockPos> tableParts) {
         if (getEssenceCount(player, type, level, tableParts) < amount) return false;
         int remaining = drainFromStorage(type, level, tableParts, amount);
         if (remaining > 0) {
-            Optional<ItemStack> belt = findBelt(player);
+            Optional<ItemStack> belt = PlatformServices.findBelt(player);
             if (belt.isEmpty()) return false;
             ItemStack beltStack = belt.get();
             if (!(beltStack.getItem() instanceof EssenceBeltItem beltItem)) return false;
@@ -56,7 +51,7 @@ public class EssenceBeltHelper {
         return true;
     }
 
-    /** Essence held in the containers around the table, without the belt. */
+    /** Only containers next to the table. */
     public static int getStorageCount(EssenceType type, Level level, Collection<BlockPos> tableParts) {
         int count = 0;
         for (BlockPos neighborPos : neighborSet(tableParts)) {
@@ -67,7 +62,7 @@ public class EssenceBeltHelper {
         return count;
     }
 
-    /** Remaining charges of every bottle of {@code type} in the container. */
+    /** Charges left in all bottles of the type. */
     public static int countInContainer(Container container, EssenceType type) {
         int count = 0;
         for (int i = 0; i < container.getContainerSize(); i++) {
@@ -79,10 +74,7 @@ public class EssenceBeltHelper {
         return count;
     }
 
-    /**
-     * Drains up to {@code amount} charges from bottles of {@code type}, turning emptied ones into
-     * glass bottles. Returns how many charges could not be covered.
-     */
+    /** Leaves empty glass bottles. Returns what is still missing. */
     public static int drainFromContainer(Container container, EssenceType type, int amount) {
         int remaining = amount;
         for (int i = 0; i < container.getContainerSize() && remaining > 0; i++) {
@@ -112,7 +104,7 @@ public class EssenceBeltHelper {
         return remaining;
     }
 
-    /** All distinct block positions adjacent to any table part, excluding the parts themselves. */
+    /** All positions next to the table's blocks. */
     private static Set<BlockPos> neighborSet(Collection<BlockPos> tableParts) {
         Set<BlockPos> neighbors = new HashSet<>();
         for (BlockPos part : tableParts) {
@@ -124,9 +116,5 @@ public class EssenceBeltHelper {
             }
         }
         return neighbors;
-    }
-
-    private static Optional<ItemStack> findBelt(Player player) {
-        return PlatformServices.findBelt(player);
     }
 }

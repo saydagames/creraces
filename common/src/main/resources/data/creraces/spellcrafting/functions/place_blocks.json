@@ -1,0 +1,6 @@
+{
+    "name": "spellcraft.creraces.function.place_blocks",
+    "registry": "blocks",
+    "target": "area",
+    "actions": [{ "type": "creraces:place_block", "block": "$(entry)", "consume": true }]
+}

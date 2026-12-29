@@ -12,7 +12,7 @@ public class WikiUtils {
         String path = withTrailingSlash(CreRacesConfig.WIKI_PAGE_PATH.get());
         String namespace = CreRacesConfig.WIKI_ABILITY_NAMESPACE.get();
 
-        // Wiki page titles start with a capital letter.
+        // Titles on the wiki start with a capital letter
         if (!nameStr.isEmpty() && Character.isLowerCase(nameStr.charAt(0))) {
             nameStr = Character.toUpperCase(nameStr.charAt(0)) + nameStr.substring(1);
         }

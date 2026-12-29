@@ -1,0 +1,82 @@
+package mc.sayda.creraces.effect;
+
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.registry.ModAttributes;
+import mc.sayda.creraces.util.DamageGuard;
+import mc.sayda.creraces.util.IPersistentDataAccessor;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.damagesource.DamageSource;
+import net.minecraft.world.damagesource.DamageType;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+
+import javax.annotation.Nullable;
+import java.util.Optional;
+import java.util.UUID;
+
+/** Damage for {@link SourceTrackedEffect}s. */
+@SuppressWarnings("null")
+final class SourcedEffectDamage {
+    private SourcedEffectDamage() {
+    }
+
+    /** Null if there is no source or it isn't loaded. */
+    @Nullable
+    static Entity findSource(LivingEntity target) {
+        return findSource(target, SourceTrackedEffect.SOURCE_KEY);
+    }
+
+    /** Null if there is no source or it isn't loaded. */
+    @Nullable
+    static Entity findSource(LivingEntity target, String key) {
+        if (!(target instanceof IPersistentDataAccessor accessor) || !(target.level() instanceof ServerLevel level))
+            return null;
+        String uuid = accessor.creraces$getPersistentData().getStringOr(key, "");
+        if (uuid.isEmpty())
+            return null;
+        try {
+            return level.getEntity(UUID.fromString(uuid));
+        } catch (IllegalArgumentException malformedUuid) {
+            return null;
+        }
+    }
+
+    static double abilityPowerOf(@Nullable Entity source) {
+        if (!(source instanceof LivingEntity living))
+            return 0.0;
+        Holder<Attribute> abilityPower = ModAttributes.resolve(ModAttributes.ABILITY_POWER);
+        if (abilityPower == null)
+            return 0.0;
+        try {
+            return living.getAttributeValue(abilityPower);
+        } catch (IllegalArgumentException missingAttribute) {
+            // Only players have Ability Power
+            return 0.0;
+        }
+    }
+
+    /**
+     * Damages the target with the source as the attacker. Uses DamageGuard to not trigger on-hit
+     * traits. Does nothing if the damage type is missing.
+     */
+    static void hurt(LivingEntity target, String damageTypePath, @Nullable Entity source, float amount) {
+        ResourceKey<DamageType> key = ResourceKey.create(Registries.DAMAGE_TYPE,
+                Identifier.fromNamespaceAndPath(CreRaces.MODID, damageTypePath));
+        Optional<Holder.Reference<DamageType>> damageType = target.level().registryAccess()
+                .lookupOrThrow(Registries.DAMAGE_TYPE).get(key);
+        if (damageType.isEmpty())
+            return;
+
+        DamageGuard.setProcessing(true);
+        try {
+            target.hurtOrSimulate(new DamageSource(damageType.get(), source, source), amount);
+        } finally {
+            DamageGuard.setProcessing(false);
+        }
+    }
+}

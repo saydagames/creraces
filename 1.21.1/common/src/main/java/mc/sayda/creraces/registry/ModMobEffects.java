@@ -3,6 +3,8 @@ package mc.sayda.creraces.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.effect.AsleepEffect;
 import mc.sayda.creraces.effect.BanishmentEffect;
 import mc.sayda.creraces.effect.BleedingEffect;
 import mc.sayda.creraces.effect.BlindedEffect;
@@ -11,16 +13,20 @@ import mc.sayda.creraces.effect.BrokenWingsEffect;
 import mc.sayda.creraces.effect.CamouflageEffect;
 import mc.sayda.creraces.effect.CharmedEffect;
 import mc.sayda.creraces.effect.DizzinessEffect;
+import mc.sayda.creraces.effect.DrowsyEffect;
 import mc.sayda.creraces.effect.FairyDustEffect;
 import mc.sayda.creraces.effect.FeatherstormEffect;
 import mc.sayda.creraces.effect.FrozenEffect;
 import mc.sayda.creraces.effect.InvulnerabilityEffect;
 import mc.sayda.creraces.effect.LifeDrainEffect;
 import mc.sayda.creraces.effect.RatVenomEffect;
+import mc.sayda.creraces.effect.ResourceRestorationEffect;
 import mc.sayda.creraces.effect.RevealingEffect;
 import mc.sayda.creraces.effect.ShieldEffect;
 import mc.sayda.creraces.effect.SimpleEffect;
+import mc.sayda.creraces.effect.SizeShiftEffect;
 import mc.sayda.creraces.effect.SoggyEffect;
+import mc.sayda.creraces.effect.SugarRushEffect;
 import mc.sayda.creraces.effect.TalonStrikeEffect;
 import mc.sayda.creraces.effect.ThornsEffect;
 import mc.sayda.creraces.effect.TrollCurseEffect;
@@ -59,11 +65,11 @@ public class ModMobEffects {
                             ResourceLocation.fromNamespaceAndPath("creraces", "rooted_speed"), -1.0D,
                             AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
 
-    /** PlayerMixin blocks attacking and interacting while this is active. */
+    /** Prevents attacking and interacting with entities (PlayerMixin). */
     private static final RegistrySupplier<MobEffect> DISARMED_ENTRY = MOB_EFFECTS.register("disarmed",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x808080));
 
-    /** Roots like ROOTED and also blocks attacking and interacting (PlayerMixin). */
+    /** Like ROOTED, but also prevents attacking, interacting and abilities. */
     private static final RegistrySupplier<MobEffect> STUNNED_ENTRY = MOB_EFFECTS.register("stunned",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0xFFFF00)
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED,
@@ -82,7 +88,7 @@ public class ModMobEffects {
     private static final RegistrySupplier<MobEffect> FEATHERSTORM_ENTRY = MOB_EFFECTS.register("featherstorm",
             FeatherstormEffect::new);
 
-    /** Marker the Troll leaves on a target; its next charged hit consumes it for bonus damage. */
+    /** From the Troll. A charged hit removes it to heal and deal extra damage. */
     private static final RegistrySupplier<MobEffect> MAUL_ENTRY = MOB_EFFECTS.register("maul",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x8B4513));
 
@@ -100,7 +106,27 @@ public class ModMobEffects {
     private static final RegistrySupplier<MobEffect> FAIRY_DUST_EFFECT_ENTRY = MOB_EFFECTS.register("fairy_dust",
             FairyDustEffect::new);
 
-    // Element markers, not currently referenced by any code or data.
+    private static final RegistrySupplier<MobEffect> SUGAR_RUSH_ENTRY = MOB_EFFECTS.register("sugar_rush",
+            SugarRushEffect::new);
+    private static final RegistrySupplier<MobEffect> DROWSY_ENTRY = MOB_EFFECTS.register("drowsy",
+            () -> new DrowsyEffect().addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                    ResourceLocation.fromNamespaceAndPath("creraces", "drowsy_speed"), -0.15D,
+                    AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL));
+    private static final RegistrySupplier<MobEffect> ASLEEP_ENTRY = MOB_EFFECTS.register("asleep",
+            AsleepEffect::new);
+    private static final RegistrySupplier<MobEffect> MANA_RESTORATION_ENTRY = MOB_EFFECTS.register(
+            "mana_restoration", () -> new ResourceRestorationEffect(0x3F6FFF, "mana", "max_mana",
+                    () -> CreRacesConfig.MANA_POTION_SHARE.get()));
+    private static final RegistrySupplier<MobEffect> ENERGY_RESTORATION_ENTRY = MOB_EFFECTS.register(
+            "energy_restoration", () -> new ResourceRestorationEffect(0xFFD24A, "energy", "max_energy",
+                    () -> CreRacesConfig.ENERGY_POTION_SHARE.get()));
+
+    private static final RegistrySupplier<MobEffect> SHRINKING_ENTRY = MOB_EFFECTS.register("shrinking",
+            () -> new SizeShiftEffect(0.5f, 0x8F6FD8));
+    private static final RegistrySupplier<MobEffect> ENLARGEMENT_ENTRY = MOB_EFFECTS.register("enlargement",
+            () -> new SizeShiftEffect(2.0f, 0x3FC8B8));
+
+    // Elements, not used by the mod itself
     private static final RegistrySupplier<MobEffect> AIR_ELEMENT_ENTRY = MOB_EFFECTS.register("air_element",
             () -> new SimpleEffect(MobEffectCategory.BENEFICIAL, 0x87CEEB));
     private static final RegistrySupplier<MobEffect> EARTH_ELEMENT_ENTRY = MOB_EFFECTS.register("earth_element",
@@ -132,25 +158,20 @@ public class ModMobEffects {
     private static final RegistrySupplier<MobEffect> REVEALING_ENTRY = MOB_EFFECTS.register("revealing",
             RevealingEffect::new);
 
-    /**
-     * Immunity to sunlight burning without a helmet. Read by ResourceTicker for undead players and by
-     * MobMixin for mobs that burn in daylight.
-     */
+    /** Protects from burning in sunlight, for players in ResourceTicker and mobs in MobMixin. */
     private static final RegistrySupplier<MobEffect> SUN_RESISTANCE_ENTRY = MOB_EFFECTS.register("sun_resistance",
             () -> new SimpleEffect(MobEffectCategory.BENEFICIAL, 0xFFD700));
 
-    /** -0.4 on HEALING_RECEIVED, so healing drops to 60%. */
+    /** Reduces HEALING_RECEIVED to 60%. */
     private static final RegistrySupplier<MobEffect> GRIEVOUS_WOUNDS_ENTRY = MOB_EFFECTS.register("grievous_wounds",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x8B0000)
                     .addAttributeModifier(ModAttributes.HEALING_RECEIVED,
                             ResourceLocation.fromNamespaceAndPath("creraces", "grievous_wounds_healing"), -0.4D,
                             AttributeModifier.Operation.ADD_VALUE));
 
-    // RegistrySupplier implements Holder but is not the registry's own Holder.Reference: a
-    // MobEffectInstance built from it fails to serialize ("Unregistered holder"), and LivingEntity's
-    // effect map, keyed by holder, never matches it against effects applied through vanilla paths.
-    // So each entry's real holder is bound here once it registers, and every add/has/remove call
-    // must use these fields.
+    // Always use these and not the RegistrySupplier. It's also a Holder, but not the registry's own
+    // Holder.Reference: a MobEffectInstance with one can't be saved ("Unregistered holder"), and
+    // isn't the same effect to LivingEntity
     public static Holder<MobEffect> TALON_STRIKE;
     public static Holder<MobEffect> LIFE_DRAIN;
     public static Holder<MobEffect> RAT_VENOM;
@@ -170,6 +191,13 @@ public class ModMobEffects {
     public static Holder<MobEffect> CHARMED;
     public static Holder<MobEffect> BROKEN_WINGS;
     public static Holder<MobEffect> FAIRY_DUST_EFFECT;
+    public static Holder<MobEffect> SUGAR_RUSH;
+    public static Holder<MobEffect> DROWSY;
+    public static Holder<MobEffect> ASLEEP;
+    public static Holder<MobEffect> MANA_RESTORATION;
+    public static Holder<MobEffect> ENERGY_RESTORATION;
+    public static Holder<MobEffect> SHRINKING;
+    public static Holder<MobEffect> ENLARGEMENT;
     public static Holder<MobEffect> AIR_ELEMENT;
     public static Holder<MobEffect> EARTH_ELEMENT;
     public static Holder<MobEffect> FIRE_ELEMENT;
@@ -213,6 +241,13 @@ public class ModMobEffects {
         CHARMED_ENTRY.listen(v -> CHARMED = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
         BROKEN_WINGS_ENTRY.listen(v -> BROKEN_WINGS = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
         FAIRY_DUST_EFFECT_ENTRY.listen(v -> FAIRY_DUST_EFFECT = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        SUGAR_RUSH_ENTRY.listen(v -> SUGAR_RUSH = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        DROWSY_ENTRY.listen(v -> DROWSY = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        ASLEEP_ENTRY.listen(v -> ASLEEP = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        MANA_RESTORATION_ENTRY.listen(v -> MANA_RESTORATION = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        ENERGY_RESTORATION_ENTRY.listen(v -> ENERGY_RESTORATION = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        SHRINKING_ENTRY.listen(v -> SHRINKING = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
+        ENLARGEMENT_ENTRY.listen(v -> ENLARGEMENT = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
         AIR_ELEMENT_ENTRY.listen(v -> AIR_ELEMENT = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
         EARTH_ELEMENT_ENTRY.listen(v -> EARTH_ELEMENT = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));
         FIRE_ELEMENT_ENTRY.listen(v -> FIRE_ELEMENT = BuiltInRegistries.MOB_EFFECT.wrapAsHolder(v));

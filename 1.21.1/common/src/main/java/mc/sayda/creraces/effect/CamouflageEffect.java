@@ -14,11 +14,10 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nonnull;
 
-/** True invisibility plus a speed boost. Aquatic races lose it as soon as they are out of water and rain. */
+/** True invisibility with a speed boost. Aquatic races lose it out of water and rain. */
 public class CamouflageEffect extends TrueInvisibilityEffect {
     public CamouflageEffect() {
         super(MobEffectCategory.BENEFICIAL, 0x1E511E);
-        // +20% speed compensates for the reduced threat detection while camouflaged
         this.addAttributeModifier(Attributes.MOVEMENT_SPEED,
                 ResourceLocation.fromNamespaceAndPath("creraces", "camouflage_speed"),
                 0.2D, AttributeModifier.Operation.ADD_MULTIPLIED_TOTAL);

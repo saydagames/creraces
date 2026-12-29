@@ -11,70 +11,84 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.block.state.BlockState;
 
-import java.util.function.Consumer;
+import java.util.ArrayList;
+import java.util.List;
+import java.util.function.Predicate;
 
 /**
- * Drives quest objective progress and expiration. Each hook scans the player's inventory
- * for active quest scrolls whose objective matches, rather than tracking state elsewhere -
- * the scroll ItemStack is the single source of truth for a quest's progress.
+ * Progress and expiry of quests, stored on their scrolls. A kill, block or item only counts for the
+ * first matching scroll in the inventory, hotbar first.
  */
 public class QuestTracker {
+    private record ActiveScroll<T extends Quest.Objective>(ItemStack stack, Quest quest, T objective) {}
 
     public static void onPlayerKill(ServerPlayer killer, LivingEntity victim) {
-        forEachActiveScroll(killer, stack -> {
-            Quest quest = QuestScrollItem.getQuest(stack).orElse(null);
-            if (quest == null || !(quest.objective() instanceof Quest.KillEntityObjective objective)) return;
-            if (!objective.matches(victim)) return;
-            progress(killer, stack, quest, 1);
-        });
+        creditFirst(killer, Quest.KillEntityObjective.class, objective -> objective.matches(victim));
     }
 
     public static void onBlockBroken(ServerPlayer player, BlockState state) {
-        forEachActiveScroll(player, stack -> {
-            Quest quest = QuestScrollItem.getQuest(stack).orElse(null);
-            if (quest == null || !(quest.objective() instanceof Quest.MineBlockObjective objective)) return;
-            if (!objective.matches(state)) return;
-            progress(player, stack, quest, 1);
-        });
+        creditFirst(player, Quest.MineBlockObjective.class, objective -> objective.matches(state));
     }
 
-    /** Credits progress off the player's peak held count since accepting, not raw pickups - stops drop/re-pickup farming. */
-    public static void onItemPickup(ServerPlayer player, ItemStack picked) {
-        forEachActiveScroll(player, stack -> {
-            Quest quest = QuestScrollItem.getQuest(stack).orElse(null);
-            if (quest == null || !(quest.objective() instanceof Quest.CollectItemObjective objective)) return;
-            if (!objective.matches(picked)) return;
-            creditCollectProgress(player, stack, quest, objective);
-        });
+    private static <T extends Quest.Objective> void creditFirst(ServerPlayer player, Class<T> type,
+            Predicate<T> matches) {
+        for (ActiveScroll<T> scroll : activeScrolls(player, type)) {
+            if (matches.test(scroll.objective())) {
+                progress(player, scroll.stack(), scroll.quest(), 1);
+                return;
+            }
+        }
     }
 
-    /** Periodic fallback for pickups that don't fire PICKUP_ITEM_POST (furnace output, chests, trades). */
+    /**
+     * Only counts items above the most the player has held since taking the quest, so dropping and
+     * picking them up again doesn't help. Runs on pickup, and every second for items from furnaces,
+     * chests and trades.
+     */
     public static void recheckCollectProgress(ServerPlayer player) {
-        forEachActiveScroll(player, stack -> {
-            Quest quest = QuestScrollItem.getQuest(stack).orElse(null);
-            if (quest == null || !(quest.objective() instanceof Quest.CollectItemObjective objective)) return;
-            creditCollectProgress(player, stack, quest, objective);
-        });
+        List<ActiveScroll<Quest.CollectItemObjective>> scrolls =
+                activeScrolls(player, Quest.CollectItemObjective.class);
+        for (int i = 0; i < scrolls.size(); i++) {
+            ActiveScroll<Quest.CollectItemObjective> scroll = scrolls.get(i);
+            int credited = creditCollected(player, scroll);
+            if (credited > 0 && CreRacesConfig.KEEP_QUEST_ITEMS.get()) {
+                skipCounted(player, scroll.objective(), credited, scrolls.subList(i + 1, scrolls.size()));
+            }
+        }
     }
 
-    private static void creditCollectProgress(ServerPlayer player, ItemStack stack, Quest quest,
-            Quest.CollectItemObjective objective) {
+    /** Returns how many items it counted. */
+    private static int creditCollected(ServerPlayer player, ActiveScroll<Quest.CollectItemObjective> scroll) {
+        ItemStack stack = scroll.stack();
+        Quest.CollectItemObjective objective = scroll.objective();
         int total = QuestScrollItem.countMatching(player, objective);
         int peak = QuestScrollItem.getCollectPeak(stack);
-        if (total <= peak) return;
-
         int remaining = objective.count() - QuestScrollItem.getProgress(stack);
         int delta = Math.min(total - peak, remaining);
-        QuestScrollItem.setCollectPeak(stack, peak + delta);
-        if (delta <= 0) return;
+        if (delta <= 0) return 0;
 
-        progress(player, stack, quest, delta);
+        QuestScrollItem.setCollectPeak(stack, peak + delta);
+        progress(player, stack, scroll.quest(), delta);
         if (!CreRacesConfig.KEEP_QUEST_ITEMS.get()) {
-            // The items just credited are consumed instead of kept, so the peak must be
-            // rebaselined to the post-removal total - otherwise it would sit above the
-            // player's actual held count and silently block all future progress.
+            // The items were taken, so lower the peak or it would block further progress
             QuestScrollItem.removeMatching(player, objective, delta);
             QuestScrollItem.setCollectPeak(stack, QuestScrollItem.countMatching(player, objective));
+        }
+        return delta;
+    }
+
+    /** Items that were counted but not taken, for the scrolls after this one. */
+    private static void skipCounted(ServerPlayer player, Quest.CollectItemObjective counted, int amount,
+            List<ActiveScroll<Quest.CollectItemObjective>> later) {
+        for (ActiveScroll<Quest.CollectItemObjective> scroll : later) {
+            Quest.CollectItemObjective objective = scroll.objective();
+            boolean overlaps = player.getInventory()
+                    .hasAnyMatching(item -> counted.matches(item) && objective.matches(item));
+            if (!overlaps) continue;
+
+            int total = QuestScrollItem.countMatching(player, objective);
+            int peak = QuestScrollItem.getCollectPeak(scroll.stack());
+            if (total > peak) QuestScrollItem.setCollectPeak(scroll.stack(), Math.min(total, peak + amount));
         }
     }
 
@@ -84,9 +98,7 @@ public class QuestTracker {
                 QuestScrollItem.tick(player, stack);
             }
         }
-        // Safety net: catches any scroll matching an already-abandoned quest that wasn't in
-        // the inventory at the moment abandonQuest() ran its immediate sweep (e.g. pulled out
-        // of storage afterward).
+        // For scrolls that weren't in the inventory when the quest was abandoned
         QuestScrollItem.sweepAbandoned(player);
     }
 
@@ -105,12 +117,17 @@ public class QuestTracker {
         }
     }
 
-    private static void forEachActiveScroll(ServerPlayer player, Consumer<ItemStack> action) {
+    /** Active scrolls with this objective, in inventory order. */
+    private static <T extends Quest.Objective> List<ActiveScroll<T>> activeScrolls(ServerPlayer player, Class<T> type) {
+        List<ActiveScroll<T>> scrolls = new ArrayList<>();
         for (ItemStack stack : player.getInventory().items) {
-            if (stack.getItem() instanceof QuestScrollItem
-                    && QuestScrollItem.getState(stack) == QuestScrollItem.State.ACTIVE) {
-                action.accept(stack);
+            if (!(stack.getItem() instanceof QuestScrollItem)
+                    || QuestScrollItem.getState(stack) != QuestScrollItem.State.ACTIVE) continue;
+            Quest quest = QuestScrollItem.getQuest(stack).orElse(null);
+            if (quest != null && type.isInstance(quest.objective())) {
+                scrolls.add(new ActiveScroll<>(stack, quest, type.cast(quest.objective())));
             }
         }
+        return scrolls;
     }
 }

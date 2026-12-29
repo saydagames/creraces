@@ -50,13 +50,14 @@ public class EssenceVortexRenderer implements BlockEntityRenderer<EssenceVortexB
         poseStack.mulPose(camera.rotation());
 
         Matrix4f pose = poseStack.last().pose();
-        // entityTranslucentEmissive: no lightmap (always fullbright), NO_CULL (both sides rendered)
-        VertexConsumer consumer = bufferSource.getBuffer(RenderType.entityTranslucentEmissive(InventoryMenu.BLOCK_ATLAS));
+        // Emissive and without culling
+        VertexConsumer consumer = bufferSource.getBuffer(
+                RenderType.entityTranslucentEmissive(InventoryMenu.BLOCK_ATLAS));
 
         addVertex(consumer, pose, -0.5f, -0.5f, 0f, r, g, b, u0, v1);
-        addVertex(consumer, pose,  0.5f, -0.5f, 0f, r, g, b, u1, v1);
-        addVertex(consumer, pose,  0.5f,  0.5f, 0f, r, g, b, u1, v0);
-        addVertex(consumer, pose, -0.5f,  0.5f, 0f, r, g, b, u0, v0);
+        addVertex(consumer, pose, 0.5f, -0.5f, 0f, r, g, b, u1, v1);
+        addVertex(consumer, pose, 0.5f, 0.5f, 0f, r, g, b, u1, v0);
+        addVertex(consumer, pose, -0.5f, 0.5f, 0f, r, g, b, u0, v0);
 
         poseStack.popPose();
     }
@@ -68,9 +69,7 @@ public class EssenceVortexRenderer implements BlockEntityRenderer<EssenceVortexB
                 .uv(u, v)
                 .overlayCoords(OverlayTexture.NO_OVERLAY)
                 .uv2(LightTexture.FULL_BRIGHT)
-                // A raw world-up normal, deliberately not transformed by the pose: minecraft_mix_light
-                // reads the stored normal as-is, and (0,1,0) saturates both directional lights at any
-                // camera angle, so the billboard stays fully lit from every side.
+                // Not transformed by the pose: with a normal of (0,1,0) the billboard is fully lit from every angle
                 .normal(0f, 1f, 0f)
                 .endVertex();
     }

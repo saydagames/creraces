@@ -1,0 +1,162 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.feline.name",
+    "creraces:description": "Felines always land on their feet, leap far at a sprint and see in the dark, but they are a little frail and creepers keep their distance.",
+    "creraces:icon": "minecraft:orange_wool",
+    "creraces:portrait": "minecraft:orange_wool",
+    "creraces:difficulty": 2,
+    "creraces:index": 1200,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "fall_immunity": [
+        {
+            "id": "origins:fall_immunity/0",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 0,
+            "condition": {
+                "type": "creraces:damage_type",
+                "damage_type": "#minecraft:is_fall"
+            }
+        }
+    ],
+    "sprint_jump": [
+        {
+            "id": "origins:sprint_jump/0",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:jump_boost",
+            "amplifier": 1,
+            "visible": false,
+            "show_icon": false,
+            "condition": {
+                "type": "creraces:sprinting",
+                "entity": "self"
+            }
+        }
+    ],
+    "nine_lives": [
+        {
+            "id": "origins:nine_lives/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -2,
+            "operation": "add_value"
+        }
+    ],
+    "scare_creepers": [
+        {
+            "id": "origins:scare_creepers/0",
+            "type": "creraces:passives",
+            "creraces:respected_by_entities": [
+                "minecraft:creeper"
+            ]
+        }
+    ],
+    "cat_vision": [
+        {
+            "id": "origins:cat_vision/0",
+            "type": "creraces:keep_effect",
+            "effect": "minecraft:night_vision",
+            "amplifier": 0,
+            "visible": false,
+            "show_icon": false,
+            "condition": {
+                "type": "creraces:not",
+                "condition": {
+                    "type": "creraces:in_water",
+                    "entity": "self"
+                }
+            }
+        }
+    ],
+    "velvet_paws": [
+        {
+            "id": "origins:velvet_paws/0",
+            "type": "creraces:passives",
+            "creraces:blocked_game_events": [
+                "minecraft:step"
+            ]
+        }
+    ],
+    "weak_arms": [
+        {
+            "id": "origins:weak_arms/0",
+            "type": "creraces:mining",
+            "speed": 0,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:or",
+                        "conditions": [
+                            {
+                                "type": "creraces:block",
+                                "block": "#minecraft:base_stone_overworld",
+                                "position": {
+                                    "from": "block"
+                                }
+                            },
+                            {
+                                "type": "creraces:block",
+                                "block": "#minecraft:base_stone_nether",
+                                "position": {
+                                    "from": "block"
+                                }
+                            },
+                            {
+                                "type": "creraces:block",
+                                "block": "minecraft:sandstone",
+                                "position": {
+                                    "from": "block"
+                                }
+                            },
+                            {
+                                "type": "creraces:block",
+                                "block": "minecraft:smooth_sandstone",
+                                "position": {
+                                    "from": "block"
+                                }
+                            },
+                            {
+                                "type": "creraces:block",
+                                "block": "minecraft:red_sandstone",
+                                "position": {
+                                    "from": "block"
+                                }
+                            },
+                            {
+                                "type": "creraces:block",
+                                "block": "minecraft:smooth_red_sandstone",
+                                "position": {
+                                    "from": "block"
+                                }
+                            }
+                        ]
+                    },
+                    {
+                        "type": "creraces:adjacent_blocks",
+                        "block": [
+                            "#minecraft:base_stone_overworld",
+                            "#minecraft:base_stone_nether",
+                            "minecraft:sandstone",
+                            "minecraft:smooth_sandstone",
+                            "minecraft:red_sandstone",
+                            "minecraft:smooth_red_sandstone"
+                        ],
+                        "position": {
+                            "from": "block"
+                        },
+                        "operator": ">",
+                        "count": 2
+                    },
+                    {
+                        "type": "creraces:not",
+                        "condition": {
+                            "type": "creraces:has_effect",
+                            "effect": "minecraft:strength",
+                            "entity": "self"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

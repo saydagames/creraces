@@ -5,9 +5,11 @@ import dev.architectury.platform.forge.EventBuses;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.block.EterveilBlock;
 import mc.sayda.creraces.block.FairySourceBlock;
+import mc.sayda.creraces.block.entity.MiniBlockEntity;
+import mc.sayda.creraces.block.scaled.MiniFluids;
 import mc.sayda.creraces.client.CreRacesClient;
-import mc.sayda.creraces.config.forge.ForgeConfig;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.config.CreRacesConfigSpec;
 import mc.sayda.creraces.forge.compat.CuriosBeltCompat;
 import mc.sayda.creraces.forge.migration.LegacyBlockRemaps;
 import mc.sayda.creraces.forge.migration.LegacyMigrationHooks;
@@ -17,22 +19,26 @@ import mc.sayda.creraces.util.PlatformServices;
 import mc.sayda.creraces.worldgen.VeilwoodBiomeInjector;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.sounds.SoundEvents;
+import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
 import net.minecraft.world.item.alchemy.PotionUtils;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.crafting.Ingredient;
-import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.block.entity.BlockEntity;
+import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FluidState;
 import net.minecraft.world.phys.BlockHitResult;
-import net.minecraft.sounds.SoundEvents;
 import net.minecraftforge.api.distmarker.Dist;
 import net.minecraftforge.client.extensions.common.IClientFluidTypeExtensions;
-import net.minecraftforge.common.ForgeHooks;
 import net.minecraftforge.common.MinecraftForge;
-import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
 import net.minecraftforge.common.SoundActions;
+import net.minecraftforge.common.brewing.BrewingRecipeRegistry;
+import net.minecraftforge.common.crafting.StrictNBTIngredient;
+import net.minecraftforge.common.util.FakePlayerFactory;
 import net.minecraftforge.event.entity.player.FillBucketEvent;
 import net.minecraftforge.eventbus.api.EventPriority;
 import net.minecraftforge.eventbus.api.IEventBus;
@@ -41,6 +47,7 @@ import net.minecraftforge.fml.DistExecutor;
 import net.minecraftforge.fml.ModLoadingContext;
 import net.minecraftforge.fml.common.Mod;
 import net.minecraftforge.fml.config.ModConfig;
+import net.minecraftforge.fml.event.config.ModConfigEvent;
 import net.minecraftforge.fml.event.lifecycle.FMLCommonSetupEvent;
 import net.minecraftforge.fml.javafmlmod.FMLJavaModLoadingContext;
 import net.minecraftforge.registries.DeferredRegister;
@@ -54,51 +61,58 @@ import java.util.function.Consumer;
 @Mod(CreRaces.MODID)
 public class CreRacesForge {
 
-    /** Populated during mod construction; read by FairyFluidTypeMixin via getFluidType(). */
+    /** Used by FairyFluidTypeMixin for Fluid.getFluidType(). */
     public static RegistryObject<FluidType> FAIRY_FLUID_TYPE;
     public static RegistryObject<FluidType> ETERVEIL_FLUID_TYPE;
 
     /**
-     * FluidTypes that should get full vanilla-water semantics (isInWater(), swim splash, fall-reset,
-     * fire-clear, see WaterEquivalentFluidMixin), beyond just the #minecraft:water fluid tag. Forge's
-     * fluid rewrite hardcodes that behavior to literal identity with ForgeMod.WATER_TYPE, so a modded
-     * FluidType has to opt in here explicitly. Fairy Source is deliberately not in this list, fairy
-     * wings are meant to go soggy in real water, and their own fluid shouldn't trigger that.
+     * Fluid types that count as water, for splashes, fall distance and fire (see
+     * WaterEquivalentFluidMixin). Forge only checks for its own WATER_TYPE. Without Fairy Source,
+     * since water makes fairy wings soggy.
      */
     public static final List<RegistryObject<FluidType>> WATER_EQUIVALENT_FLUID_TYPES = new ArrayList<>();
 
     public CreRacesForge() {
-        // Must run before CreRaces.init() below: it registers a PLAYER_JOIN handler that has to
-        // resolve a migrated race before IncidentResolver's own PLAYER_JOIN handler syncs state
-        // to the client, so registration order here matters.
+        // Before CreRaces.init(), to run its join handler before IncidentResolver
         LegacyMigrationHooks.init();
         LegacyBlockRemaps.init();
         CreRacesForgeVillagerTrades.init();
+        MiniFluids.loaderFluids = new ForgeMiniFluids();
+        MiniBlockEntity.loaderBlockEntities = new MiniBlockEntity.LoaderBlockEntities() {
+            @Override
+            public void loaded(BlockEntity entity) {
+                entity.onLoad();
+            }
+
+            @Override
+            public void chunkUnloaded(BlockEntity entity) {
+                entity.onChunkUnloaded();
+            }
+        };
         CreRacesForgeVillageStructures.init();
 
         IEventBus modBus = FMLJavaModLoadingContext.get().getModEventBus();
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ForgeConfig.COMMON_SPEC,
+        // Files update CreRacesConfig when they load or change
+        modBus.addListener((ModConfigEvent.Loading event) -> CreRacesConfigSpec.apply(event.getConfig().getSpec()));
+        modBus.addListener((ModConfigEvent.Reloading event) -> CreRacesConfigSpec.apply(event.getConfig().getSpec()));
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.COMMON_SPEC,
                 "creraces/creraces-common.toml");
-        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, ForgeConfig.CLIENT_SPEC,
+        ModLoadingContext.get().registerConfig(ModConfig.Type.CLIENT, CreRacesConfigSpec.CLIENT_SPEC,
                 "creraces/creraces-client.toml");
-        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, ForgeConfig.ENTITIES_SPEC,
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
 
         EventBuses.registerModEventBus(CreRaces.MODID, modBus);
-        PlatformServices.burnTimeHandler = stack -> ForgeHooks.getBurnTime(stack, null);
-        // Curios is not a hard dependency (mods.toml has no entry for it), so only assign the
-        // Curios-backed lookup when it is actually loaded. The default beltFinder (Optional.empty())
-        // otherwise avoids a NoClassDefFoundError on CuriosApi the moment a player uses the belt.
+        PlatformServices.fakePlayer = FakePlayerFactory::get;
+        // Optional dependency, beltFinder returns nothing without it
         if (Platform.isModLoaded("curios")) {
             PlatformServices.beltFinder = CuriosBeltCompat::findBelt;
         }
 
         registerFluidTypes(modBus);
 
-        // Forge's FillBucketEvent fires before BucketPickup.pickupBlock and uses the fluid
-        // capability to fill the bucket, bypassing our pickupBlock override. Cancel it at
-        // HIGHEST priority so Forge's default handler never runs for eterveil, or for
-        // fairy_source unless fairy_source_pickup_enabled allows it.
+        // Runs before pickupBlock, and other mods could fill the bucket here. So cancel it first
+        // for eterveil, and for Fairy Source unless fairy_source_pickup_enabled is on
         MinecraftForge.EVENT_BUS.addListener(EventPriority.HIGHEST, (FillBucketEvent event) -> {
             if (event.getTarget() instanceof BlockHitResult blockHit) {
                 BlockState state = event.getLevel().getBlockState(blockHit.getBlockPos());
@@ -116,10 +130,19 @@ public class CreRacesForge {
                 CreRaces.LOGGER.warn(
                         "[CreRaces] Veilwood Forest requires TerraBlender on Forge. Install TerraBlender or set veilwood_forest_enabled=false in config.");
             }
-            BrewingRecipeRegistry.addRecipe(
-                    Ingredient.of(PotionUtils.setPotion(new ItemStack(Items.POTION), Potions.AWKWARD)),
-                    Ingredient.of(ModItems.VEIL_BLOOM_ITEM.get()),
-                    PotionUtils.setPotion(new ItemStack(Items.POTION), ModPotions.REVEALING.get()));
+            addMix(Potions.AWKWARD, ModItems.VEIL_BLOOM_ITEM.get(), ModPotions.REVEALING.get());
+            addMix(Potions.AWKWARD, ModItems.VEIL_MUSHROOM_ITEM.get(), ModPotions.SHRINKING.get());
+            addMix(ModPotions.SHRINKING.get(), Items.REDSTONE, ModPotions.LONG_SHRINKING.get());
+            addMix(ModPotions.SHRINKING.get(), Items.GLOWSTONE_DUST, ModPotions.STRONG_SHRINKING.get());
+            addMix(ModPotions.STRONG_SHRINKING.get(), Items.REDSTONE, ModPotions.LONG_STRONG_SHRINKING.get());
+            addMix(ModPotions.LONG_SHRINKING.get(), Items.GLOWSTONE_DUST, ModPotions.LONG_STRONG_SHRINKING.get());
+            addMix(Potions.AWKWARD, ModItems.VEIL_WILLOW_BERRIES.get(), ModPotions.ENLARGEMENT.get());
+            addMix(ModPotions.ENLARGEMENT.get(), Items.REDSTONE, ModPotions.LONG_ENLARGEMENT.get());
+            addMix(ModPotions.ENLARGEMENT.get(), Items.GLOWSTONE_DUST, ModPotions.STRONG_ENLARGEMENT.get());
+            addMix(ModPotions.STRONG_ENLARGEMENT.get(), Items.REDSTONE, ModPotions.LONG_STRONG_ENLARGEMENT.get());
+            addMix(ModPotions.LONG_ENLARGEMENT.get(), Items.GLOWSTONE_DUST, ModPotions.LONG_STRONG_ENLARGEMENT.get());
+            addMix(Potions.AWKWARD, Items.LAPIS_LAZULI, ModPotions.MANA.get());
+            addMix(Potions.AWKWARD, Items.GLOW_BERRIES, ModPotions.ENERGY.get());
         }));
 
         CreRaces.init();
@@ -127,7 +150,7 @@ public class CreRacesForge {
         DistExecutor.unsafeRunWhenOn(Dist.CLIENT, () -> () -> CreRacesForgeClient.init(modBus));
     }
 
-    /** One FluidType per fluid, shared by that fluid's source and flowing variants. */
+    /** One FluidType for both the source and flowing fluid. */
     private static void registerFluidTypes(IEventBus modBus) {
         DeferredRegister<FluidType> fluidTypes =
                 DeferredRegister.create(ForgeRegistries.Keys.FLUID_TYPES, CreRaces.MODID);
@@ -150,7 +173,7 @@ public class CreRacesForge {
                             new ResourceLocation("creraces", "block/fairy_source_flow");
                     @Override public ResourceLocation getStillTexture() { return STILL; }
                     @Override public ResourceLocation getFlowingTexture() { return FLOW; }
-                    /** 0xAA = ~67% opacity; preserves texture colours, adds water-like transparency. */
+                    /** 0xAA is about 67% opacity. */
                     @Override public int getTintColor() { return 0xAAFFFFFF; }
                 });
             }
@@ -173,5 +196,13 @@ public class CreRacesForge {
 
         WATER_EQUIVALENT_FLUID_TYPES.add(ETERVEIL_FLUID_TYPE);
         fluidTypes.register(modBus);
+    }
+
+    /** Also checks the input's NBT, since all potions are the same item. */
+    private static void addMix(Potion from, Item ingredient, Potion to) {
+        BrewingRecipeRegistry.addRecipe(
+                StrictNBTIngredient.of(PotionUtils.setPotion(new ItemStack(Items.POTION), from)),
+                Ingredient.of(ingredient),
+                PotionUtils.setPotion(new ItemStack(Items.POTION), to));
     }
 }

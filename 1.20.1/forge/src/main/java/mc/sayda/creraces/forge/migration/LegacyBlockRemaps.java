@@ -17,42 +17,42 @@ import net.minecraftforge.registries.MissingMappingsEvent;
 import java.util.Map;
 
 /**
- * Redirects CreRaces Classic block/item/fluid/block-entity IDs that don't literally match a
- * current registry name onto their rewrite equivalent, so legacy world chunks and player
- * inventories resolve to the right thing instead of dropping the reference. (Blocks whose
- * registry name was renamed outright to match Classic, naiad_statue, aurai_sculpture,
- * oread_idol, need no entry here; they already match by construction.)
+ * Maps ids from CreRaces Classic to the ones here, for old chunks and inventories. Some blocks have
+ * the same id in both (oceanic_statue, angelic_sculpture, volcanic_idol).
  */
 public final class LegacyBlockRemaps {
     private static final Map<String, RegistrySupplier<Block>> BLOCK_REMAPS = Map.of(
             "tori_bell", ModBlocks.TORII_BELL,
             "weathered_tori_bell", ModBlocks.WEATHERED_TORII_BELL,
             "blue_mushroom", ModBlocks.VEIL_MUSHROOM,
-            // Both intentionally diverge from Classic's original registry names, see their
-            // ModBlocks.java declarations for why.
+            // Holy Water and dryad totem
             "blessed_water", ModBlocks.ETERVEIL_BLOCK,
-            "dryad_totem", ModBlocks.DRYAD_TOTEM
+            "dryad_totem", ModBlocks.DRYAD_TOTEM,
+            // Classic had separate blocks for these, here it's a block state
+            "runic_altar_active", ModBlocks.RUNIC_ALTAR,
+            "runic_enhancer_active", ModBlocks.RUNIC_ENHANCER
     );
 
     private static final Map<String, RegistrySupplier<Item>> ITEM_REMAPS = Map.of(
-            "blessed_water_bucket", ModItems.ETERVEIL_BUCKET
+            "blessed_water_bucket", ModItems.ETERVEIL_BUCKET,
+            // Runes start with rune_ here
+            "clear_rune", ModItems.RUNE_CLEAR,
+            "fire_rune", ModItems.RUNE_FIRE,
+            "water_rune", ModItems.RUNE_WATER,
+            "earth_rune", ModItems.RUNE_EARTH,
+            "air_rune", ModItems.RUNE_AIR,
+            "runic_altar_active", ModItems.RUNIC_ALTAR_ITEM,
+            "runic_enhancer_active", ModItems.RUNIC_ENHANCER_ITEM
     );
 
     private LegacyBlockRemaps() {}
 
-    /**
-     * Deliberately not a static field: ModBlocks.TORII_BELL_ENTITY is assigned inside
-     * ModBlocks.register() (called from CreRaces.init()), not at field-declaration time like the
-     * plain Block suppliers above, LegacyBlockRemaps.init() runs before that, so evaluating this
-     * eagerly at class-load time would capture null. MissingMappingsEvent only ever fires much
-     * later during actual world loading, well after ModBlocks.register() has run, so a lazy
-     * lookup here is always safe.
-     */
+    /** Not a static field, since TORII_BELL_ENTITY isn't set yet when this class loads. */
     private static Map<String, RegistrySupplier<? extends BlockEntityType<?>>> blockEntityRemaps() {
         return Map.of("tori_bell", ModBlocks.TORII_BELL_ENTITY);
     }
 
-    /** Same lazy-evaluation reasoning as blockEntityRemaps(), ModFluids fields ARE eager, but kept consistent for clarity. */
+    /** Only a method to match blockEntityRemaps(). */
     private static Map<String, RegistrySupplier<? extends Fluid>> fluidRemaps() {
         return Map.of(
                 "blessed_water", ModFluids.ETERVEIL,
@@ -76,7 +76,8 @@ public final class LegacyBlockRemaps {
             }
         }
 
-        for (MissingMappingsEvent.Mapping<BlockEntityType<?>> mapping : event.<BlockEntityType<?>>getAllMappings(Registries.BLOCK_ENTITY_TYPE)) {
+        for (MissingMappingsEvent.Mapping<BlockEntityType<?>> mapping
+                : event.<BlockEntityType<?>>getAllMappings(Registries.BLOCK_ENTITY_TYPE)) {
             ResourceLocation key = mapping.getKey();
             if (!CreRaces.MODID.equals(key.getNamespace())) continue;
 
@@ -105,7 +106,7 @@ public final class LegacyBlockRemaps {
 
             var replacement = fluidRemaps().get(key.getPath());
             if (replacement != null) {
-                Fluid target = (Fluid) replacement.get();
+                Fluid target = replacement.get();
                 mapping.remap(target);
                 CreRaces.LOGGER.info("Remapped legacy fluid {} -> {}", key, target);
             }

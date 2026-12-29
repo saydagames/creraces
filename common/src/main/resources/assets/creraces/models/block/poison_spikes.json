@@ -1,0 +1,9 @@
+{
+  "parent": "creraces:custom/spikes",
+  "textures": {
+    "0": "creraces:block/poison_spikes",
+    "all": "creraces:block/poison_spikes",
+    "particle": "creraces:block/poison_spikes"
+  },
+  "render_type": "cutout"
+}

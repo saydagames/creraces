@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.smelt",
+    "target": "area",
+    "actions": [{ "type": "creraces:smelt_blocks" }]
+}

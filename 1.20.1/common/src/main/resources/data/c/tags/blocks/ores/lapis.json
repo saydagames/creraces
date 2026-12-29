@@ -1,0 +1,14 @@
+{
+  "values": [
+    {
+      "id": "#forge:ores/lapis",
+      "required": false
+    },
+    {
+      "id": "#c:lapis_ores",
+      "required": false
+    },
+    "minecraft:lapis_ore",
+    "minecraft:deepslate_lapis_ore"
+  ]
+}

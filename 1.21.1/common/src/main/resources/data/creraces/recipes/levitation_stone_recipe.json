@@ -1,0 +1,11 @@
+{
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": [" F ", "SES", "SSS"],
+    "key": {
+        "F": { "item": "minecraft:feather" },
+        "E": { "item": "creraces:air_essence_shard" },
+        "S": { "item": "minecraft:cobblestone" }
+    },
+    "result": { "id": "creraces:levitation_stone", "count": 1 }
+}

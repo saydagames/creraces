@@ -6,97 +6,107 @@ import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry.RaceAction;
 import mc.sayda.creraces.engine.CloneManager;
+import mc.sayda.creraces.engine.IdRef;
 import mc.sayda.creraces.engine.TraitDispatch;
+import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.registry.ModMobEffects;
-import mc.sayda.creraces.network.BoundaryHandler;
 import net.minecraft.core.BlockPos;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.network.chat.Component;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.HitResult;
 
-import java.util.Objects;
+import javax.annotation.Nullable;
 
-/** Casting an ability on the server: checks, costs, cooldowns and running its actions. */
 public class AbilityIncidents {
     private static final double DEFAULT_PICK_RANGE = 5.0;
 
     public static void tryCast(ServerPlayer player, AbilitySlot slot) {
-        Objects.requireNonNull(player, "Player cannot be null for ability casting.");
-        Objects.requireNonNull(slot, "AbilitySlot cannot be null for ability casting.");
-
-        // The dead, spectators and the stunned cast nothing, whatever their client sends.
-        if (!player.isAlive() || player.isSpectator() || player.hasEffect(ModMobEffects.STUNNED.get())) {
-            return;
-        }
-
         DataUtils.getVariables(player).ifPresent(vars -> {
             ResourceLocation abilityId = vars.getAbilityInSlot(slot);
-            if (abilityId == null)
-                return;
-
-            Ability ability = AbilityRegistry.get(abilityId);
-            if (ability == null)
-                return;
-
-            if (vars.getCooldown(ability.id()) > 0) {
-                var name = ability.name();
-                if (name != null) {
-                    player.displayClientMessage(Objects.requireNonNull(Component.translatable("msg.creraces.cooldown", (Object) name)), true);
-                }
-                return;
-            }
-
-            Race race = RaceRegistry.get(vars.getRace());
-            if (race == null)
-                return;
-
-            if (!canAfford(vars, race, ability.cost())) {
-                player.displayClientMessage(Objects.requireNonNull(Component.translatable("msg.creraces.no_resource")), true);
-                return;
-            }
-
-            if (ability.condition() != null && !ability.condition().evaluate(player, null, slot, null)) {
-                String failKey = ability.conditionFailMessage() != null
-                        ? ability.conditionFailMessage()
-                        : "msg.creraces.condition_failed";
-                player.displayClientMessage(Component.translatable(failKey), true);
-                return;
-            }
-
-            try {
-                if (runJsonActions(player, ability, slot)) {
-                    consumeResource(vars, race, ability.cost());
-
-                    // getAh() reads Apothic's cooldown_reduction instead when that mod is installed.
-                    double effectiveHaste = Math.min(vars.getAh(), CreRacesConfig.ABILITY_HASTE_CAP.get());
-                    int cooledTicks = (int) (ability.cooldown() * (1.0 - effectiveHaste / 100.0));
-
-                    // An action may have set its own cooldown during execution; keep that one.
-                    if (vars.getCooldown(abilityId) <= 0) {
-                        vars.setCooldown(abilityId, Math.max(0, cooledTicks));
-                    }
-
-                    BoundaryHandler.resyncVariables(player, player);
-
-                    TraitDispatch.runVoid("AbilityIncidents", player, trait -> trait.onAbilityUse(player, ability));
-                    CloneManager.replayAbility(player, ability, slot);
-                }
-            } catch (Exception e) {
-                CreRaces.LOGGER.error("Failed to execute ability: {}", abilityId, e);
+            Ability ability = abilityId != null ? AbilityRegistry.get(abilityId) : null;
+            if (ability != null) {
+                use(player, ability, slot);
             }
         });
     }
 
-    /** Runs the on_activate actions in order, stopping at the first one that fails. */
-    private static boolean runJsonActions(ServerPlayer player, Ability ability, AbilitySlot slot) {
-        if (ability.onActivate() == null || ability.onActivate().isEmpty())
+    /**
+     * Uses an ability and returns whether its actions ran. {@code slot} is null when the
+     * use_ability action casts it; that works without a race too, at no cost.
+     */
+    public static boolean use(ServerPlayer player, Ability ability, @Nullable AbilitySlot slot) {
+        if (!canAct(player)) {
+            return false;
+        }
+        IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
+        if (vars == null) {
+            return false;
+        }
+
+        if (vars.getCooldown(ability.id()) > 0) {
+            player.displayClientMessage(Component.translatable("msg.creraces.cooldown", ability.name()), true);
+            return false;
+        }
+
+        Race race = RaceRegistry.get(vars.getRace());
+        if (race == null && slot != null)
             return false;
 
-        // The "block" position of an ability is the space in front of the block face being looked at.
+        if (!canAfford(vars, race, ability.cost())) {
+            player.displayClientMessage(Component.translatable("msg.creraces.no_resource"), true);
+            return false;
+        }
+
+        // "self" means this ability in its own condition and actions
+        if (!IdRef.whileUsing(ability.id(), () -> ability.condition().evaluate(player, null, slot, null))) {
+            String failKey = ability.conditionFailMessage() != null
+                    ? ability.conditionFailMessage()
+                    : "msg.creraces.condition_failed";
+            player.displayClientMessage(Component.translatable(failKey), true);
+            return false;
+        }
+
+        try {
+            if (!IdRef.whileUsing(ability.id(), () -> runJsonActions(player, ability, slot))) {
+                return false;
+            }
+            consumeResource(vars, race, ability.cost());
+
+            // getAh() reads Apothic's cooldown_reduction instead when that mod is installed.
+            double effectiveHaste = Math.min(vars.getAh(), CreRacesConfig.ABILITY_HASTE_CAP.get());
+            int cooledTicks = (int) (ability.cooldown() * (1.0 - effectiveHaste / 100.0));
+
+            // Keep a cooldown set by one of the actions
+            if (vars.getCooldown(ability.id()) <= 0) {
+                vars.setCooldown(ability.id(), Math.max(0, cooledTicks));
+            }
+
+            BoundaryHandler.resyncVariables(player, player);
+
+            TraitDispatch.runVoid("AbilityIncidents", player, trait -> trait.onAbilityUse(player, ability));
+            CloneManager.replayAbility(player, ability, slot);
+            return true;
+        } catch (Exception e) {
+            CreRaces.LOGGER.error("Failed to execute ability: {}", ability.id(), e);
+            return false;
+        }
+    }
+
+    /** The dead, spectators and stunned players can't use abilities or spells. */
+    public static boolean canAct(ServerPlayer player) {
+        return player.isAlive() && !player.isSpectator() && !player.hasEffect(ModMobEffects.STUNNED.get());
+    }
+
+    /** Runs the on_activate actions in order, stopping at the first one that fails. */
+    private static boolean runJsonActions(ServerPlayer player, Ability ability, AbilitySlot slot) {
+        if (ability.onActivate().isEmpty())
+            return false;
+
+        // "block" is the space in front of the block face being looked at
         BlockPos lookTarget = null;
         HitResult hit = player.pick(DEFAULT_PICK_RANGE, 0f, false);
         if (hit instanceof BlockHitResult bhr && bhr.getType() == HitResult.Type.BLOCK) {
@@ -107,15 +117,16 @@ public class AbilityIncidents {
                 ability.onActivate().size(), ability.id());
         for (RaceAction action : ability.onActivate()) {
             if (!action.execute(player, null, slot, lookTarget)) {
-                CreRaces.LOGGER.debug("AbilityIncidents: Action failed, stopping execution for ability {}", ability.id());
+                CreRaces.LOGGER.debug("AbilityIncidents: Action failed, stopping execution for ability {}",
+                        ability.id());
                 return false;
             }
         }
         return true;
     }
 
-    private static boolean canAfford(IPlayerVariables vars, Race race, int cost) {
-        if (cost <= 0)
+    private static boolean canAfford(IPlayerVariables vars, @Nullable Race race, int cost) {
+        if (cost <= 0 || race == null)
             return true;
         return switch (race.resourceType()) {
             case MANA -> vars.getMana() >= cost;
@@ -127,8 +138,8 @@ public class AbilityIncidents {
         };
     }
 
-    private static void consumeResource(IPlayerVariables vars, Race race, int cost) {
-        if (cost <= 0)
+    private static void consumeResource(IPlayerVariables vars, @Nullable Race race, int cost) {
+        if (cost <= 0 || race == null)
             return;
         switch (race.resourceType()) {
             case MANA -> vars.setMana(Math.max(0, vars.getMana() - cost));

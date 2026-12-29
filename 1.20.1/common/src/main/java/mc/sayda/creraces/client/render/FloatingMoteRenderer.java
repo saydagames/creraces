@@ -38,13 +38,17 @@ public class FloatingMoteRenderer extends EntityRenderer<FloatingMoteEntity> {
         Matrix4f pose = poseStack.last().pose();
 
         consumer.vertex(pose, -0.5f, 0.5f, 0f).color(255, 255, 255, 255)
-                .uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(0, 0, 1).endVertex();
+                .uv(0, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                .normal(0, 0, 1).endVertex();
         consumer.vertex(pose, 0.5f, 0.5f, 0f).color(255, 255, 255, 255)
-                .uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(0, 0, 1).endVertex();
+                .uv(1, 0).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                .normal(0, 0, 1).endVertex();
         consumer.vertex(pose, 0.5f, -0.5f, 0f).color(255, 255, 255, 255)
-                .uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(0, 0, 1).endVertex();
+                .uv(1, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                .normal(0, 0, 1).endVertex();
         consumer.vertex(pose, -0.5f, -0.5f, 0f).color(255, 255, 255, 255)
-                .uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT).normal(0, 0, 1).endVertex();
+                .uv(0, 1).overlayCoords(OverlayTexture.NO_OVERLAY).uv2(LightTexture.FULL_BRIGHT)
+                .normal(0, 0, 1).endVertex();
 
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);

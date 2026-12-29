@@ -10,13 +10,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Every loaded race, filled by RaceManager on each data reload. */
+/** All loaded races, filled by RaceManager. */
 public class RaceRegistry {
     private static final Map<ResourceLocation, Race> RACES = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RemoteDocConfig> REMOTE_DOCS = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, RemoteDocConfig> REMOTE_PASSIVES = new ConcurrentHashMap<>();
 
-    // Default race when none is selected.
+    // Used for players without a race.
     public static final ResourceLocation NONE = new ResourceLocation("creraces", "none");
 
     public static void register(Race race) {
@@ -41,10 +41,7 @@ public class RaceRegistry {
         REMOTE_PASSIVES.clear();
     }
 
-    /**
-     * Swaps in a new set of races without emptying the registry first. In singleplayer the client
-     * reads it while the server reloads, and must never find it empty.
-     */
+    /** Doesn't clear the map first, since in singleplayer the client may be reading it. */
     public static void replaceAll(Collection<Race> races) {
         Map<ResourceLocation, Race> byId = new HashMap<>();
         races.forEach(race -> byId.put(race.id(), race));
@@ -79,7 +76,7 @@ public class RaceRegistry {
             return false;
         if (r.parentRaces().isEmpty())
             return true;
-        // If all parents are non-selectable, this race is a root entry
+        // Parents that can't be picked are only groups, so list it at the top level
         return r.parentRaces().stream().allMatch(pId -> {
             Race p = get(pId);
             return p != null && !p.selectable();

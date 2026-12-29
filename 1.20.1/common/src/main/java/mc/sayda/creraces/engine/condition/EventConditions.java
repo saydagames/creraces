@@ -1,27 +1,24 @@
 package mc.sayda.creraces.engine.condition;
 
 import mc.sayda.creraces.engine.EventContext;
+import mc.sayda.creraces.engine.ItemFilter;
 import mc.sayda.creraces.util.GsonHelper;
-import mc.sayda.creraces.util.ItemUtils;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.damagesource.DamageType;
-import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityType;
 
-/**
- * Conditions about the event that triggered the running trait (see EventContext): the damage type of
- * an on_hurt, on_death or damage_multiplier, the item of an on_item_pickup or item_interaction, and
- * the ability of an on_ability_use. Outside such an event they are false.
- */
+/** Conditions about the running event (see EventContext). False without one. */
 @SuppressWarnings("null")
 final class EventConditions {
     private EventConditions() {
     }
 
     static void register() {
-        // "damage_type" is a damage type id or #tag.
+        // Takes an id or #tag
         ConditionRegistry.register(ConditionRegistry.id("damage_type"), json -> {
             String type = GsonHelper.getAsString(json, "damage_type");
             if (type.startsWith("#")) {
@@ -35,7 +32,7 @@ final class EventConditions {
                     return source != null && source.is(tag);
                 };
             }
-            ResourceLocation typeId = ResourceLocation.tryParse(type.contains(":") ? type : "minecraft:" + type);
+            ResourceLocation typeId = ResourceLocation.tryParse(type);
             if (typeId == null) {
                 throw new IllegalArgumentException("malformed damage type '" + type + "'");
             }
@@ -46,15 +43,27 @@ final class EventConditions {
             };
         });
 
-        // "item" (an id or #tag) and/or "not_item" against the event's item.
-        ConditionRegistry.register(ConditionRegistry.id("event_item"), json -> {
-            String item = GsonHelper.getNullableString(json, "item", null);
-            String notItem = GsonHelper.getNullableString(json, "not_item", null);
+        // The projectile or attacker with "direct", otherwise who caused it, like the shooter
+        ConditionRegistry.register(ConditionRegistry.id("damage_source"), json -> {
+            String type = GsonHelper.getAsString(json, "entity_type");
+            ResourceLocation id = ResourceLocation.tryParse(type.startsWith("#") ? type.substring(1) : type);
+            if (id == null) {
+                throw new IllegalArgumentException("malformed entity type '" + type + "'");
+            }
+            TagKey<EntityType<?>> tag = type.startsWith("#") ? TagKey.create(Registries.ENTITY_TYPE, id) : null;
+            boolean direct = GsonHelper.getAsBoolean(json, "direct", true);
             return (player, target, slot, pos) -> {
-                ItemStack stack = EventContext.current().item();
-                return !stack.isEmpty() && (item == null || ItemUtils.matches(stack, item))
-                        && (notItem == null || !ItemUtils.matches(stack, notItem));
+                DamageSource source = EventContext.current().damageSource();
+                Entity entity = source == null ? null : direct ? source.getDirectEntity() : source.getEntity();
+                return entity != null
+                        && (tag != null ? entity.getType().is(tag) : EntityType.getKey(entity.getType()).equals(id));
             };
+        });
+
+        // See ItemFilter
+        ConditionRegistry.register(ConditionRegistry.id("event_item"), json -> {
+            ItemFilter filter = ItemFilter.fromJson(json);
+            return (player, target, slot, pos) -> filter.matches(EventContext.current().item(), player);
         });
 
         ConditionRegistry.register(ConditionRegistry.id("event_ability"), json -> {

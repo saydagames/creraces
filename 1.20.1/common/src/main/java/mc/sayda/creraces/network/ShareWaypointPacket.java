@@ -14,9 +14,8 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * C2S: a kitsune shares one or more gate waypoints with another kitsune. The server relays them
- * as a single WaypointOfferPacket; it never stores them itself, since the whole system stays
- * client-side except for this one hop.
+ * C2S: shares waypoints with another kitsune. The server only passes them on as a
+ * WaypointOfferPacket, since clients store them.
  */
 public class ShareWaypointPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "share_waypoint");
@@ -68,7 +67,8 @@ public class ShareWaypointPacket {
                 return;
             }
 
-            BoundaryHandler.sendWaypointOffer(target, new WaypointOfferPacket(sender.getGameProfile().getName(), valid));
+            BoundaryHandler.sendWaypointOffer(target,
+                    new WaypointOfferPacket(sender.getGameProfile().getName(), valid));
             sender.displayClientMessage(valid.size() == 1
                     ? Component.translatable("msg.creraces.waypoint.share_sent", target.getDisplayName())
                     : Component.translatable("msg.creraces.waypoint.share_sent_many", valid.size(),

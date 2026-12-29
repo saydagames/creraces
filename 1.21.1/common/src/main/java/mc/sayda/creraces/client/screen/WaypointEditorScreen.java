@@ -29,10 +29,9 @@ import java.util.function.DoubleConsumer;
 import java.util.function.DoubleSupplier;
 
 /**
- * Lists every gate the local kitsune has discovered, with per-gate rename, recolor and delete,
- * sharing (the selected gate, the ticked ones, or all of them), a global marker toggle and the icon
- * and arrow sizes. Opened by sneak-clicking a torii bell (see ToriiGateInteractions). The panel is
- * sized from the screen so it stays usable at large GUI scales.
+ * Lists the gates a kitsune has discovered. They can be renamed, recoloured, deleted and shared,
+ * and the markers can be resized or turned off. Opened by sneak-clicking a torii bell (see
+ * ToriiGateInteractions).
  */
 @SuppressWarnings("null")
 public class WaypointEditorScreen extends Screen {
@@ -48,13 +47,9 @@ public class WaypointEditorScreen extends Screen {
     private static final int OFFER_BTN_W = 54;
     private static final int SHARE_BTN_W = 52;
     private static final int PICKER_H = 36;
-    /**
-     * The share block sits at a fixed offset below the header, selection or not, so it does not
-     * jump around. It clears the edit column: name box, buttons, the color row and the picker.
-     */
+    /** Below the edit column, at a fixed offset so it doesn't move with the selection. */
     private static final int SHARE_BLOCK_Y = 98;
 
-    /** Which gates the Share button sends. */
     private enum Scope {
         SELECTED, MARKED, ALL
     }
@@ -69,7 +64,7 @@ public class WaypointEditorScreen extends Screen {
     private int recipientIndex = 0;
     private boolean didInitialScroll = false;
 
-    // Layout, recomputed by init()
+    // Set by init()
     private int panelLeft, panelTop, panelWidth, panelHeight;
     private int listX, listW, listTop, listBottom, visibleRows;
     private int rightX, rightW;
@@ -83,7 +78,7 @@ public class WaypointEditorScreen extends Screen {
     private EditBox hexBox;
     @Nullable
     private ColorPickerWidget colorPicker;
-    /** A picked or typed color is shown at once but saved by commitColor(), so a drag saves once. */
+    /** Colours are saved by commitColor(), so dragging only saves once. */
     private boolean colorDirty;
     @Nullable
     private EditBox scaleBox;
@@ -97,10 +92,7 @@ public class WaypointEditorScreen extends Screen {
         this.selected = focus;
     }
 
-    /**
-     * Opens the editor on the gate at this position, adding it first if it has not been seen yet:
-     * sneak-opening the editor on an undiscovered gate counts as discovering it.
-     */
+    /** Opens the editor on this gate, which also discovers it. */
     public static void openFor(String dimension, BlockPos pos) {
         Waypoint target = WaypointStore.get().discoverIfNew(dimension, pos);
         Minecraft.getInstance().setScreen(new WaypointEditorScreen(target));
@@ -139,7 +131,7 @@ public class WaypointEditorScreen extends Screen {
             initEditColumn(store, selected);
         }
         initShareBlock();
-        // Pending offers are answered one at a time; the rest queue behind the first.
+        // One offer at a time
         if (!offers.isEmpty()) {
             initOfferButtons(store, offers.get(0));
         }
@@ -160,7 +152,7 @@ public class WaypointEditorScreen extends Screen {
         listTop = contentTop();
         listBottom = panelTop + panelHeight - FOOTER_H - (hasOffer ? BANNER_H : 0);
         visibleRows = Math.max(1, (listBottom - listTop) / ROW_H);
-        // Leaves room between the list and the edit column for the scrollbar.
+        // Room for the scrollbar
         rightX = listX + listW + PAD + 6;
         rightW = Math.max(60, panelLeft + panelWidth - PAD - rightX);
         shareRowY = contentTop() + SHARE_BLOCK_Y;
@@ -170,7 +162,7 @@ public class WaypointEditorScreen extends Screen {
         return panelTop + HEADER_H;
     }
 
-    /** Name box, rename and delete, and the color picker for the selected gate. */
+    /** Name, rename, delete and colour of the selected gate. */
     private void initEditColumn(WaypointStore store, Waypoint sel) {
         int y = contentTop();
         nameBox = new EditBox(this.font, rightX, y, rightW, BTN_H,
@@ -190,7 +182,7 @@ public class WaypointEditorScreen extends Screen {
         }).bounds(rightX + half + 2, y, rightW - half - 2, BTN_H).build());
         y += BTN_H + 4;
 
-        // "Color", the hex box, then a preview of the color filling the rest of the row
+        // Label, hex box and a preview of the colour
         colorRowY = y;
         Component colorLabel = Component.translatable("gui.creraces.waypoint_editor.color");
         int hexX = rightX + this.font.width(colorLabel) + 4;
@@ -209,7 +201,7 @@ public class WaypointEditorScreen extends Screen {
                 colorLabel, rgb -> onColorPicked(sel, rgb)));
     }
 
-    /** Recipient, which gates, and the Share button. Shown with or without a selection. */
+    /** Always shown, even without a selection. */
     private void initShareBlock() {
         List<PlayerInfo> candidates = shareCandidates();
         noPlayersHint = candidates.isEmpty();
@@ -249,7 +241,6 @@ public class WaypointEditorScreen extends Screen {
         }).bounds(right - OFFER_BTN_W, bannerY, OFFER_BTN_W, BTN_H).build());
     }
 
-    /** Marker toggle, icon size, arrow size and Done. */
     private void initFooter(WaypointStore store) {
         markersButton = addRenderableWidget(Button.builder(markersLabel(), b -> {
             store.setMarkersEnabled(!store.isMarkersEnabled());
@@ -265,7 +256,7 @@ public class WaypointEditorScreen extends Screen {
                 b -> onClose()).bounds(panelLeft + panelWidth - PAD - 48, footerY, 48, BTN_H).build());
     }
 
-    /** A labelled size field: render() draws the label, the box sits right after it. */
+    /** render() draws the label. */
     private EditBox sizeBox(int labelX, String labelKey, double value) {
         int boxX = labelX + this.font.width(Component.translatable(labelKey)) + 4;
         EditBox box = new EditBox(this.font, boxX, footerY, 34, BTN_H, Component.translatable(labelKey));
@@ -301,12 +292,11 @@ public class WaypointEditorScreen extends Screen {
         return result;
     }
 
-    /** The gates the Share button would send right now. */
+    /** The gates the Share button would send. */
     private List<Waypoint> gatesForScope() {
         List<Waypoint> all = WaypointStore.get().all();
-        Waypoint sel = selected;
         return switch (scope) {
-            case SELECTED -> sel != null ? List.of(sel) : List.<Waypoint>of();
+            case SELECTED -> selected != null ? List.of(selected) : List.of();
             case MARKED -> all.stream().filter(wp -> marked.contains(wp.id())).toList();
             case ALL -> List.copyOf(all);
         };
@@ -317,7 +307,7 @@ public class WaypointEditorScreen extends Screen {
         for (Waypoint wp : gates) {
             shared.add(new SharedGate(wp.dimension(), wp.pos(), wp.name()));
         }
-        // One packet per MAX_PER_PACKET gates; anything larger arrives as several offers.
+        // More than MAX_PER_PACKET gates arrive as several offers
         for (int i = 0; i < shared.size(); i += SharedGate.MAX_PER_PACKET) {
             List<SharedGate> chunk = shared.subList(i, Math.min(shared.size(), i + SharedGate.MAX_PER_PACKET));
             BoundaryHandler.sendShareWaypoint(new ShareWaypointPacket(target.getProfile().getId(), chunk));
@@ -336,7 +326,6 @@ public class WaypointEditorScreen extends Screen {
         }
     }
 
-    /** The picker moved: show the color straight away, and in the hex box. */
     private void onColorPicked(Waypoint sel, int rgb) {
         previewColor(sel, rgb);
         if (hexBox != null) {
@@ -344,10 +333,10 @@ public class WaypointEditorScreen extends Screen {
         }
     }
 
-    /** A complete hex value moves the picker to it; a half-typed one is left alone. */
+    /** Ignores incomplete values. */
     private void onHexTyped(Waypoint sel, String text) {
         Integer rgb = ColorPickerWidget.parseHex(text);
-        // Also skips the echo when onColorPicked fills the box in
+        // onColorPicked fills the box in too
         if (rgb == null || rgb == (sel.color() & 0xFFFFFF)) {
             return;
         }
@@ -369,7 +358,7 @@ public class WaypointEditorScreen extends Screen {
         }
     }
 
-    /** Parses a size box into the store, then shows the stored (clamped) value back in it. */
+    /** Saves the size and shows the clamped value. */
     private static void commitScale(@Nullable EditBox box, DoubleConsumer setter, DoubleSupplier current) {
         if (box == null) {
             return;
@@ -377,7 +366,7 @@ public class WaypointEditorScreen extends Screen {
         try {
             setter.accept(Double.parseDouble(box.getValue().trim()));
         } catch (NumberFormatException ignored) {
-            // An unparseable entry just reverts to the stored value below.
+            // Falls back to the stored value
         }
         box.setValue(formatScale(current.getAsDouble()));
     }
@@ -388,7 +377,7 @@ public class WaypointEditorScreen extends Screen {
         commitScale(arrowBox, store::setArrowScale, store::arrowScale);
     }
 
-    /** Full re-init rather than patching widgets in place; commits pending size and color edits first. */
+    /** Rebuilds the screen, after saving the sizes and colour. */
     private void refresh() {
         applyScales();
         commitColor();
@@ -404,7 +393,7 @@ public class WaypointEditorScreen extends Screen {
         return colon >= 0 ? dimension.substring(colon + 1) : dimension;
     }
 
-    /** "x, y, z", plus the dimension when the gate is not in the one the player is standing in. */
+    /** "x, y, z", with the dimension if the player isn't in it. */
     private static String coordinateLine(Waypoint wp, String currentDimension) {
         BlockPos p = wp.pos();
         String line = p.getX() + ", " + p.getY() + ", " + p.getZ();
@@ -418,7 +407,7 @@ public class WaypointEditorScreen extends Screen {
             List<Waypoint> all = WaypointStore.get().all();
             if (idx < all.size() && idx < scrollOffset + visibleRows) {
                 Waypoint wp = all.get(idx);
-                // The tick box's hit area reaches a little further left than the box itself.
+                // A bit wider than the box itself
                 if (mx >= listX + listW - CHECK_W - 6) {
                     if (!marked.remove(wp.id())) {
                         marked.add(wp.id());
@@ -470,8 +459,7 @@ public class WaypointEditorScreen extends Screen {
 
     @Override
     public boolean mouseReleased(double mx, double my, int button) {
-        // Saved here rather than by the picker: a drag can end anywhere, and the release only reaches
-        // whichever widget is under the cursor.
+        // Not in the picker, since a drag can end outside of it
         commitColor();
         return super.mouseReleased(mx, my, button);
     }
@@ -488,7 +476,7 @@ public class WaypointEditorScreen extends Screen {
         return false;
     }
 
-    // No backdrop: Screen.render() calls this itself on 1.21, and vanilla's would blur the view.
+    // Vanilla's would blur the world
     @Override
     public void renderBackground(GuiGraphics g, int mx, int my, float dt) {
     }
@@ -527,7 +515,7 @@ public class WaypointEditorScreen extends Screen {
         super.render(g, mx, my, dt);
     }
 
-    /** Each row: a color bar, the name over the coordinates, and a tick box for sharing. */
+    /** Rows with a colour bar, the name, the coordinates and a box to tick for sharing. */
     private void renderGateList(GuiGraphics g, int mx, int my) {
         List<Waypoint> all = WaypointStore.get().all();
         g.fill(listX - 1, listTop - 1, listX + listW + 1, listBottom + 1, 0x55000000);
@@ -551,8 +539,7 @@ public class WaypointEditorScreen extends Screen {
                 g.fill(listX, rowY, listX + listW, rowY + ROW_H - 1, 0x22FFFFFF);
             }
             g.fill(listX + 2, rowY + 2, listX + 5, rowY + ROW_H - 3, 0xFF000000 | (wp.color() & 0xFFFFFF));
-            String name = wp.displayName();
-            g.drawString(font, font.plainSubstrByWidth(name, textW), listX + 9, rowY + 3,
+            g.drawString(font, font.plainSubstrByWidth(wp.displayName(), textW), listX + 9, rowY + 3,
                     wp.isStale() ? 0x888888 : 0xFFFFFF, false);
             g.drawString(font, font.plainSubstrByWidth(coordinateLine(wp, currentDimension), textW), listX + 9,
                     rowY + 12, 0x888888, false);

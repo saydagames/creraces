@@ -1,0 +1,8 @@
+{
+  "parent": "creraces:custom/village_harasser",
+  "textures": {
+    "0": "creraces:block/village_harasser",
+    "all": "creraces:block/village_harasser",
+    "particle": "minecraft:block/mossy_cobblestone"
+  }
+}

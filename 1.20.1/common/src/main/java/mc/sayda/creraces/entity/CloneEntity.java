@@ -37,11 +37,9 @@ import java.util.Optional;
 import java.util.UUID;
 
 /**
- * A copy of a player, made by the summon_clones action. It repeats its owner's movement turned,
- * mirrored and offset around a centre point, and renders as its owner (skin, armour, addons). The
- * placement is synced, so the client moves it from its own copy of the owner without lag; what it
- * does besides moving (lifetime, copied abilities, break actions) lives on the server. It keeps its
- * owner's Pehkui size, which also sizes its hitbox.
+ * A copy of a player, from the summon_clones action. It mirrors its owner's movement around a
+ * centre and looks like them, with the same size. The client moves it by itself to avoid lag,
+ * everything else happens on the server.
  */
 @SuppressWarnings("null")
 public class CloneEntity extends LivingEntity implements OwnableEntity {
@@ -55,31 +53,31 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.FLOAT);
     private static final EntityDataAccessor<Byte> MIRROR =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.BYTE);
-    /** Right, up and forward, measured from the direction the owner faced when casting. */
+    /** Right, up and forward, relative to the owner's facing when cast. */
     private static final EntityDataAccessor<Vector3f> OFFSET =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.VECTOR3);
     private static final EntityDataAccessor<Integer> DELAY =
             SynchedEntityData.defineId(CloneEntity.class, EntityDataSerializers.INT);
 
-    /** The furthest a clone can lag behind its owner, in ticks. */
+    /** In ticks. */
     public static final int MAX_DELAY = 100;
-    /** A clone this far from its owner vanishes; it would be leaving the loaded area. */
+    /** Clones further away than this are removed. */
     private static final double MAX_DISTANCE = 96;
     private static final double DISTRACT_RANGE = 16;
 
     public enum Mirror { NONE, LEFT_RIGHT, FRONT_BACK }
 
-    /** Where one clone stands relative to its owner. */
+    /** A clone's position relative to its owner. */
     public record Placement(float rotation, Mirror mirror, Vec3 offset, int delay) {
     }
 
-    /** What a clone does besides moving. Server side only. */
+    /** Server only. */
     public record Behaviour(int lifetime, double damageMultiplier, double damageToOwner, boolean copyAbilities,
             boolean copyAttacks, boolean distract, List<ActionRegistry.RaceAction> onBreak,
             List<ActionRegistry.RaceAction> onExpire) {
     }
 
-    /** One tick of the owner, kept for clones that echo them a little later. */
+    /** The owner's state in one tick, for clones with a delay. */
     private record Snapshot(Vec3 position, float yRot, float xRot, float headRot, float bodyRot, Pose pose) {
         static Snapshot of(Player owner) {
             return new Snapshot(owner.position(), owner.getYRot(), owner.getXRot(), owner.getYHeadRot(),
@@ -114,7 +112,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         this.entityData.define(DELAY, 0);
     }
 
-    /** Sets a new clone up around {@code center}; call before adding it to the level. */
+    /** Call this before adding the clone to the level. */
     public void setup(Player owner, Vec3 center, float baseYaw, Placement placement, Behaviour behaviour,
             float health) {
         this.entityData.set(OWNER, Optional.of(owner.getUUID()));
@@ -134,7 +132,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
 
         follow(owner);
         RaceIncidents.copySize(owner, this);
-        // Start where it stands rather than sliding in from wherever it was created.
+        // Don't interpolate from the old position
         this.xo = this.xOld = getX();
         this.yo = this.yOld = getY();
         this.zo = this.zOld = getZ();
@@ -151,7 +149,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         boolean server = !level().isClientSide();
         if (owner == null || !owner.isAlive() || owner.isSpectator()
                 || distanceToSqr(owner) > MAX_DISTANCE * MAX_DISTANCE) {
-            // A client that can't see the owner keeps the server's positions until the server removes it.
+            // Clients that don't see the owner use the server's position
             if (server) {
                 vanish();
             }
@@ -168,7 +166,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
             vanish();
             return;
         }
-        // Stays the owner's Pehkui size, which can change while it lives (Bat Form, potions, ...).
+        // The owner's size can change
         RaceIncidents.copySize(owner, this);
         age++;
         if (behaviour.lifetime() >= 0 && age >= behaviour.lifetime()) {
@@ -184,7 +182,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         }
     }
 
-    /** Moves the clone to where its owner's movement maps: turned, mirrored and offset around the centre. */
+    /** Moves the clone based on its owner's position. */
     private void follow(Player owner) {
         history.addLast(Snapshot.of(owner));
         while (history.size() > this.entityData.get(DELAY) + 1) {
@@ -195,7 +193,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         Vector3f c = this.entityData.get(CENTER);
         Vec3 center = new Vec3(c.x(), c.y(), c.z());
         double baseYaw = Math.toRadians(this.entityData.get(BASE_YAW));
-        // In the cast frame the owner's facing at the time is +Z, and their right hand is -X.
+        // The owner faced +Z when casting, with -X to the right
         Vec3 local = turn(echo.position().subtract(center), -baseYaw);
         local = switch (mirror()) {
             case LEFT_RIGHT -> new Vec3(-local.x, local.y, local.z);
@@ -215,7 +213,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         setPose(echo.pose());
     }
 
-    /** Turns a vector around the vertical axis the way raising the yaw turns the view. */
+    /** Rotates a vector around the vertical axis, in the direction of yaw. */
     private static Vec3 turn(Vec3 vector, double radians) {
         double cos = Math.cos(radians);
         double sin = Math.sin(radians);
@@ -238,7 +236,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         return mirrors[Mth.clamp(this.entityData.get(MIRROR), 0, mirrors.length - 1)];
     }
 
-    /** Runs actions with this clone as the source of the cast and its owner as the caster. */
+    /** Runs actions from this clone, with its owner as the caster. */
     public void runAsClone(Player owner, List<ActionRegistry.RaceAction> actions, @Nullable LivingEntity target) {
         if (actions.isEmpty()) {
             return;
@@ -247,24 +245,26 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
                 () -> ActionRegistry.runChain(actions, owner, target, null, blockPosition()));
     }
 
-    /** A broken clone runs its break actions and vanishes: no death event, loot or kill credit. */
+    /** Runs the break actions, without loot or kill credit. */
     @Override
     public void die(DamageSource source) {
         Player owner = owner();
         if (!level().isClientSide() && owner != null && behaviour != null) {
-            runAsClone(owner, behaviour.onBreak(), source.getEntity() instanceof LivingEntity attacker ? attacker : null);
+            runAsClone(owner, behaviour.onBreak(), source.getEntity() instanceof LivingEntity attacker
+                    ? attacker : null);
         }
         vanish();
     }
 
     private void vanish() {
         if (level() instanceof ServerLevel server) {
-            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2, 0.4, 0.2, 0.02);
+            server.sendParticles(ParticleTypes.POOF, getX(), getY() + getBbHeight() / 2, getZ(), 8, 0.2,
+                    0.4, 0.2, 0.02);
         }
         discard();
     }
 
-    /** The damage_to_owner share of every hit a clone takes reaches its owner too. */
+    /** Passes on the owner's damage_to_owner share. */
     @Override
     protected void actuallyHurt(DamageSource source, float amount) {
         super.actuallyHurt(source, amount);
@@ -274,7 +274,7 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         }
     }
 
-    /** Only hits from someone break a clone; walls, falls and water can't touch it. */
+    /** Only takes damage from entities. */
     @Override
     public boolean isInvulnerableTo(DamageSource source) {
         return super.isInvulnerableTo(source)
@@ -309,7 +309,6 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         return behaviour != null ? behaviour.damageMultiplier() : 1.0;
     }
 
-    /** Clones go by their owner's name, so nobody can tell them apart by it. */
     @Override
     public Component getName() {
         Player owner = owner();
@@ -359,7 +358,6 @@ public class CloneEntity extends LivingEntity implements OwnableEntity {
         return false;
     }
 
-    /** Clones belong to one cast and are never written to disk. */
     @Override
     public boolean shouldBeSaved() {
         return false;

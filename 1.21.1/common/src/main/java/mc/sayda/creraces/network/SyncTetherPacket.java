@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** S2C: starts or stops rendering a tether between two entities. */
+/** S2C: starts or stops drawing a tether between two entities. */
 public class SyncTetherPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "sync_tether");
 
@@ -24,7 +24,8 @@ public class SyncTetherPacket {
     private final float width;
     private final boolean effects;
 
-    public SyncTetherPacket(UUID casterId, UUID targetId, boolean active, String texture, float width, boolean effects) {
+    public SyncTetherPacket(UUID casterId, UUID targetId, boolean active, String texture, float width,
+            boolean effects) {
         this.casterId = casterId;
         this.targetId = targetId;
         this.active = active;

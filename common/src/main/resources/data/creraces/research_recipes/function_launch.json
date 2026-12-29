@@ -1,0 +1,9 @@
+{
+  "function": "creraces:launch",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "arcane" },
+    { "q":  1, "r": -1, "essence": "air" },
+    { "q":  1, "r": -2, "essence": "air" },
+    { "q":  2, "r": -3, "essence": "air" }
+  ]
+}

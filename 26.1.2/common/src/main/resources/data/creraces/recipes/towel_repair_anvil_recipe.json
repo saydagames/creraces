@@ -1,0 +1,12 @@
+{
+  "type": "minecraft:smithing_transform",
+  "base": {
+    "item": "creraces:towel"
+  },
+  "addition": {
+    "tag": "minecraft:wool"
+  },
+  "result": {
+    "id": "creraces:towel"
+  }
+}

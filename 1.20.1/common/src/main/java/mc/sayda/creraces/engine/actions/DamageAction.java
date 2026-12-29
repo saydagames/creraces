@@ -25,8 +25,8 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 /**
- * Hurts an entity (the target unless "entity" says "self"). "source" is who the damage counts as
- * coming from: "self" (default), "target" or "none". Allies are never hurt while friendly fire is off.
+ * Hurts an entity. "source" is who gets the credit: "self", "target" or "none". Friendly fire has
+ * to be on to hurt allies.
  */
 @SuppressWarnings("null")
 public class DamageAction implements ActionRegistry.RaceAction {
@@ -40,7 +40,7 @@ public class DamageAction implements ActionRegistry.RaceAction {
     private final boolean disableKnockback;
     private final EntitySelector entity;
 
-    public DamageAction(ScalingValue amount, ResourceLocation damageType, Source source,
+    private DamageAction(ScalingValue amount, ResourceLocation damageType, Source source,
             @Nullable ScalingValue knockback, boolean disableKnockback, EntitySelector entity) {
         this.amount = amount;
         this.damageType = damageType;
@@ -64,7 +64,7 @@ public class DamageAction implements ActionRegistry.RaceAction {
                 Vec3 motion = victim.getDeltaMovement();
                 victim.hurt(damageSource, (float) damage);
                 victim.setDeltaMovement(motion);
-                // Players only pick up the restored motion when it is force-synced.
+                // Sync the restored motion to players
                 victim.hurtMarked = true;
             } else {
                 victim.hurt(damageSource, (float) damage);
@@ -73,8 +73,8 @@ public class DamageAction implements ActionRegistry.RaceAction {
         if (knockback != null) {
             float strength = (float) knockback.evaluate(player, target, slot, interactPos);
             if (strength > 0) {
-                LivingEntity source = CastSource.self(player);
-                victim.knockback(strength, source.getX() - victim.getX(), source.getZ() - victim.getZ());
+                LivingEntity caster = CastSource.self(player);
+                victim.knockback(strength, caster.getX() - victim.getX(), caster.getZ() - victim.getZ());
             }
         }
         return true;
@@ -89,7 +89,8 @@ public class DamageAction implements ActionRegistry.RaceAction {
         Registry<DamageType> registry = player.level().registryAccess().registryOrThrow(Registries.DAMAGE_TYPE);
         Holder<DamageType> type = registry.getHolder(ResourceKey.create(Registries.DAMAGE_TYPE, damageType))
                 .orElseGet(() -> {
-                    CreRaces.LOGGER.warn("DamageAction: unknown damage type '{}', using player_attack", damageType);
+                    CreRaces.LOGGER.warn("Unknown damage type '{}' in a damage action; using player_attack",
+                            damageType);
                     return registry.getHolderOrThrow(DamageTypes.PLAYER_ATTACK);
                 });
         return new DamageSource(type, attacker, attacker);
@@ -98,8 +99,7 @@ public class DamageAction implements ActionRegistry.RaceAction {
     public static void register() {
         ActionRegistry.register(CreRaces.id("damage"), json -> {
             String typeText = GsonHelper.getAsString(json, "damage_type", "minecraft:player_attack");
-            // An id without a namespace is a vanilla damage type.
-            ResourceLocation damageType = ResourceLocation.tryParse(typeText.contains(":") ? typeText : "minecraft:" + typeText);
+            ResourceLocation damageType = ResourceLocation.tryParse(typeText);
             if (damageType == null) {
                 throw new IllegalArgumentException("malformed damage_type '" + typeText + "'");
             }
@@ -108,7 +108,8 @@ public class DamageAction implements ActionRegistry.RaceAction {
                 case "self" -> Source.SELF;
                 case "target" -> Source.TARGET;
                 case "none" -> Source.NONE;
-                default -> throw new IllegalArgumentException("unknown source '" + sourceName + "' (self, target, none)");
+                default -> throw new IllegalArgumentException("unknown source '" + sourceName
+                        + "' (self, target, none)");
             };
             return new DamageAction(
                     ScalingValue.fromJson(json, "amount", 1.0),

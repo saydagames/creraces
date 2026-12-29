@@ -18,14 +18,14 @@ loom {
         mixinConfig "creraces-forge.mixins.json"
     }
     runs {
-        // A second dev client with its own name and folder, to join a dev server beside the first.
+        // A second client for testing multiplayer
         client2 {
             client()
             name "Client 2"
             programArgs "--username", "Dev2"
             runDir "run-client2"
         }
-        // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
+        // Separate folder, so it can run next to the client
         server {
             runDir "run-server"
         }
@@ -34,7 +34,7 @@ loom {
 
 configurations {
     common
-    shadowCommon // Don't use shadow from the shadow plugin because we don't want IDEA to index this.
+    shadowCommon
     compileClasspath.extendsFrom common
     runtimeClasspath.extendsFrom common
     developmentForge.extendsFrom common
@@ -45,8 +45,7 @@ dependencies {
     modImplementation "curse.maven:terrablender-563928:6290448"
     modImplementation "curse.maven:curios-309927:6418456"
     modImplementation "curse.maven:journeymap-32274:8923662"
-    // JourneyMap ships these three jar-in-jar, which dev runs do not extract: its API, the
-    // commonnetworking mod it requires, and the image library it writes maps with.
+    // Nested in the JourneyMap jar, but dev runs don't load them from there
     modRuntimeOnly "info.journeymap:journeymap-api-forge:1.20.1-2.0.0"
     modRuntimeOnly "mysticdrew:common-networking-forge:1.0.6-1.20.1"
     runtimeOnly "ar.com.hjg:pngj:2.1.0"
@@ -55,13 +54,20 @@ dependencies {
     common(project(path: ":1.20.1:common", configuration: "namedElements")) { transitive = false }
     shadowCommon(project(path: ":1.20.1:common", configuration: "transformProductionForge")) { transitive = false }
 
-    // Twilight Lib - Direct File Dependency
+    // Built from source next to this repository, see the README
     modImplementation files("${rootProject.projectDir.parentFile}/twilight-lib/1.20.1/forge/build/libs/twilight_lib-1.20.1-forge-${rootProject.twilight_lib_version}.jar")
     modImplementation "curse.maven:pehkui-319596:5393101"
-    // Forge 1.20.1 doesn't ship MixinExtras, so the jar carries its own.
+    // Forge 1.20.1 doesn't have MixinExtras
     forgeRuntimeLibrary "io.github.llamalad7:mixinextras-common:0.5.3"
     include "io.github.llamalad7:mixinextras-forge:0.5.3"
     modRuntimeOnly "mezz.jei:jei-1.20.1-forge:15.2.0.27"
+    // Profiler for dev runs, needs Kotlin. Kotlin for Forge 4 already has the Kotlin libraries inside,
+    // and the game won't start with them added twice.
+    modRuntimeOnly "maven.modrinth:observable:4.4.2+forge"
+    modRuntimeOnly("thedarkcolour:kotlinforforge:4.13.0") {
+        exclude group: "org.jetbrains.kotlin"
+        exclude group: "org.jetbrains.kotlinx"
+    }
 }
 
 processResources {

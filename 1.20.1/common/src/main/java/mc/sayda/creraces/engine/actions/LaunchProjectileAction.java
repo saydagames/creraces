@@ -34,9 +34,9 @@ import java.util.List;
 import java.util.Optional;
 
 /**
- * Shoots a projectile along the caster's view. Besides the common vanilla projectiles, any
- * projectile entity id works, and any item id is thrown as a feather-style projectile of that item.
- * "on_hit" runs when the projectile hurts something, with the victim as the target.
+ * Shoots a projectile where the caster looks. Takes any projectile's id, or an item's id to throw
+ * it like a feather. "on_hit" runs with the entity it hurts as the target, "on_hit_block" with the
+ * block it hits.
  */
 public class LaunchProjectileAction implements ActionRegistry.RaceAction {
     private final String projectileType;
@@ -44,14 +44,17 @@ public class LaunchProjectileAction implements ActionRegistry.RaceAction {
     private final ScalingValue speed;
     private final ScalingValue inaccuracy;
     private final List<ActionRegistry.RaceAction> onHit;
+    private final List<ActionRegistry.RaceAction> onHitBlock;
 
     public LaunchProjectileAction(String projectileType, ScalingValue damage, ScalingValue speed,
-            ScalingValue inaccuracy, List<ActionRegistry.RaceAction> onHit) {
+            ScalingValue inaccuracy, List<ActionRegistry.RaceAction> onHit,
+            List<ActionRegistry.RaceAction> onHitBlock) {
         this.projectileType = projectileType;
         this.damage = damage;
         this.speed = speed;
         this.inaccuracy = inaccuracy;
         this.onHit = onHit;
+        this.onHitBlock = onHitBlock;
     }
 
     @Override
@@ -64,36 +67,36 @@ public class LaunchProjectileAction implements ActionRegistry.RaceAction {
 
         float dmg = (float) damage.evaluate(player, target, slot, interactPos);
         float spd = (float) speed.evaluate(player, target, slot, interactPos);
-        float acc = (float) inaccuracy.evaluate(player, target, slot, interactPos);
+        float spread = (float) inaccuracy.evaluate(player, target, slot, interactPos);
         String type = projectileType.contains(":") ? projectileType : "minecraft:" + projectileType;
 
         switch (type) {
             case "minecraft:arrow" -> {
                 Arrow arrow = new Arrow(level, player);
                 arrow.setBaseDamage(dmg);
-                shoot(player, arrow, spd, acc, slot);
+                shoot(player, arrow, spd, spread, slot);
             }
             case "minecraft:spectral_arrow" -> {
                 SpectralArrow arrow = new SpectralArrow(level, player);
                 arrow.setBaseDamage(dmg);
-                shoot(player, arrow, spd, acc, slot);
+                shoot(player, arrow, spd, spread, slot);
             }
-            case "minecraft:snowball" -> shoot(player, new Snowball(level, player), spd, acc, slot);
-            case "minecraft:egg" -> shoot(player, new ThrownEgg(level, player), spd, acc, slot);
-            case "minecraft:ender_pearl" -> shoot(player, new ThrownEnderpearl(level, player), spd, acc, slot);
+            case "minecraft:snowball" -> shoot(player, new Snowball(level, player), spd, spread, slot);
+            case "minecraft:egg" -> shoot(player, new ThrownEgg(level, player), spd, spread, slot);
+            case "minecraft:ender_pearl" -> shoot(player, new ThrownEnderpearl(level, player), spd, spread, slot);
             case "minecraft:fireball" -> {
-                // Fireballs fly along their power vector instead of being shot; damage is the explosion power.
+                // Vanilla normalizes this vector for fireballs, so "speed" has no effect. Damage is the explosion power
                 Vec3 power = CastSource.self(player).getLookAngle().scale(spd);
                 LargeFireball fireball = new LargeFireball(level, player, power.x, power.y, power.z, (int) dmg);
                 placeAtSource(player, fireball);
-                ProjectileHooks.attach(fireball, onHit, slot);
+                ProjectileHooks.attach(fireball, onHit, onHitBlock, slot);
                 level.addFreshEntity(fireball);
             }
             case "minecraft:small_fireball" -> {
                 Vec3 power = CastSource.self(player).getLookAngle().scale(spd);
                 SmallFireball fireball = new SmallFireball(level, player, power.x, power.y, power.z);
                 placeAtSource(player, fireball);
-                ProjectileHooks.attach(fireball, onHit, slot);
+                ProjectileHooks.attach(fireball, onHit, onHitBlock, slot);
                 level.addFreshEntity(fireball);
             }
             default -> {
@@ -101,13 +104,13 @@ public class LaunchProjectileAction implements ActionRegistry.RaceAction {
                 if (id == null) {
                     return false;
                 }
-                launchById(player, id, dmg, spd, acc, slot);
+                launchById(player, id, dmg, spd, spread, slot);
             }
         }
         return true;
     }
 
-    private void launchById(Player player, ResourceLocation id, float dmg, float spd, float acc,
+    private void launchById(Player player, ResourceLocation id, float dmg, float spd, float spread,
             @Nullable AbilitySlot slot) {
         Level level = player.level();
         Optional<EntityType<?>> entityType = BuiltInRegistries.ENTITY_TYPE.getOptional(id);
@@ -118,34 +121,35 @@ public class LaunchProjectileAction implements ActionRegistry.RaceAction {
                 if (projectile instanceof AbstractArrow arrow) {
                     arrow.setBaseDamage(dmg);
                 }
-                shoot(player, projectile, spd, acc, slot);
+                shoot(player, projectile, spd, spread, slot);
             }
             return;
         }
-        // Not an entity: an item id is thrown as a feather-style projectile carrying that item.
+        // Not an entity, so throw it as an item
         Item item = BuiltInRegistries.ITEM.getOptional(id).orElse(null);
         if (item != null) {
             FeatherProjectile feather = new FeatherProjectile(level, player);
             feather.setDamage(dmg);
             feather.setItem(new ItemStack(item));
-            shoot(player, feather, spd, acc, slot);
+            shoot(player, feather, spd, spread, slot);
         }
     }
 
-    /** Starts a projectile at the eyes of whoever casts: the player, or a clone repeating the cast. */
+    /** At the eyes of the caster or the clone. */
     private static void placeAtSource(Player player, Projectile projectile) {
         LivingEntity source = CastSource.self(player);
         projectile.setPos(source.getX(), source.getEyeY() - 0.1, source.getZ());
     }
 
-    private void shoot(Player player, Projectile projectile, float speed, float inaccuracy, @Nullable AbilitySlot slot) {
-        // The player stays the owner, so hits are theirs; a clone repeating the cast only aims it.
+    private void shoot(Player player, Projectile projectile, float speed, float inaccuracy,
+            @Nullable AbilitySlot slot) {
+        // Clones only aim, the player still owns the projectile
         LivingEntity source = CastSource.self(player);
         if (source != player) {
             placeAtSource(player, projectile);
         }
         projectile.shootFromRotation(source, source.getXRot(), source.getYRot(), 0.0F, speed, inaccuracy);
-        ProjectileHooks.attach(projectile, onHit, slot);
+        ProjectileHooks.attach(projectile, onHit, onHitBlock, slot);
         player.level().addFreshEntity(projectile);
     }
 
@@ -156,6 +160,7 @@ public class LaunchProjectileAction implements ActionRegistry.RaceAction {
                         ScalingValue.fromJson(json, "damage", 1.0),
                         ScalingValue.fromJson(json, "speed", 1.0),
                         ScalingValue.fromJson(json, "inaccuracy", 1.0),
-                        ActionRegistry.listFromJson(json, "on_hit")));
+                        ActionRegistry.listFromJson(json, "on_hit"),
+                        ActionRegistry.listFromJson(json, "on_hit_block")));
     }
 }

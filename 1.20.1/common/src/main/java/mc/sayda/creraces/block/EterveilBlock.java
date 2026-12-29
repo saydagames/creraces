@@ -13,14 +13,14 @@ import net.minecraft.world.level.block.LiquidBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.material.FlowingFluid;
 
-/** CreRaces Classic's "Holy Water": regenerates the living and withers the undead, undead-race players included. */
+/** CreRaces Classic's "Holy Water". Heals the living and withers the undead. */
 public class EterveilBlock extends LiquidBlock {
 
     public EterveilBlock(FlowingFluid fluid, Properties properties) {
         super(fluid, properties);
     }
 
-    /** Prevents buckets from collecting eterveil. */
+    /** Can't be picked up with a bucket. */
     @Override
     public ItemStack pickupBlock(LevelAccessor level, BlockPos pos, BlockState state) {
         return ItemStack.EMPTY;
@@ -31,7 +31,7 @@ public class EterveilBlock extends LiquidBlock {
         if (level.isClientSide()) return;
         if (!(entity instanceof LivingEntity living) || entity.tickCount % 40 != 0) return;
 
-        // LivingEntityMixin reports undead-race players as MobType.UNDEAD, so this covers both.
+        // Also true for undead races, see LivingEntityMixin
         if (living.getMobType() == MobType.UNDEAD) {
             living.addEffect(new MobEffectInstance(MobEffects.WITHER, 100, 1));
             living.hurt(level.damageSources().magic(), 4.0f);

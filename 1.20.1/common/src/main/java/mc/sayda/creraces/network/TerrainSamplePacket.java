@@ -16,41 +16,37 @@ import net.minecraft.world.level.material.MapColor;
 import java.util.function.Supplier;
 
 /**
- * S2C: per-chunk terrain colours centered on the player, for the territory map background.
- * Each chunk carries SUB x SUB samples stored as packed MapColor bytes (the same encoding
- * MapItemSavedData uses); 0 means no data, either an unloaded chunk or no surface found.
+ * S2C: terrain colours around the player for the territory map. SUB x SUB samples per chunk, as
+ * packed MapColor bytes like in MapItemSavedData. 0 is an unloaded chunk or no surface.
  */
 @SuppressWarnings("null")
 public class TerrainSamplePacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "terrain_sample");
 
-    /** Sub-samples per chunk axis. CELL(10) / SUB(5) = 2px per sample (clean integer). */
-    public static final int SUB  = 5;
+    /** Samples per chunk axis, 2 pixels each on the map. */
+    public static final int SUB = 5;
     public static final int SUB2 = SUB * SUB; // 25 bytes per chunk
 
-    public static final int RADIUS = 64; // chunks; gives 129x129x25 = ~406KB (one-shot)
+    public static final int RADIUS = 64; // in chunks, 129 x 129 x 25 bytes are about 406 KB
 
     public final int originCX, originCZ;
     public final int width, height;
-    /**
-     * Layout: [(rz * width + rx) * SUB2 + sy * SUB + sx]
-     * 0 = no data, so the client leaves its parchment fallback for that sub-cell.
-     */
+    /** Index: (rz * width + rx) * SUB2 + sy * SUB + sx */
     public final byte[] colors;
 
     public TerrainSamplePacket(int originCX, int originCZ, int width, int height, byte[] colors) {
         this.originCX = originCX;
         this.originCZ = originCZ;
-        this.width    = width;
-        this.height   = height;
-        this.colors   = colors;
+        this.width = width;
+        this.height = height;
+        this.colors = colors;
     }
 
     public TerrainSamplePacket(FriendlyByteBuf buf) {
         this.originCX = buf.readInt();
         this.originCZ = buf.readInt();
-        this.width    = buf.readVarInt();
-        this.height   = buf.readVarInt();
+        this.width = buf.readVarInt();
+        this.height = buf.readVarInt();
         int len = buf.readVarInt();
         int maxLen = (RADIUS * 2 + 1) * (RADIUS * 2 + 1) * SUB2;
         if (len < 0 || len > maxLen) throw new IllegalStateException("Oversized terrain sample packet: " + len);
@@ -79,13 +75,13 @@ public class TerrainSamplePacket {
                 int cx = pcx - RADIUS + rx;
                 int cz = pcz - RADIUS + rz;
 
-                // Skip unloaded chunks; never trigger a chunk load
+                // Only loaded chunks
                 if (level.getChunkSource().getChunkNow(cx, cz) == null) continue;
 
                 int baseIdx = (rz * w + rx) * SUB2;
                 for (int sy = 0; sy < SUB; sy++) {
                     for (int sx = 0; sx < SUB; sx++) {
-                        // Block position within chunk: (sx*16+8)/5 gives 1,4,8,11,14
+                        // 1, 4, 8, 11 and 14
                         int bx = cx * 16 + (sx * 16 + 8) / SUB;
                         int bz = cz * 16 + (sy * 16 + 8) / SUB;
                         colors[baseIdx + sy * SUB + sx] = sampleBlock(level, bx, bz);
@@ -98,13 +94,13 @@ public class TerrainSamplePacket {
 
     private static byte sampleBlock(ServerLevel level, int bx, int bz) {
         try {
-            int byC = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz);
-            int byN = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz - 1);
+            int surfaceY = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz);
+            int northY = level.getHeight(Heightmap.Types.WORLD_SURFACE, bx, bz - 1);
 
-            // Walk down from the surface to the first block with a map colour
+            // First block from the surface down with a map colour
             MapColor color = MapColor.NONE;
             for (int dy = 0; dy <= 5; dy++) {
-                int y = byC - 1 - dy;
+                int y = surfaceY - 1 - dy;
                 if (y < level.getMinBuildHeight()) break;
                 BlockPos pos = new BlockPos(bx, y, bz);
                 color = level.getBlockState(pos).getMapColor(level, pos);
@@ -112,20 +108,20 @@ public class TerrainSamplePacket {
             }
             if (color == MapColor.NONE) return 0;
 
-            // Height-comparison shading: same logic as MapItemSavedData
+            // Shaded by the height of the block to the north, like vanilla maps without the dithering
             MapColor.Brightness brightness;
-            if (byC > byN)      brightness = MapColor.Brightness.HIGH;
-            else if (byC < byN) brightness = MapColor.Brightness.LOW;
-            else                brightness = MapColor.Brightness.NORMAL;
+            if (surfaceY > northY) brightness = MapColor.Brightness.HIGH;
+            else if (surfaceY < northY) brightness = MapColor.Brightness.LOW;
+            else brightness = MapColor.Brightness.NORMAL;
 
             return color.getPackedId(brightness);
         } catch (Exception e) {
-            // One unreadable column only costs a blank map pixel; don't fail the whole snapshot
+            // Only leaves a blank pixel
             return 0;
         }
     }
 
-    /** Packed byte to fully-opaque ARGB. Returns 0 for byte value 0 (no data). */
+    /** Opaque ABGR for NativeImage.setPixelRGBA, 0 stays 0. */
     public static int packedToArgb(byte packed) {
         return MapColor.getColorFromPackedId(packed & 0xFF);
     }

@@ -1,0 +1,14 @@
+{
+  "values": [
+    {
+      "id": "#forge:ores/copper",
+      "required": false
+    },
+    {
+      "id": "#c:copper_ores",
+      "required": false
+    },
+    "minecraft:copper_ore",
+    "minecraft:deepslate_copper_ore"
+  ]
+}

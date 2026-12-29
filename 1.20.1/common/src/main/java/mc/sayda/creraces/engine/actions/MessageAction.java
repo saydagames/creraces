@@ -1,17 +1,20 @@
 package mc.sayda.creraces.engine.actions;
 
 import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.EntitySelector;
 import mc.sayda.creraces.engine.ScalingValue;
+import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
@@ -21,72 +24,102 @@ import java.util.IllegalFormatException;
 import java.util.List;
 
 /**
- * Shows a player (the caster by default) a message in chat or on the action bar. Text without
- * spaces or '&' is a translation key; anything else is literal text with '&' colour codes. An
- * optional "values" list (scaling values) fills the translation's arguments, is formatted into
- * the literal text with %s / %d, or is appended to it. Values are rounded to whole numbers unless
- * "decimals" is set.
+ * Shows a message in chat or on the action bar. Text without spaces or '&' is a translation key,
+ * other text is literal with '&' colour codes, and objects are text components. "values" are its
+ * arguments, rounded to whole numbers without "decimals".
+ * <p>With "toast" the text is the title of a toast, with a "description", an "icon" and a
+ * "duration" in ticks.
  */
 public class MessageAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("message");
+    private static final ResourceLocation NO_ICON = new ResourceLocation("air");
 
-    private final String text;
+    private final Text text;
     private final boolean actionbar;
     private final List<ScalingValue> values;
     private final boolean decimals;
     private final EntitySelector entity;
+    @Nullable
+    private final Toast toast;
 
-    public MessageAction(String text, boolean actionbar, List<ScalingValue> values, boolean decimals,
-            EntitySelector entity) {
+    /** A toast's other fields. */
+    private record Toast(Text description, ResourceLocation icon, int duration) {
+    }
+
+    private MessageAction(Text text, boolean actionbar, List<ScalingValue> values, boolean decimals,
+            EntitySelector entity, @Nullable Toast toast) {
         this.text = text;
         this.actionbar = actionbar;
         this.values = values;
         this.decimals = decimals;
         this.entity = entity;
+        this.toast = toast;
     }
 
     @Override
     public boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             @Nullable BlockPos interactPos) {
-        if (!text.isEmpty() && entity.resolve(player, target) instanceof Player receiver) {
-            receiver.displayClientMessage(buildMessage(player, target, slot, interactPos), actionbar);
+        if (text.isEmpty() || !(entity.resolve(player, target) instanceof Player receiver)) {
+            return true;
         }
-        return true;
-    }
-
-    private Component buildMessage(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
-            @Nullable BlockPos interactPos) {
-        boolean translatable = !text.contains(" ") && !text.contains("&");
         Object[] args = new Object[values.size()];
         for (int i = 0; i < args.length; i++) {
             args[i] = boxed(values.get(i).evaluate(player, target, slot, interactPos), decimals);
         }
-        if (translatable) {
-            return Component.translatable(text, args);
+        if (toast == null) {
+            receiver.displayClientMessage(text.build(args), actionbar);
+        } else if (receiver instanceof ServerPlayer serverPlayer) {
+            BoundaryHandler.sendToast(serverPlayer, text.build(args), toast.description().build(args), toast.icon(),
+                    toast.duration());
         }
-
-        String literal = text.replace('&', ChatFormatting.PREFIX_CODE);
-        if (args.length == 0) {
-            return Component.literal(literal);
-        }
-        if (literal.contains("%")) {
-            try {
-                literal = String.format(literal, args);
-            } catch (IllegalFormatException e) {
-                // A format that doesn't fit the arguments is shown as written.
-            }
-        } else {
-            for (Object arg : args) {
-                literal += arg;
-            }
-        }
-        return Component.literal(literal);
+        return true;
     }
 
-    /**
-     * A Long prints as "3" where the Double would print "3.0". Kept out of a ternary on purpose:
-     * mixing double and long there promotes the long straight back to a double.
-     */
+    /** Text as a string or a text component. */
+    private record Text(String raw, @Nullable Component component) {
+        static Text fromJson(@Nullable JsonElement element) {
+            if (element == null || element.isJsonNull()) {
+                return new Text("", null);
+            }
+            if (element.isJsonPrimitive()) {
+                return new Text(element.getAsString(), null);
+            }
+            return new Text("", GsonHelper.asText(element, ""));
+        }
+
+        boolean isEmpty() {
+            return component == null && raw.isEmpty();
+        }
+
+        Component build(Object[] args) {
+            if (component != null) {
+                return component;
+            }
+            boolean translatable = !raw.contains(" ") && !raw.contains("&");
+            if (translatable) {
+                return Component.translatable(raw, args);
+            }
+
+            String literal = raw.replace('&', ChatFormatting.PREFIX_CODE);
+            if (args.length == 0) {
+                return Component.literal(literal);
+            }
+            if (literal.contains("%")) {
+                try {
+                    literal = String.format(literal, args);
+                } catch (IllegalFormatException e) {
+                    // Show it as is if the format doesn't fit the arguments
+                }
+            } else {
+                for (Object arg : args) {
+                    literal += arg;
+                }
+            }
+            return Component.literal(literal);
+        }
+    }
+
+    /** A Long prints as "3", a Double as "3.0". Not a ternary, that would turn the long into a double. */
     private static Object boxed(double value, boolean asDouble) {
         if (asDouble) {
             return value;
@@ -105,11 +138,22 @@ public class MessageAction implements ActionRegistry.RaceAction {
                     values.add(ScalingValue.fromJson(holder, "value", 0.0));
                 }
             }
-            return new MessageAction(GsonHelper.getAsString(json, "text"),
+            if (!json.has("text")) {
+                throw new IllegalArgumentException("a message needs \"text\"");
+            }
+            Toast toast = null;
+            if (GsonHelper.getAsBoolean(json, "toast", false)) {
+                ResourceLocation icon = ResourceLocation.tryParse(GsonHelper.getAsString(json, "icon",
+                        "minecraft:air"));
+                toast = new Toast(Text.fromJson(json.get("description")), icon != null ? icon : NO_ICON,
+                        GsonHelper.getAsInt(json, "duration", 100));
+            }
+            return new MessageAction(Text.fromJson(json.get("text")),
                     GsonHelper.getAsBoolean(json, "actionbar", false),
                     values,
                     GsonHelper.getAsBoolean(json, "decimals", false),
-                    EntitySelector.fromJson(json, EntitySelector.SELF));
+                    EntitySelector.fromJson(json, EntitySelector.SELF),
+                    toast);
         });
     }
 }

@@ -39,7 +39,7 @@ public class EssenceVortexBlock extends BaseEntityBlock {
     public EssenceVortexBlock(EssenceType essenceType) {
         super(BlockBehaviour.Properties.of()
             .mapColor(MapColor.QUARTZ)
-            .strength(-1.0f, 3600000.0f)
+            .strength(50.0f, 1200.0f)
             .sound(SoundType.AMETHYST)
             .lightLevel(state -> 12)
             .noOcclusion()
@@ -74,7 +74,7 @@ public class EssenceVortexBlock extends BaseEntityBlock {
         return new EssenceVortexBlockEntity(pos, state);
     }
 
-    /** Feeding the vortex a shard of another essence converts it to that essence's vortex. */
+    /** A shard of another essence converts the vortex. */
     @Override
     public InteractionResult use(BlockState state, Level level, BlockPos pos, Player player,
             InteractionHand hand, BlockHitResult hit) {
@@ -99,7 +99,7 @@ public class EssenceVortexBlock extends BaseEntityBlock {
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Occasionally grows a matching essence cluster on solid ground nearby. */
+    /** Sometimes grows a matching essence cluster nearby. */
     @Override
     public void randomTick(BlockState state, ServerLevel level, BlockPos pos, RandomSource random) {
         if (random.nextInt(5) != 0) return;

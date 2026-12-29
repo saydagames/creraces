@@ -1,0 +1,41 @@
+{
+    "has_precipitation": true,
+    "temperature": 0.25,
+    "downfall": 0.8,
+    "spawners": {
+        "monster": [],
+        "creature": [],
+        "ambient": [],
+        "underground_water_creature": [],
+        "water_creature": [],
+        "water_ambient": [],
+        "misc": []
+    },
+    "spawn_costs": {},
+    "attributes": {
+        "minecraft:visual/sky_color": "#7da3ff"
+    },
+    "carvers": [],
+    "effects": {
+        "water_color": "#3f76e4",
+        "foliage_color": "#68a55a",
+        "grass_color": "#86b87f"
+    },
+    "features": [
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [],
+        [
+            "creraces:fairy_island_undergrowth",
+            "minecraft:jungle_bush",
+            "creraces:fairy_island_sugar_cane"
+        ],
+        []
+    ]
+}

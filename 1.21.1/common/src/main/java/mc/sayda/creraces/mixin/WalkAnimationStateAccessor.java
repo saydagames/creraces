@@ -4,7 +4,7 @@ import net.minecraft.world.entity.WalkAnimationState;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Lets BodyRenderer lend a body's leg swing to its owner for one draw. */
+/** For BodyRenderer. */
 @Mixin(WalkAnimationState.class)
 public interface WalkAnimationStateAccessor {
     @Accessor("speedOld")

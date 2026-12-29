@@ -1,0 +1,10 @@
+{
+  "function": "creraces:effect",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "arcane" },
+    { "q":  1, "r":  0, "essence": "life" },
+    { "q": -1, "r":  0, "essence": "dark" },
+    { "q":  0, "r":  1, "essence": "light" },
+    { "q":  0, "r": -1, "essence": "death" }
+  ]
+}

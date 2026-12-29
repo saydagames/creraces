@@ -7,7 +7,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** Exposes SpawnPlacements' private registration method so modded mobs can register a spawn placement. */
+/** For spawn placements of modded mobs. */
 @Mixin(SpawnPlacements.class)
 public interface SpawnPlacementsAccessor {
     @Invoker("register")

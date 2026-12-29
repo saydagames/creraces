@@ -12,7 +12,8 @@ public class PoisonEmitterMobileRenderer<T extends Mob> extends MobRenderer<T, P
             "textures/entities/poison_emitter.png");
 
     public PoisonEmitterMobileRenderer(EntityRendererProvider.Context context) {
-        super(context, new PoisonEmitterMobileModel<>(context.bakeLayer(PoisonEmitterMobileModel.LAYER_LOCATION)), 0.5f);
+        super(context, new PoisonEmitterMobileModel<>(context.bakeLayer(PoisonEmitterMobileModel.LAYER_LOCATION)),
+                0.5f);
     }
 
     @Override

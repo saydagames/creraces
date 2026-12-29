@@ -14,10 +14,7 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * Takes an item from the target player into the caster's inventory: the "slot" "mainhand",
- * "offhand" or "random" (a random filled hotbar slot). Use the generic "chance" for a chance to fail.
- */
+/** Takes an item from the target player: "mainhand", "offhand" or "random" for any filled hotbar slot. */
 public class StealItemAction implements ActionRegistry.RaceAction {
     private final String slot;
 

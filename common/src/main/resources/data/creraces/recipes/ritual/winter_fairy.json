@@ -1,0 +1,17 @@
+{
+  "type": "creraces:runic_ritual_shaped",
+  "pattern": [
+    "SPS",
+    "P P",
+    "SPS"
+  ],
+  "key": {
+    "P": {
+      "item": "creraces:light_essence_shard"
+    },
+    "S": {
+      "item": "creraces:water_essence_shard"
+    }
+  },
+  "race": "creraces:winter_fairy"
+}

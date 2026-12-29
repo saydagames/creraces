@@ -4,6 +4,8 @@
     "rolls": 1,
     "entries": [{ "type": "minecraft:item", "name": "creraces:research_table" }],
     "conditions": [
+      { "condition": "minecraft:block_state_property", "block": "creraces:research_table",
+        "properties": { "part": "left" } },
       { "condition": "minecraft:survives_explosion" }
     ]
   }]

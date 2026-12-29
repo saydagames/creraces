@@ -3,6 +3,8 @@ package mc.sayda.creraces.registry;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.effect.AsleepEffect;
 import mc.sayda.creraces.effect.BanishmentEffect;
 import mc.sayda.creraces.effect.BleedingEffect;
 import mc.sayda.creraces.effect.BlindedEffect;
@@ -11,16 +13,20 @@ import mc.sayda.creraces.effect.BrokenWingsEffect;
 import mc.sayda.creraces.effect.CamouflageEffect;
 import mc.sayda.creraces.effect.CharmedEffect;
 import mc.sayda.creraces.effect.DizzinessEffect;
+import mc.sayda.creraces.effect.DrowsyEffect;
 import mc.sayda.creraces.effect.FairyDustEffect;
 import mc.sayda.creraces.effect.FeatherstormEffect;
 import mc.sayda.creraces.effect.FrozenEffect;
 import mc.sayda.creraces.effect.InvulnerabilityEffect;
 import mc.sayda.creraces.effect.LifeDrainEffect;
 import mc.sayda.creraces.effect.RatVenomEffect;
+import mc.sayda.creraces.effect.ResourceRestorationEffect;
 import mc.sayda.creraces.effect.RevealingEffect;
 import mc.sayda.creraces.effect.ShieldEffect;
 import mc.sayda.creraces.effect.SimpleEffect;
+import mc.sayda.creraces.effect.SizeShiftEffect;
 import mc.sayda.creraces.effect.SoggyEffect;
+import mc.sayda.creraces.effect.SugarRushEffect;
 import mc.sayda.creraces.effect.TalonStrikeEffect;
 import mc.sayda.creraces.effect.ThornsEffect;
 import mc.sayda.creraces.effect.TrollCurseEffect;
@@ -55,11 +61,11 @@ public class ModMobEffects {
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED, "68ac4f36-0016-4680-b3be-c6a4c37a0265", -1.0D,
                             AttributeModifier.Operation.MULTIPLY_TOTAL));
 
-    /** PlayerMixin blocks attacking and interacting while this is active. */
+    /** Prevents attacking and interacting with entities (PlayerMixin). */
     public static final RegistrySupplier<MobEffect> DISARMED = MOB_EFFECTS.register("disarmed",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x808080));
 
-    /** Roots like ROOTED and also blocks attacking and interacting (PlayerMixin). */
+    /** Like ROOTED, but also prevents attacking, interacting and abilities. */
     public static final RegistrySupplier<MobEffect> STUNNED = MOB_EFFECTS.register("stunned",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0xFFFF00)
                     .addAttributeModifier(Attributes.MOVEMENT_SPEED, "4cb5918e-e21c-480d-a10d-b1f3712f1e06", -1.0D,
@@ -77,7 +83,7 @@ public class ModMobEffects {
     public static final RegistrySupplier<MobEffect> FEATHERSTORM = MOB_EFFECTS.register("featherstorm",
             FeatherstormEffect::new);
 
-    /** Marker the Troll leaves on a target; its next charged hit consumes it for bonus damage. */
+    /** From the Troll. A charged hit removes it to heal and deal extra damage. */
     public static final RegistrySupplier<MobEffect> MAUL = MOB_EFFECTS.register("maul",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x8B4513));
 
@@ -95,7 +101,25 @@ public class ModMobEffects {
     public static final RegistrySupplier<MobEffect> FAIRY_DUST_EFFECT = MOB_EFFECTS.register("fairy_dust",
             FairyDustEffect::new);
 
-    // Element markers, not currently referenced by any code or data.
+    public static final RegistrySupplier<MobEffect> SUGAR_RUSH = MOB_EFFECTS.register("sugar_rush",
+            SugarRushEffect::new);
+    public static final RegistrySupplier<MobEffect> DROWSY = MOB_EFFECTS.register("drowsy",
+            () -> new DrowsyEffect().addAttributeModifier(Attributes.MOVEMENT_SPEED,
+                    "4f3b7c1e-8a52-4d0b-9e2f-6c1d5a7b3e90", -0.15D, AttributeModifier.Operation.MULTIPLY_TOTAL));
+    public static final RegistrySupplier<MobEffect> ASLEEP = MOB_EFFECTS.register("asleep", AsleepEffect::new);
+    public static final RegistrySupplier<MobEffect> MANA_RESTORATION = MOB_EFFECTS.register("mana_restoration",
+            () -> new ResourceRestorationEffect(0x3F6FFF, "mana", "max_mana",
+                    () -> CreRacesConfig.MANA_POTION_SHARE.get()));
+    public static final RegistrySupplier<MobEffect> ENERGY_RESTORATION = MOB_EFFECTS.register("energy_restoration",
+            () -> new ResourceRestorationEffect(0xFFD24A, "energy", "max_energy",
+                    () -> CreRacesConfig.ENERGY_POTION_SHARE.get()));
+
+    public static final RegistrySupplier<MobEffect> SHRINKING = MOB_EFFECTS.register("shrinking",
+            () -> new SizeShiftEffect(0.5f, 0x8F6FD8));
+    public static final RegistrySupplier<MobEffect> ENLARGEMENT = MOB_EFFECTS.register("enlargement",
+            () -> new SizeShiftEffect(2.0f, 0x3FC8B8));
+
+    // Elements, not used by the mod itself
     public static final RegistrySupplier<MobEffect> AIR_ELEMENT = MOB_EFFECTS.register("air_element",
             () -> new SimpleEffect(MobEffectCategory.BENEFICIAL, 0x87CEEB));
     public static final RegistrySupplier<MobEffect> EARTH_ELEMENT = MOB_EFFECTS.register("earth_element",
@@ -127,14 +151,11 @@ public class ModMobEffects {
     public static final RegistrySupplier<MobEffect> REVEALING = MOB_EFFECTS.register("revealing",
             RevealingEffect::new);
 
-    /**
-     * Immunity to sunlight burning without a helmet. Read by ResourceTicker for undead players and by
-     * MobMixin for mobs that burn in daylight.
-     */
+    /** Protects from burning in sunlight, for players in ResourceTicker and mobs in MobMixin. */
     public static final RegistrySupplier<MobEffect> SUN_RESISTANCE = MOB_EFFECTS.register("sun_resistance",
             () -> new SimpleEffect(MobEffectCategory.BENEFICIAL, 0xFFD700));
 
-    /** -0.4 on HEALING_RECEIVED, so healing drops to 60%. */
+    /** Reduces HEALING_RECEIVED to 60%. */
     public static final RegistrySupplier<MobEffect> GRIEVOUS_WOUNDS = MOB_EFFECTS.register("grievous_wounds",
             () -> new SimpleEffect(MobEffectCategory.HARMFUL, 0x8B0000)
                     .addAttributeModifier(ModAttributes.HEALING_RECEIVED.get(),

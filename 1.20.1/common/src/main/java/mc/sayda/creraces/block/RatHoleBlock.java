@@ -32,21 +32,18 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 
 import javax.annotation.Nonnull;
 
-/**
- * Flat, invisible, indestructible tunnel marker placed by Ratkin's Rat Tunnels ability.
- */
+/** Tunnel entrance placed by the Ratkin's Rat Tunnels. Using it teleports the player to the other end. */
 public class RatHoleBlock extends Block implements EntityBlock {
 
-    // Persistent state the Rat Tunnels ability uses to count its placed holes
+    // Counts the holes the player has placed
     private static final ResourceLocation RAT_TUNNELS = new ResourceLocation(CreRaces.MODID, "rat_tunnels");
 
-    // 15x1x15 pixel floor-level hitbox
     private static final VoxelShape SHAPE = Block.box(0.5, 0, 0.5, 15.5, 1, 15.5);
 
     public RatHoleBlock() {
         super(BlockBehaviour.Properties.of()
                 .sound(SoundType.GRAVEL)
-                .strength(-1.0f, 3600000.0f) // indestructible
+                .strength(-1.0f, 3600000.0f)
                 .noCollission()
                 .noOcclusion()
                 .pushReaction(PushReaction.BLOCK)
@@ -61,19 +58,20 @@ public class RatHoleBlock extends Block implements EntityBlock {
     @Override
     public InteractionResult use(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
             @Nonnull Player player, @Nonnull InteractionHand hand, @Nonnull BlockHitResult hit) {
-        if (level.isClientSide())
+        if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
+        }
 
         if (!(level.getBlockEntity(pos) instanceof RatHoleBlockEntity hole)) {
             return InteractionResult.SUCCESS;
         }
+        BlockPos dest = hole.getDestination();
 
-        // The owner sneak-clicks to fill the hole in, along with its linked partner
+        // The owner can sneak-click to close both ends
         if (player.isSecondaryUseActive() && player.getUUID().equals(hole.getOwnerUUID())) {
-            BlockPos destPos = hole.getDestination();
             int holesRemoved = 1;
-            if (destPos != null && !destPos.equals(BlockPos.ZERO) && !destPos.equals(pos)) {
-                level.setBlockAndUpdate(destPos, Blocks.AIR.defaultBlockState());
+            if (dest != null && !dest.equals(BlockPos.ZERO) && !dest.equals(pos)) {
+                level.setBlockAndUpdate(dest, Blocks.AIR.defaultBlockState());
                 holesRemoved = 2;
             }
             IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
@@ -86,7 +84,6 @@ public class RatHoleBlock extends Block implements EntityBlock {
             return InteractionResult.SUCCESS;
         }
 
-        BlockPos dest = hole.getDestination();
         if (dest == null || dest.equals(BlockPos.ZERO)) {
             player.displayClientMessage(
                     Component.translatable("msg.creraces.invalid_rat_hole").withStyle(ChatFormatting.WHITE), true);
@@ -100,17 +97,20 @@ public class RatHoleBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public @Nonnull VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter world, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+    public @Nonnull VoxelShape getShape(@Nonnull BlockState state, @Nonnull BlockGetter world, @Nonnull BlockPos pos,
+            @Nonnull CollisionContext context) {
         return SHAPE;
     }
 
     @Override
-    public @Nonnull VoxelShape getVisualShape(@Nonnull BlockState state, @Nonnull BlockGetter world, @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
+    public @Nonnull VoxelShape getVisualShape(@Nonnull BlockState state, @Nonnull BlockGetter world,
+            @Nonnull BlockPos pos, @Nonnull CollisionContext context) {
         return Shapes.empty();
     }
 
     @Override
-    public boolean propagatesSkylightDown(@Nonnull BlockState state, @Nonnull BlockGetter reader, @Nonnull BlockPos pos) {
+    public boolean propagatesSkylightDown(@Nonnull BlockState state, @Nonnull BlockGetter reader,
+            @Nonnull BlockPos pos) {
         return true;
     }
 
@@ -120,7 +120,8 @@ public class RatHoleBlock extends Block implements EntityBlock {
     }
 
     @Override
-    public void animateTick(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos, @Nonnull RandomSource random) {
+    public void animateTick(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
+            @Nonnull RandomSource random) {
         if (random.nextFloat() < 0.1f) {
             level.addParticle(ParticleTypes.ASH,
                 pos.getX() + 0.5 + random.nextGaussian() * 0.2,

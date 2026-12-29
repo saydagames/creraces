@@ -1,0 +1,261 @@
+package mc.sayda.creraces.block;
+
+import com.mojang.serialization.MapCodec;
+import mc.sayda.creraces.network.QuestBoardStateSyncPacket;
+import mc.sayda.creraces.quest.QuestBoardOffers;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
+import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.InteractionResult;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.Level;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.block.LevelEvent;
+import net.minecraft.world.level.block.Mirror;
+import net.minecraft.world.level.block.Rotation;
+import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.block.state.StateDefinition;
+import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.block.state.properties.IntegerProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.shapes.BooleanOp;
+import net.minecraft.world.phys.shapes.CollisionContext;
+import net.minecraft.world.phys.shapes.Shapes;
+import net.minecraft.world.phys.shapes.VoxelShape;
+
+import javax.annotation.Nullable;
+
+/**
+ * A 3x2 wall placed all at once. COL and ROW count from the bottom left as the placing player sees
+ * it. The bottom middle cell is empty and never placed.
+ */
+public class QuestBoardBlock extends Block {
+
+    public static final int WIDTH = 3;
+    public static final int HEIGHT = 2;
+    public static final int MASTER_COL = 0;
+
+    public static final EnumProperty<Direction> FACING = BlockStateProperties.HORIZONTAL_FACING;
+    public static final IntegerProperty COL = IntegerProperty.create("col", 0, WIDTH - 1);
+    public static final IntegerProperty ROW = IntegerProperty.create("row", 0, HEIGHT - 1);
+
+    public static final MapCodec<QuestBoardBlock> CODEC = simpleCodec(QuestBoardBlock::new);
+
+    public QuestBoardBlock(Properties properties) {
+        super(properties);
+        this.registerDefaultState(this.stateDefinition.any()
+                .setValue(FACING, Direction.NORTH).setValue(COL, 0).setValue(ROW, 0));
+    }
+
+    @Override
+    protected MapCodec<? extends QuestBoardBlock> codec() {
+        return CODEC;
+    }
+
+    // Boxes from the Blockbench models, split per cell. The middle column is only the crossbar at the top
+    private static final double[][] POST_ROW0 = {
+            {10, 0, 6, 14, 1, 10},
+            {11, 1, 7, 13, 16, 9}, // post
+    };
+    private static final double[][] POST_ROW1 = {
+            {11, 0, 7, 13, 16, 9}, // post
+            {0, 0, 7.5, 11, 15, 8.5}, // board
+    };
+    private static final double[][] PANEL_ROW1 = {
+            {0, 0, 7.5, 16, 15, 8.5},
+    };
+
+    // [turns clockwise from north][col][row]
+    private static final VoxelShape[][][] SHAPES = buildShapes();
+
+    private static VoxelShape[][][] buildShapes() {
+        VoxelShape[][][] shapes = new VoxelShape[4][WIDTH][HEIGHT];
+        for (int steps = 0; steps < 4; steps++) {
+            // Same rotations as the blockstate: col 0 and the panel are turned another 180 degrees
+            int flipped = (steps + 2) % 4;
+            shapes[steps][0][0] = rotatedUnion(POST_ROW0, flipped);
+            shapes[steps][0][1] = rotatedUnion(POST_ROW1, flipped);
+            shapes[steps][1][0] = Shapes.empty();
+            shapes[steps][1][1] = rotatedUnion(PANEL_ROW1, flipped);
+            shapes[steps][2][0] = rotatedUnion(POST_ROW0, steps);
+            shapes[steps][2][1] = rotatedUnion(POST_ROW1, steps);
+        }
+        return shapes;
+    }
+
+    private static VoxelShape rotatedUnion(double[][] boxes, int steps) {
+        VoxelShape shape = Shapes.empty();
+        for (double[] b : boxes) {
+            shape = Shapes.join(shape, rotatedBox(b[0], b[1], b[2], b[3], b[4], b[5], steps), BooleanOp.OR);
+        }
+        return shape;
+    }
+
+    /** Rotates a box clockwise around the middle of the cell. */
+    private static VoxelShape rotatedBox(double x1, double y1, double z1, double x2, double y2, double z2, int steps) {
+        double rx1 = x1, rz1 = z1, rx2 = x2, rz2 = z2;
+        for (int i = 0; i < steps; i++) {
+            double nx1 = 16 - rz1, nz1 = rx1;
+            double nx2 = 16 - rz2, nz2 = rx2;
+            rx1 = nx1; rz1 = nz1; rx2 = nx2; rz2 = nz2;
+        }
+        return Block.box(Math.min(rx1, rx2), y1, Math.min(rz1, rz2), Math.max(rx1, rx2), y2, Math.max(rz1, rz2));
+    }
+
+    private static int steps(Direction facing) {
+        return switch (facing) {
+            case NORTH -> 0;
+            case EAST -> 1;
+            case SOUTH -> 2;
+            case WEST -> 3;
+            default -> 0;
+        };
+    }
+
+    @Override
+    public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
+        return SHAPES[steps(state.getValue(FACING))][state.getValue(COL)][state.getValue(ROW)];
+    }
+
+    @Override
+    protected boolean isPathfindable(BlockState state, PathComputationType pathComputationType) {
+        return false;
+    }
+
+    @Override
+    protected void createBlockStateDefinition(StateDefinition.Builder<Block, BlockState> builder) {
+        builder.add(FACING, COL, ROW);
+    }
+
+    // originPos and isIntact read the layout from FACING
+    @Override
+    public BlockState rotate(BlockState state, Rotation rotation) {
+        return state.setValue(FACING, rotation.rotate(state.getValue(FACING)));
+    }
+
+    @Override
+    public BlockState mirror(BlockState state, Mirror mirror) {
+        return state.rotate(mirror.getRotation(state.getValue(FACING)));
+    }
+
+    public static boolean isMaster(BlockState state) {
+        return state.getValue(COL) == MASTER_COL && state.getValue(ROW) == 0;
+    }
+
+    /** The bottom middle cell is never placed. */
+    private static boolean isOptional(int col, int row) {
+        return col == 1 && row == 0;
+    }
+
+    /** The bottom left cell of this wall. */
+    public static BlockPos originPos(BlockState state, BlockPos pos) {
+        Direction sideDir = state.getValue(FACING).getClockWise();
+        return pos.relative(sideDir, -state.getValue(COL)).below(state.getValue(ROW));
+    }
+
+    public static BlockPos masterPos(BlockState state, BlockPos pos) {
+        BlockPos origin = originPos(state, pos);
+        Direction sideDir = state.getValue(FACING).getClockWise();
+        return origin.relative(sideDir, MASTER_COL);
+    }
+
+    /** Whether every required cell is still there. */
+    public static boolean isIntact(Level level, BlockState state, BlockPos pos) {
+        BlockPos origin = originPos(state, pos);
+        Direction sideDir = state.getValue(FACING).getClockWise();
+        for (int c = 0; c < WIDTH; c++) {
+            for (int r = 0; r < HEIGHT; r++) {
+                if (isOptional(c, r)) continue;
+                if (!level.getBlockState(origin.relative(sideDir, c).above(r)).is(state.getBlock())) {
+                    return false;
+                }
+            }
+        }
+        return true;
+    }
+
+    @Nullable
+    @Override
+    public BlockState getStateForPlacement(BlockPlaceContext context) {
+        Direction facing = context.getHorizontalDirection();
+        Direction sideDir = facing.getClockWise();
+        BlockPos origin = context.getClickedPos();
+        Level level = context.getLevel();
+
+        for (int c = 0; c < WIDTH; c++) {
+            for (int r = 0; r < HEIGHT; r++) {
+                if ((c == 0 && r == 0) || isOptional(c, r)) continue;
+                BlockPos cellPos = origin.relative(sideDir, c).above(r);
+                if (!level.getBlockState(cellPos).canBeReplaced(context)
+                        || !level.getWorldBorder().isWithinBounds(cellPos)) {
+                    return null;
+                }
+            }
+        }
+        return this.defaultBlockState().setValue(FACING, facing).setValue(COL, 0).setValue(ROW, 0);
+    }
+
+    @Override
+    public void setPlacedBy(Level level, BlockPos pos, BlockState state, @Nullable LivingEntity placer,
+            ItemStack stack) {
+        super.setPlacedBy(level, pos, state, placer, stack);
+        if (level.isClientSide()) return;
+
+        Direction sideDir = state.getValue(FACING).getClockWise();
+        for (int c = 0; c < WIDTH; c++) {
+            for (int r = 0; r < HEIGHT; r++) {
+                if ((c == 0 && r == 0) || isOptional(c, r)) continue;
+                BlockPos cellPos = pos.relative(sideDir, c).above(r);
+                level.setBlock(cellPos, state.setValue(COL, c).setValue(ROW, r), Block.UPDATE_ALL);
+            }
+        }
+        level.updateNeighborsAt(pos, Blocks.AIR);
+        state.updateNeighbourShapes(level, pos, Block.UPDATE_ALL);
+    }
+
+    @Override
+    public BlockState playerWillDestroy(Level level, BlockPos pos, BlockState state, Player player) {
+        if (!level.isClientSide()) {
+            BlockPos origin = originPos(state, pos);
+            Direction sideDir = state.getValue(FACING).getClockWise();
+            for (int c = 0; c < WIDTH; c++) {
+                for (int r = 0; r < HEIGHT; r++) {
+                    BlockPos cellPos = origin.relative(sideDir, c).above(r);
+                    if (cellPos.equals(pos)) continue;
+                    BlockState cellState = level.getBlockState(cellPos);
+                    if (cellState.is(state.getBlock())) {
+                        level.setBlock(cellPos, Blocks.AIR.defaultBlockState(),
+                                Block.UPDATE_ALL | Block.UPDATE_SUPPRESS_DROPS);
+                        level.levelEvent(player, LevelEvent.PARTICLES_DESTROY_BLOCK, cellPos, Block.getId(cellState));
+                    }
+                }
+            }
+        }
+        return super.playerWillDestroy(level, pos, state, player);
+    }
+
+    @Override
+    public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
+            BlockHitResult hit) {
+        if (level.isClientSide()) return InteractionResult.SUCCESS;
+        if (!(player instanceof ServerPlayer sp)) return InteractionResult.CONSUME;
+
+        if (!isIntact(level, state, pos)) {
+            player.sendOverlayMessage(Component.translatable("block.creraces.quest_board.incomplete"));
+            return InteractionResult.CONSUME;
+        }
+
+        QuestBoardOffers.open(sp, masterPos(state, pos));
+        // The client's menu starts with nothing marked as taken or locked
+        QuestBoardStateSyncPacket.resyncIfOpen(sp);
+        return InteractionResult.CONSUME;
+    }
+}

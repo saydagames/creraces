@@ -1,0 +1,13 @@
+{
+    "effects": ["minecraft:bad_omen", "minecraft:hero_of_the_village", "minecraft:trial_omen", "minecraft:raid_omen"],
+    "entities": [
+        "minecraft:wither",
+        "minecraft:ender_dragon",
+        "minecraft:warden",
+        "minecraft:elder_guardian",
+        "minecraft:giant",
+        "creraces:clone",
+        "creraces:body"
+    ],
+    "blocks": ["#minecraft:wither_immune", "minecraft:spawner", "minecraft:trial_spawner", "minecraft:vault", "creraces:spell_stone"]
+}

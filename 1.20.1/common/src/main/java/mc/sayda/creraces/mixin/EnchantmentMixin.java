@@ -8,8 +8,8 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
-// Items in #creraces:unenchantable take no enchantments from an anvil or /enchant. 1.21.1 needs no
-// such tag, since there an item only takes the enchantments its item tags allow.
+// Stops #creraces:unenchantable items from being enchanted by anvils and /enchant. Not needed in
+// 1.21, which has tags for what can be enchanted
 @Mixin(Enchantment.class)
 public abstract class EnchantmentMixin {
 

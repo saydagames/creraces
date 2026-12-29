@@ -16,7 +16,7 @@ import java.util.ArrayList;
 import java.util.Comparator;
 import java.util.List;
 
-/** Paged grid of the selectable root races. A parent race opens its sub-races instead of the details page. */
+/** A grid of the root races. Parent races open their sub-races. */
 public class RaceSelectionScreen extends Screen {
     private int leftPos;
     private int topPos;
@@ -36,13 +36,11 @@ public class RaceSelectionScreen extends Screen {
         this.leftPos = RaceMenuArt.panelLeft(this.width);
         this.topPos = RaceMenuArt.panelTop(this.height);
 
-        if (this.minecraft != null) {
-            raceEntries = RaceRegistry.getAll().stream()
-                    .filter(RaceRegistry::isSelectableRoot)
-                    .sorted(Comparator.comparing(Race::index).thenComparing(r -> r.name().getString()))
-                    .map(r -> new RaceEntry(r.id(), r.name(), r.portrait(), RaceRegistry.isParent(r.id()), r.state()))
-                    .toList();
-        }
+        raceEntries = RaceRegistry.getAll().stream()
+                .filter(RaceRegistry::isSelectableRoot)
+                .sorted(Comparator.comparing(Race::index).thenComparing(r -> r.name().getString()))
+                .map(r -> new RaceEntry(r.id(), r.name(), r.portrait(), RaceRegistry.isParent(r.id()), r.state()))
+                .toList();
 
         rebuildButtons();
     }
@@ -142,7 +140,7 @@ public class RaceSelectionScreen extends Screen {
         return null;
     }
 
-    // Esc opens the pause menu instead while the player still has to pick a race.
+    // Opens the pause menu if a race still has to be picked
     @Override
     public void onClose() {
         CreRacesClient.closeRaceMenu(this.minecraft);
@@ -157,7 +155,7 @@ public class RaceSelectionScreen extends Screen {
             Race.RaceState state) {
     }
 
-    // Drawn at the top of render() instead, so Screen.render() does not blur over the panel.
+    // Drawn in render(), or it would blur the panel
     @Override
     public void renderBackground(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

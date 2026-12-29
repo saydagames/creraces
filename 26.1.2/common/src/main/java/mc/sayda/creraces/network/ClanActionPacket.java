@@ -1,0 +1,82 @@
+package mc.sayda.creraces.network;
+
+import dev.architectury.networking.NetworkManager;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.race.RaceRegistry;
+import mc.sayda.creraces.territory.ClanData;
+import mc.sayda.creraces.territory.DiplomacyStatus;
+import mc.sayda.creraces.territory.FactionLeaderManager;
+import mc.sayda.creraces.territory.TerritoryManager;
+import net.minecraft.network.FriendlyByteBuf;
+import net.minecraft.resources.Identifier;
+import net.minecraft.server.level.ServerPlayer;
+
+import java.util.function.Supplier;
+
+/** C2S: a clan (diplomacy) action. */
+@SuppressWarnings("null")
+public class ClanActionPacket {
+    public static final Identifier ID = Identifier.fromNamespaceAndPath(CreRaces.MODID, "clan_action");
+
+    public enum Action { VIEW, SET_RELATION }
+
+    private final Action action;
+    private Identifier targetRace;
+    private DiplomacyStatus status;
+
+    public ClanActionPacket(Action action) { this.action = action; }
+
+    public ClanActionPacket(Action action, Identifier targetRace, DiplomacyStatus status) {
+        this.action = action;
+        this.targetRace = targetRace;
+        this.status = status;
+    }
+
+    public ClanActionPacket(FriendlyByteBuf buf) {
+        this.action = buf.readEnum(Action.class);
+        if (buf.readBoolean()) this.targetRace = buf.readIdentifier();
+        if (buf.readBoolean()) this.status = buf.readEnum(DiplomacyStatus.class);
+    }
+
+    public void encode(FriendlyByteBuf buf) {
+        buf.writeEnum(action);
+        buf.writeBoolean(targetRace != null);
+        if (targetRace != null) buf.writeIdentifier(targetRace);
+        buf.writeBoolean(status != null);
+        if (status != null) buf.writeEnum(status);
+    }
+
+    public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
+        var context = contextSupplier.get();
+        context.queue(() -> {
+            if (!(context.getPlayer() instanceof ServerPlayer player)) return;
+
+            Identifier myRace = DataUtils.getVariables(player)
+                    .map(IPlayerVariables::getRace)
+                    .orElse(null);
+            if (myRace == null) return;
+
+            TerritoryManager tm = TerritoryManager.get();
+
+            switch (action) {
+                case VIEW -> {
+                    // Doesn't save a new clan
+                    ClanData clan = tm.getClanOrEmpty(myRace);
+                    BoundaryHandler.sendClanUpdate(player, ClanUpdatePacket.from(clan));
+                    BoundaryHandler.sendOpenClanManage(player);
+                }
+                case SET_RELATION -> {
+                    if (targetRace == null || status == null) return;
+                    if (RaceRegistry.get(targetRace) == null) return;
+                    FactionLeaderManager.electIfAbsent(player);
+                    if (!FactionLeaderManager.isLeader(player)) return;
+                    tm.setDiplomacy(myRace, targetRace, status);
+                    ClanData clan = tm.getClanOrEmpty(myRace);
+                    BoundaryHandler.sendClanUpdate(player, ClanUpdatePacket.from(clan));
+                }
+            }
+        });
+    }
+}

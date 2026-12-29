@@ -1,0 +1,15 @@
+{
+    "name": "spellcraft.creraces.function.effect",
+    "registry": "effects",
+    "strength": { "default": 0, "step": 1, "min": 0, "max": 9 },
+    "timed": true,
+    "actions": [
+        {
+            "type": "creraces:apply_effect",
+            "effect": "$(entry)",
+            "duration": "$(duration_ticks)",
+            "amplifier": "$(strength)",
+            "entity": "target"
+        }
+    ]
+}

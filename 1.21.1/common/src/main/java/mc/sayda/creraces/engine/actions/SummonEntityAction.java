@@ -7,6 +7,7 @@ import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.DataValue;
+import mc.sayda.creraces.engine.EntityLifetime;
 import mc.sayda.creraces.engine.Position;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.util.GsonHelper;
@@ -31,27 +32,26 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Summons "count" entities at "position" (the caster by default), each scattered up to "spread"
- * blocks and settled onto the ground. "entity_type" is an entity id, a data value that reads one (e.g.
- * the id stored on a target), or a weighted pool [{ "entity_type": id, "weight": 10 }] picked from per
- * summon. "tag_data" writes persistent data before the entity enters the world; "actions" then run
- * with each summoned living entity as the target. "natural_spawn" rolls equipment and variants the way
- * a natural spawn does; "persistent" stops summoned mobs from despawning.
+ * Summons "count" entities at "position", scattered by "spread". "entity_type" is an id, a data
+ * value or a weighted list. "tag_data" is written to their persistent data, then "actions" run on
+ * each of them. "natural_spawn" gives them random equipment and variants, "persistent" stops them
+ * from despawning, "tame" gives them to the caster, and "lifetime" removes them after that many
+ * ticks.
  */
 @SuppressWarnings("null")
 public class SummonEntityAction implements ActionRegistry.RaceAction {
-    /** How far a spawn position may be pushed up out of solid blocks, and dropped down onto the ground. */
+    /** How far a spawn position can move out of blocks or down to the ground. */
     private static final int MAX_CLIMB = 5;
     private static final int MAX_DROP = 10;
 
     private record WeightedEntity(ResourceLocation id, int weight) {
     }
 
-    /** A "tag_data" entry: a persistent data key written onto each summoned entity. */
+    /** A key and value from "tag_data". */
     record TagDataEntry(String key, DataValue value) {
     }
 
-    // Exactly one source of entity ids is set.
+    // Only one of these is set
     @Nullable
     private final ResourceLocation fixedEntityId;
     @Nullable
@@ -66,10 +66,14 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
     private final boolean persistent;
     private final List<TagDataEntry> tagData;
     private final List<ActionRegistry.RaceAction> actions;
+    @Nullable
+    private final ScalingValue lifetime;
 
     private SummonEntityAction(@Nullable ResourceLocation fixedEntityId, @Nullable DataValue entityValue,
             List<WeightedEntity> pool, ScalingValue count, Position position, ScalingValue spread, boolean tame,
-            boolean naturalSpawn, boolean persistent, List<TagDataEntry> tagData, List<ActionRegistry.RaceAction> actions) {
+            boolean naturalSpawn, boolean persistent, List<TagDataEntry> tagData,
+            List<ActionRegistry.RaceAction> actions,
+            @Nullable ScalingValue lifetime) {
         this.fixedEntityId = fixedEntityId;
         this.entityValue = entityValue;
         this.pool = pool;
@@ -81,6 +85,7 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
         this.persistent = persistent;
         this.tagData = tagData;
         this.actions = actions;
+        this.lifetime = lifetime;
     }
 
     @Override
@@ -103,7 +108,8 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
         boolean summonedAny = false;
         for (int i = 0; i < total; i++) {
             ResourceLocation entityId = pickEntity(player, target, slot, interactPos);
-            EntityType<?> type = entityId != null ? BuiltInRegistries.ENTITY_TYPE.getOptional(entityId).orElse(null) : null;
+            EntityType<?> type = entityId != null ? BuiltInRegistries.ENTITY_TYPE.getOptional(entityId)
+                    .orElse(null) : null;
             if (type == null) {
                 CreRaces.LOGGER.error("SummonEntityAction: unknown entity type '{}'", entityId);
                 continue;
@@ -148,6 +154,12 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
                 entry.value().writeInto(data, entry.key(), player, target, slot, interactPos);
             }
         }
+        if (lifetime != null) {
+            int ticks = (int) lifetime.evaluate(player, target, slot, interactPos);
+            if (ticks > 0) {
+                EntityLifetime.expireAfter(entity, ticks);
+            }
+        }
         level.addFreshEntity(entity);
         return entity;
     }
@@ -176,14 +188,13 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
         return pool.get(0).id();
     }
 
-    /** A random position up to {@code range} blocks away from {@code base} on each horizontal axis. */
     private static BlockPos scatter(BlockPos base, double range, RandomSource random) {
         double dx = (random.nextDouble() - 0.5) * range * 2.0;
         double dz = (random.nextDouble() - 0.5) * range * 2.0;
         return base.offset((int) dx, 0, (int) dz);
     }
 
-    /** Moves a spawn position up out of solid blocks, then down until it stands on something. */
+    /** Moves the position out of blocks, then down to the ground. */
     private static BlockPos settleOnGround(ServerLevel level, BlockPos pos) {
         for (int climbed = 0; climbed < MAX_CLIMB && !level.getBlockState(pos).isAir()
                 && pos.getY() < level.getMaxBuildHeight(); climbed++) {
@@ -235,6 +246,9 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
                 }
             } else if (entity.isJsonObject()) {
                 entityValue = DataValue.fromJson(json, "entity_type", DataValue.DataType.STRING);
+                if (entityValue == null) {
+                    throw new IllegalArgumentException("\"entity_type\" is not a valid data value");
+                }
             } else {
                 fixedEntityId = ResourceLocation.tryParse(entity.getAsString());
                 if (fixedEntityId == null) {
@@ -249,7 +263,8 @@ public class SummonEntityAction implements ActionRegistry.RaceAction {
                     GsonHelper.getAsBoolean(json, "natural_spawn", false),
                     GsonHelper.getAsBoolean(json, "persistent", false),
                     parseTagData(json),
-                    ActionRegistry.listFromJson(json, "actions"));
+                    ActionRegistry.listFromJson(json, "actions"),
+                    json.has("lifetime") ? ScalingValue.fromJson(json, "lifetime", 0.0) : null);
         });
     }
 }

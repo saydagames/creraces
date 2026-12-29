@@ -36,13 +36,13 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
 import java.util.HashSet;
-import java.util.Objects;
 import java.util.Set;
 
 /**
- * A thrown feather that pierces through entities, sticks where it lands, and can be recalled
- * back to its owner. Players of the thrower's race can also walk over a landed feather to pick it up.
+ * A feather that goes through entities, sticks to blocks and can be called back. Players of the
+ * thrower's race can pick it up.
  */
+@SuppressWarnings("null")
 public class FeatherProjectile extends ThrowableItemProjectile implements RecallableProjectile {
     private static final EntityDataAccessor<ItemStack> ITEM_STACK = SynchedEntityData.defineId(FeatherProjectile.class,
             EntityDataSerializers.ITEM_STACK);
@@ -53,7 +53,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
 
     private float damage = CreRacesConfig.ENTITY_FEATHER_DAMAGE.get().floatValue();
     private boolean recalling = false;
-    /** Entity ids already hit on the current flight, so a piercing feather damages each one once. */
+    /** Entities hit on this flight, to only damage them once. */
     private final Set<Integer> hitEntities = new HashSet<>();
     @Nullable
     private ResourceLocation throwerRace;
@@ -74,7 +74,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
     @Override
     @Nonnull
     public EntityDimensions getDimensions(@Nonnull Pose pose) {
-        return Objects.requireNonNull(EntityDimensions.fixed(0.1f, 0.1f));
+        return EntityDimensions.fixed(0.1f, 0.1f);
     }
 
     @Override
@@ -130,7 +130,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
     private void stickInBlock(HitResult result) {
         Vec3 hitLoc = result.getLocation();
 
-        // Lock rotation to the flight direction before the motion is zeroed.
+        // Keep the rotation before removing the motion
         Vec3 movement = this.getDeltaMovement();
         if (movement.lengthSqr() > 0.01) {
             this.setYRot((float) (Math.atan2(movement.x, movement.z) * (180D / Math.PI)));
@@ -142,11 +142,11 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
         this.setDeltaMovement(Vec3.ZERO);
         this.setNoGravity(true);
         this.setOnGround(true);
-        // A recall can hit the same entities again on the way back.
+        // Can hit the same entities again on the way back
         this.hitEntities.clear();
 
         if (result instanceof BlockHitResult blockHit) {
-            // Nudge it out of the face by about half a feather's width so it looks embedded, not buried.
+            // Move it out of the block a little
             Direction direction = blockHit.getDirection();
             this.setPos(hitLoc.x() + direction.getStepX() * 0.05,
                     hitLoc.y() + direction.getStepY() * 0.05,
@@ -172,7 +172,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
         DamageSource source = new DamageSource(damageTypes.getHolderOrThrow(FEATHER_DAMAGE), this, shooter);
         living.hurt(source, this.damage);
         living.knockback(0.4D, this.getDeltaMovement().x, this.getDeltaMovement().z);
-        // No discard: feathers pierce and keep flying.
+        // Keep flying
         hitEntities.add(living.getId());
     }
 
@@ -181,7 +181,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
         if (this.level().isClientSide || !(this.onGround() || recalling)) {
             return;
         }
-        // Feathers saved before the thrower's race was recorded fall back to the owner's current race
+        // Falls back to the owner's current race
         if (throwerRace == null && this.getOwner() instanceof Player owner) {
             throwerRace = RaceUtils.raceOf(owner);
         }
@@ -194,8 +194,7 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
     @Override
     public void addAdditionalSaveData(@Nonnull CompoundTag tag) {
         super.addAdditionalSaveData(tag);
-        // Vanilla only saves its own item slot, which this class bypasses; loading already routes
-        // "Item" back through setItem, so writing it here is all the round trip needs.
+        // Vanilla would save its own item field, which we don't use. Loading already goes through setItem
         tag.put("Item", getItem().save(new CompoundTag()));
         if (throwerRace != null) {
             tag.putString(THROWER_RACE_KEY, throwerRace.toString());
@@ -220,17 +219,16 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
         if (!this.onGround()) {
             super.tick();
             if (!this.isNoGravity()) {
-                // Extra configurable pull on top of the throwable's own gravity.
+                // Added to the normal gravity
                 this.setDeltaMovement(this.getDeltaMovement().add(0,
                         -CreRacesConfig.ENTITY_FEATHER_GRAVITY.get(), 0));
             }
         } else {
-            // Stay stuck to the surface.
             this.setDeltaMovement(Vec3.ZERO);
         }
     }
 
-    /** Flies straight back to the owner through blocks, hitting entities on the way. */
+    /** Flies straight to the owner, through blocks. */
     private void tickRecall() {
         Entity owner = this.getOwner();
         if (owner == null || !owner.isAlive() || owner.level() != this.level()) {
@@ -239,24 +237,23 @@ public class FeatherProjectile extends ThrowableItemProjectile implements Recall
             return;
         }
 
-        Vec3 target = Objects.requireNonNull(owner.position().add(0, 1.0, 0)); // aim for the waist
-        Vec3 dir = Objects.requireNonNull(target.subtract(this.position()).normalize());
-        Vec3 movement = Objects.requireNonNull(dir.scale(RECALL_SPEED));
+        Vec3 target = owner.position().add(0, 1.0, 0); // around the waist
+        Vec3 movement = target.subtract(this.position()).normalize().scale(RECALL_SPEED);
         this.setDeltaMovement(movement);
-        // Moved directly rather than through super.tick(), so the return trip ignores blocks.
+        // Not super.tick(), to go through blocks
         this.setPos(this.getX() + movement.x, this.getY() + movement.y, this.getZ() + movement.z);
 
-        // Without super.tick() there is no hit detection, so check for entities by hand.
-        AABB search = Objects.requireNonNull(this.getBoundingBox().inflate(0.5));
-        for (LivingEntity e : Objects.requireNonNull(this.level().getEntitiesOfClass(LivingEntity.class, search))) {
-            if (e != owner) {
-                this.onHitEntity(new EntityHitResult(e));
+        // Without super.tick() we have to check for hits ourselves
+        AABB search = this.getBoundingBox().inflate(0.5);
+        for (LivingEntity entity : this.level().getEntitiesOfClass(LivingEntity.class, search)) {
+            if (entity != owner) {
+                this.onHitEntity(new EntityHitResult(entity));
             }
         }
 
         if (this.position().distanceToSqr(target) < 1.5) {
-            if (owner instanceof Player p) {
-                if (p.getInventory().add(getItem())) {
+            if (owner instanceof Player player) {
+                if (player.getInventory().add(getItem())) {
                     this.discard();
                 }
             } else {

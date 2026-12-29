@@ -6,7 +6,7 @@ import net.minecraft.world.level.levelgen.feature.treedecorators.TreeDecoratorTy
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** Exposes TreeDecoratorType's private constructor so a modded tree decorator can register a type. */
+/** For registering tree decorators. */
 @Mixin(TreeDecoratorType.class)
 public interface TreeDecoratorTypeAccessor {
     @Invoker("<init>")

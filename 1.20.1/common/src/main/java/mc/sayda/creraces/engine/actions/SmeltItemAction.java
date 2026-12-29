@@ -6,18 +6,18 @@ import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.ScalingValue;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.crafting.RecipeType;
-import net.minecraft.world.item.crafting.SmeltingRecipe;
+import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
-import java.util.Optional;
 
-/** Instantly smelts up to "amount" items from the caster's main hand using the furnace recipes. */
+/** Smelts up to "amount" items from the main hand. */
 public class SmeltItemAction implements ActionRegistry.RaceAction {
 
     private final ScalingValue amount;
@@ -37,13 +37,11 @@ public class SmeltItemAction implements ActionRegistry.RaceAction {
             return true;
         }
 
-        Optional<SmeltingRecipe> recipe = player.level().getRecipeManager()
-                .getRecipeFor(RecipeType.SMELTING, new SimpleContainer(stack), player.level());
-        if (recipe.isEmpty()) {
+        ItemStack singleResult = smelted(stack, player.level());
+        if (singleResult.isEmpty()) {
             return true;
         }
-        ItemStack singleResult = recipe.get().getResultItem(player.level().registryAccess()).copy();
-        int toSmelt = Math.min((int) amount.evaluate(player, target, slot, interactPos), stack.getCount());
+        int toSmelt = Mth.clamp((int) amount.evaluate(player, target, slot, interactPos), 0, stack.getCount());
         stack.shrink(toSmelt);
 
         int remaining = singleResult.getCount() * toSmelt;
@@ -55,13 +53,20 @@ public class SmeltItemAction implements ActionRegistry.RaceAction {
         } else {
             player.setItemInHand(InteractionHand.MAIN_HAND, stack);
         }
-        // Handed over one stack at a time so whatever does not fit is dropped as normal-sized stacks.
+        // One stack at a time, to drop the rest in normal stacks
         while (remaining > 0) {
             int count = Math.min(remaining, maxStack);
             player.getInventory().placeItemBackInInventory(singleResult.copyWithCount(count));
             remaining -= count;
         }
         return true;
+    }
+
+    /** Empty if the item can't be smelted. */
+    static ItemStack smelted(ItemStack input, Level level) {
+        return level.getRecipeManager().getRecipeFor(RecipeType.SMELTING, new SimpleContainer(input), level)
+                .map(recipe -> recipe.getResultItem(level.registryAccess()).copy())
+                .orElse(ItemStack.EMPTY);
     }
 
     public static void register() {

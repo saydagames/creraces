@@ -4,7 +4,7 @@ import net.minecraft.world.level.block.state.properties.WoodType;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Invoker;
 
-/** Exposes WoodType's private registration method so modded wood types can be registered. */
+/** For registering wood types. */
 @Mixin(WoodType.class)
 public interface WoodTypeAccessor {
     @Invoker("register")

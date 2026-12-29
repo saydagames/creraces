@@ -7,7 +7,6 @@ import mc.sayda.creraces.ability.HexRecipe;
 import mc.sayda.creraces.ability.HexRecipeManager;
 import mc.sayda.creraces.block.ResearchTableBlock;
 import mc.sayda.creraces.item.InkAndQuillItem;
-import mc.sayda.creraces.item.ScrollItem;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.network.ResearchResultPacket;
 import mc.sayda.creraces.registry.ModBlocks;
@@ -44,6 +43,11 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
             super.setChanged();
             ResearchTableBlockEntity.this.setChanged();
         }
+
+        @Override
+        public boolean stillValid(Player player) {
+            return Container.stillValidBlockEntity(ResearchTableBlockEntity.this, player);
+        }
     };
 
     private final Map<HexPos, EssenceType> hexGrid = new HashMap<>();
@@ -79,12 +83,12 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
         ItemStack quill = inventory.getItem(0);
         ItemStack scroll = inventory.getItem(1);
 
-        if (!(quill.getItem() instanceof InkAndQuillItem) || !(scroll.getItem() instanceof ScrollItem)) {
+        if (!(quill.getItem() instanceof InkAndQuillItem) || scroll.isEmpty()) {
             sendFailure(player);
             return;
         }
 
-        Optional<HexRecipe> match = HexRecipeManager.match(hexGrid);
+        Optional<HexRecipe> match = HexRecipeManager.match(hexGrid, scroll);
         if (match.isEmpty()) {
             sendFailure(player);
             return;
@@ -92,7 +96,7 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
 
         HexRecipe recipe = match.get();
 
-        // Count essences required by the grid and consume from adjacent storage then belt (unless creative)
+        // Take the essences from storage next to the table, then from the belt
         if (!player.getAbilities().instabuild) {
             List<BlockPos> tableParts = tableParts();
             Map<EssenceType, Integer> needed = new HashMap<>();
@@ -118,7 +122,7 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
                 inventory.setItem(0, damagedQuill);
             }
         }
-        inventory.setItem(1, ScrollItem.create(recipe.ability(), recipe.level()));
+        inventory.setItem(1, recipe.result().create());
 
         clearGrid();
         BoundaryHandler.syncHexGrid(player, this);
@@ -129,7 +133,6 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
         BoundaryHandler.sendResearchResult(player, new ResearchResultPacket(false));
     }
 
-    /** Both halves of the table; essence storage next to either one counts. */
     private List<BlockPos> tableParts() {
         Direction facing = getBlockState().getValue(ResearchTableBlock.FACING);
         return List.of(worldPosition, worldPosition.relative(facing.getCounterClockWise()));
@@ -138,7 +141,7 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
     @Override
     public void saveExtraData(FriendlyByteBuf buf) {
         buf.writeBlockPos(worldPosition);
-        // Snapshot adjacent-storage essence counts so the client screen can display them
+        // For the client's screen
         List<BlockPos> tableParts = tableParts();
         for (EssenceType type : EssenceType.values()) {
             buf.writeVarInt(level != null ? EssenceBeltHelper.getStorageCount(type, level, tableParts) : 0);
@@ -187,7 +190,7 @@ public class ResearchTableBlockEntity extends BlockEntity implements ExtendedMen
                 EssenceType essence = EssenceType.byId(cell.getString("essence"));
                 hexGrid.put(pos, essence);
             } catch (IllegalArgumentException unknownId) {
-                // Drop cells whose essence type no longer exists
+                // Drop cells with an essence that no longer exists
             }
         }
     }

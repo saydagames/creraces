@@ -1,0 +1,107 @@
+architectury {
+    common(rootProject.enabled_platforms.split(','))
+}
+
+sourceSets {
+    main {
+        resources {
+            srcDir rootProject.file('../common/src/main/resources')
+        }
+    }
+}
+
+dependencies {
+    // For the Mixin classes
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    api "dev.architectury:architectury:${rootProject.architectury_version}"
+    implementation files("${rootProject.projectDir.parentFile.parentFile}/twilight-lib/26.1.2/common/build/libs/twilight_lib-26.1.2-common-${rootProject.twilight_lib_version}-dev.jar")
+    // Pehkui Rebuilt has no common jar. Only its API is used here.
+    compileOnly "curse.maven:pehkui-rebuilt-1639070:${rootProject.pehkui_fabric_file}"
+    compileOnly "com.github.glitchfiend:TerraBlender-common:${rootProject.terrablender_version}"
+    compileOnly("maven.modrinth:curios:${rootProject.curios_version}") { transitive = false }
+    compileOnly "info.journeymap:journeymap-api-common:${rootProject.journeymap_api_version}"
+    // NeoForge's config classes for common code
+    compileOnly group: "fuzs.forgeconfigapiport", name: "forgeconfigapiport-common-neoforgeapi",
+            version: rootProject.forge_config_api_port_version
+    compileOnly "mezz.jei:jei-${rootProject.minecraft_version}-common-api:${rootProject.jei_version}"
+}
+
+// The shared data in common/ uses the 1.20.1 folder names, 1.21 made them singular
+def datapackDirRenames = [
+        'loot_tables' : 'loot_table',
+        'recipes'     : 'recipe',
+        'structures'  : 'structure',
+        'advancements': 'advancement',
+]
+def tagDirRenames = [
+        'blocks'      : 'block',
+        'items'       : 'item',
+        'entity_types': 'entity_type',
+        'fluids'      : 'fluid',
+        'game_events' : 'game_event',
+]
+
+// Turns ingredients like {"item": "id"} and {"tag": "id"} into "id" and "#id", the only form 26.1.2 reads
+class StringIngredients extends FilterReader {
+    StringIngredients(Reader json) {
+        super(new StringReader(groovy.json.JsonOutput.prettyPrint(
+                groovy.json.JsonOutput.toJson(flatten(new groovy.json.JsonSlurper().parse(json))))))
+    }
+
+    private static Object flatten(Object node) {
+        if (node instanceof Map) {
+            if (node.size() == 1 && node.item instanceof String) return node.item
+            if (node.size() == 1 && node.tag instanceof String) return '#' + node.tag
+            return node.collectEntries { key, value -> [key, flatten(value)] }
+        }
+        if (node instanceof List) return node.collect { flatten(it) }
+        return node
+    }
+}
+
+// Armor texture folders by the layer number in the old file names
+def armorLayerFolders = [
+        '1': 'humanoid',
+        '2': 'humanoid_leggings',
+]
+
+sourcesJar {
+    // This module's own files win over the shared ones
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+processResources {
+    // This module's own files win over the shared ones
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+
+    filesMatching('assets/*/textures/models/armor/*_layer_?.png') {
+        def name = it.name =~ /^(.+)_layer_(\d)\.png$/
+        String layer = name.matches() ? armorLayerFolders[name.group(2)] : null
+        if (layer != null) {
+            String namespace = it.path.split('/')[1]
+            it.path = "assets/$namespace/textures/entity/equipment/$layer/${name.group(1)}.png"
+        }
+    }
+
+    filesMatching(['data/*/recipes/**/*.json', 'data/*/recipe/**/*.json']) {
+        filter(StringIngredients)
+    }
+
+    // Attribute ids no longer start with "generic." or "player."
+    filesMatching('data/**/*.json') {
+        filter { line ->
+            line.replace('"minecraft:generic.', '"minecraft:').replace('"minecraft:player.', '"minecraft:')
+        }
+    }
+
+    filesMatching('data/**') {
+        List<String> segments = it.path.split('/') as List
+        if (segments.size() > 3 && segments[2] == 'tags' && tagDirRenames.containsKey(segments[3])) {
+            segments[3] = tagDirRenames[segments[3]]
+            it.path = segments.join('/')
+        } else if (segments.size() > 2 && datapackDirRenames.containsKey(segments[2])) {
+            segments[2] = datapackDirRenames[segments[2]]
+            it.path = segments.join('/')
+        }
+    }
+}

@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** S2C: toggles a named player animation on the client: "beam_casting" or "gliding". */
+/** S2C: starts or stops a player animation, "beam_casting" or "gliding". */
 public class SyncAnimationPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "sync_animation");
 

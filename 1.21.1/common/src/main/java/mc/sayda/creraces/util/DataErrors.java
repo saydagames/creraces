@@ -17,14 +17,14 @@ import org.apache.logging.log4j.core.config.Property;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
- * Counts the errors CreRaces logs while data packs load and tells operators the count when they
- * join. LOAD_START is registered before the mod's reload listeners and LOAD_END after them.
+ * Counts errors while loading data packs and tells operators when they join. LOAD_START has to be
+ * registered before our reload listeners and LOAD_END after them.
  */
 public final class DataErrors {
     private static final AtomicInteger COUNT = new AtomicInteger();
     private static volatile boolean loading;
 
-    /** Starts a new count. Every listener's reload() is called in order before any of them prepares. */
+    /** Listeners start in order, so this runs before the others. */
     public static final PreparableReloadListener LOAD_START = (barrier, manager, prepareProfiler, applyProfiler,
             background, game) -> {
         COUNT.set(0);
@@ -33,7 +33,7 @@ public final class DataErrors {
         });
     };
 
-    /** Stops counting. Listeners apply in order, so this runs after every listener before it. */
+    /** Listeners apply in order, so this runs after the others. */
     public static final PreparableReloadListener LOAD_END = (barrier, manager, prepareProfiler, applyProfiler,
             background, game) -> barrier.wait(Unit.INSTANCE).thenRunAsync(() -> loading = false, game);
 
@@ -42,7 +42,8 @@ public final class DataErrors {
 
     public static void init() {
         String modPackage = CreRaces.class.getPackageName();
-        AbstractAppender counter = new AbstractAppender("creraces-data-errors", null, null, true, Property.EMPTY_ARRAY) {
+        AbstractAppender counter = new AbstractAppender("creraces-data-errors", null, null, true,
+                Property.EMPTY_ARRAY) {
             @Override
             public void append(LogEvent event) {
                 if (loading && event.getLevel().isMoreSpecificThan(Level.ERROR)
@@ -57,7 +58,7 @@ public final class DataErrors {
         PlayerEvent.PLAYER_JOIN.register(DataErrors::tellOperator);
     }
 
-    /** Errors logged during the last data load. */
+    /** Errors from the last reload. */
     public static int count() {
         return COUNT.get();
     }

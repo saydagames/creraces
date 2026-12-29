@@ -23,36 +23,33 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Draws on-screen markers for the local kitsune's known gates while they are in the spirit
- * realm. Deliberately screen-space, not world-space: screen-edge clamping (an off-screen gate
- * still shows an arrow toward it) has no world-space equivalent, and drawing here means every
- * primitive goes through GuiGraphics rather than raw RenderSystem/Tesselator calls, which is
- * what SpiritRealmRenderer's own HUD hook already warns not to mix (see its screen-tint comment).
+ * Draws markers for a kitsune's gates in the spirit realm. On the HUD, so gates off screen can get
+ * an arrow at the edge.
  */
 public final class WaypointRenderer {
     private static final ResourceLocation ARROW = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/gui/waypoint_arrow.png");
     private static final int ICON_SIZE = 16;
     private static final int ARROW_SIZE = 12;
-    /** Grey used for a gate that no longer exists (its marker, arrow and label). */
+    /** For gates that no longer exist. */
     private static final int STALE_COLOR = 0x888888;
     private static final float EDGE_MARGIN = 20f;
     private static final float MIN_EDGE_MARGIN = 12f;
-    /** Size of a marker close up, relative to the raw 16px icon and 8px text. Icon and label share it. */
+    /** Scale of the icon and label up close. */
     private static final float BASE_SCALE = 0.75f;
-    /** Markers keep their full size within this range of the player... */
+    /** Full size up to here. */
     private static final double NEAR_DISTANCE = 16.0;
-    /** ...and ease down to FAR_SCALE of it by this distance, the icon and its label together. */
+    /** Down to FAR_SCALE here. */
     private static final double FAR_DISTANCE = 96.0;
     private static final float FAR_SCALE = 0.6f;
-    /** A label is fully opaque while its marker is within this fraction of the screen's shorter side of the centre... */
+    /** Labels are opaque this close to the centre, as a fraction of the shorter screen side. */
     private static final float FOCUS_INNER = 0.07f;
-    /** ...and has faded to LABEL_MIN_OPACITY by this fraction, so labels read while looked at and fade when not. */
+    /** And at LABEL_MIN_OPACITY from here. */
     private static final float FOCUS_OUTER = 0.30f;
     private static final float LABEL_MIN_OPACITY = 0.0f;
-    /** Font draws any alpha under 4 as fully opaque, so a label this faint is skipped instead of drawn. */
+    /** The font draws an alpha below 4 as opaque, so skip labels this faint. */
     private static final int MIN_DRAWN_ALPHA = 8;
-    /** Safety bound on per-frame draw cost only; every known gate in the dimension is normally drawn. */
+    /** Upper limit per frame. */
     private static final int MAX_MARKERS = 64;
 
     private static Matrix4f viewMatrix;
@@ -62,12 +59,7 @@ public final class WaypointRenderer {
     private WaypointRenderer() {
     }
 
-    /**
-     * Captures the same view/projection transform BeamRenderer and TetherRenderer already
-     * receive at the TAIL of renderLevel, for use later in this frame's HUD pass. Copied rather
-     * than referenced - these Matrix4f instances are reused by the caller for other draws later
-     * in the same frame.
-     */
+    /** Copies the world's matrices for the HUD pass, the originals are reused. */
     public static void captureMatrices(Matrix4f view, Matrix4f projection) {
         viewMatrix = new Matrix4f(view);
         projMatrix = new Matrix4f(projection);
@@ -156,10 +148,7 @@ public final class WaypointRenderer {
         pose.popPose();
     }
 
-    /**
-     * 1.0 when the marker sits on the crosshair, easing down to LABEL_MIN_OPACITY as it moves away
-     * from the centre of the screen.
-     */
+    /** 1 on the crosshair, down to LABEL_MIN_OPACITY further out. */
     private static float lookOpacity(ScreenPoint sp, int guiWidth, int guiHeight) {
         float reference = Math.min(guiWidth, guiHeight);
         float offCenter = (float) Math.hypot(sp.x - guiWidth / 2f, sp.y - guiHeight / 2f) / reference;
@@ -189,12 +178,7 @@ public final class WaypointRenderer {
         pose.popPose();
     }
 
-    /**
-     * World -> clip -> NDC -> GUI-scaled screen space, with off-screen points clamped to an
-     * inset border and given the angle to point an arrow along. A marker turns into an arrow once it
-     * is within markerMargin of the edge; the arrow itself then sits arrowMargin in, so the two
-     * sizes can be set independently.
-     */
+    /** From world to GUI coordinates. Points off screen are clamped to the edge and get the angle for their arrow. */
     private static ScreenPoint project(Vec3 worldPos, Vec3 cameraPos, Matrix4f viewProj, int guiWidth,
             int guiHeight, float markerMargin, float arrowMargin) {
         Vector4f clip = new Vector4f(
@@ -204,8 +188,7 @@ public final class WaypointRenderer {
                 1.0f);
         viewProj.transform(clip);
 
-        // A point behind the camera divides by a negative w, which flips both axes; undo that
-        // so a clamped marker still points toward the gate instead of away from it.
+        // A negative w flips both axes for points behind the camera
         boolean behind = clip.w <= 0.0001f;
         float ndcX = behind ? -(clip.x / clip.w) : clip.x / clip.w;
         float ndcY = behind ? -(clip.y / clip.w) : clip.y / clip.w;

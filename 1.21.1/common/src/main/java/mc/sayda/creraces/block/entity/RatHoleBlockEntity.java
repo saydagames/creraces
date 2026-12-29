@@ -1,11 +1,11 @@
 package mc.sayda.creraces.block.entity;
 
+import mc.sayda.creraces.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.world.level.block.entity.BlockEntity;
 import net.minecraft.world.level.block.state.BlockState;
-import mc.sayda.creraces.registry.ModBlocks;
 
 import javax.annotation.Nonnull;
 import java.util.UUID;

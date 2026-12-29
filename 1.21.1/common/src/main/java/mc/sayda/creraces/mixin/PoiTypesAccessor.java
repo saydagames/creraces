@@ -9,10 +9,7 @@ import org.spongepowered.asm.mixin.gen.Accessor;
 
 import java.util.Map;
 
-/**
- * Exposes PoiTypes.TYPE_BY_STATE, which vanilla only fills at bootstrap, so modded PoiTypes can add
- * their own states afterwards.
- */
+/** For adding modded states, vanilla only fills PoiTypes.TYPE_BY_STATE on bootstrap. */
 @Mixin(PoiTypes.class)
 public interface PoiTypesAccessor {
     @Accessor("TYPE_BY_STATE")

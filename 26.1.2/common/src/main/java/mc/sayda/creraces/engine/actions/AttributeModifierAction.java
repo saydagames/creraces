@@ -1,0 +1,116 @@
+package mc.sayda.creraces.engine.actions;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonPrimitive;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.ability.AbilitySlot;
+import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.engine.ActionRegistry;
+import mc.sayda.creraces.engine.EntitySelector;
+import mc.sayda.creraces.engine.ManagedModifier;
+import mc.sayda.creraces.engine.ScalingValue;
+import mc.sayda.creraces.engine.condition.ConditionRegistry;
+import mc.sayda.creraces.engine.traits.AttributeModifierTrait;
+import mc.sayda.creraces.registry.ModAttributes;
+import mc.sayda.creraces.util.GsonHelper;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+import net.minecraft.world.entity.player.Player;
+
+import javax.annotation.Nullable;
+
+/**
+ * Adds an attribute modifier. Using the same id again replaces it, remove_modifier removes it. With
+ * "keep_while" (players only) the value updates every second, and the modifier is removed when the
+ * condition fails.
+ */
+@SuppressWarnings("null")
+public class AttributeModifierAction implements ActionRegistry.RaceAction {
+    /** In ticks. */
+    private static final int KEEP_WHILE_INTERVAL = 20;
+
+    private final Identifier attributeId;
+    private final String id;
+    private final ScalingValue value;
+    private final JsonElement rawValue;
+    private final AttributeModifier.Operation operation;
+    @Nullable
+    private final JsonObject keepWhileJson;
+    private final EntitySelector entity;
+
+    private AttributeModifierAction(Identifier attributeId, String id, ScalingValue value, JsonElement rawValue,
+            AttributeModifier.Operation operation, @Nullable JsonObject keepWhileJson, EntitySelector entity) {
+        this.attributeId = attributeId;
+        this.id = id;
+        this.value = value;
+        this.rawValue = rawValue;
+        this.operation = operation;
+        this.keepWhileJson = keepWhileJson;
+        this.entity = entity;
+    }
+
+    /** The same after a restart, like for trait modifiers. */
+    static Identifier modifierId(String id) {
+        return ManagedModifier.idOf(id);
+    }
+
+    @Override
+    public boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
+            @Nullable BlockPos interactPos) {
+        LivingEntity subject = entity.resolve(player, target);
+        Holder<Attribute> attribute = ModAttributes.getAttribute(attributeId);
+        AttributeInstance instance = subject != null && attribute != null ? subject.getAttribute(attribute) : null;
+        if (instance == null) {
+            return true;
+        }
+
+        double amount = value.evaluate(player, target, slot, interactPos);
+        if (ModAttributes.isPercentAttribute(attribute)) {
+            amount /= 100.0;
+        }
+        Identifier modifierId = modifierId(id);
+        instance.removeModifier(modifierId);
+        instance.addPermanentModifier(new AttributeModifier(modifierId, amount, operation));
+
+        if (subject instanceof Player subjectPlayer) {
+            DataUtils.getVariables(subjectPlayer).ifPresent(vars -> {
+                if (keepWhileJson != null) {
+                    vars.addManagedModifier(new ManagedModifier(modifierId, attributeId, rawValue, operation,
+                            CreRaces.MODID + ":" + id, keepWhileJson, true, KEEP_WHILE_INTERVAL,
+                            subjectPlayer.level().getGameTime() + KEEP_WHILE_INTERVAL));
+                } else {
+                    // Otherwise an earlier keep_while would apply it again
+                    vars.removeManagedModifier(modifierId);
+                }
+            });
+        }
+        return true;
+    }
+
+    public static void register() {
+        ActionRegistry.register(CreRaces.id("attribute_modifier"), json -> {
+            Identifier attributeId = Identifier.tryParse(GsonHelper.getAsString(json, "attribute"));
+            if (attributeId == null) {
+                throw new IllegalArgumentException("malformed attribute id");
+            }
+            JsonObject keepWhile = json.has("keep_while") ? json.getAsJsonObject("keep_while") : null;
+            if (keepWhile != null) {
+                // Only to report errors on load
+                ConditionRegistry.fromJson(keepWhile);
+            }
+            return new AttributeModifierAction(attributeId,
+                    GsonHelper.getAsString(json, "id"),
+                    ScalingValue.fromJson(json, "value", 0.0),
+                    json.has("value") ? json.get("value") : new JsonPrimitive(0),
+                    AttributeModifierTrait.parseOperation(GsonHelper.getAsString(json, "operation", "add_value")),
+                    keepWhile,
+                    EntitySelector.fromJson(json, EntitySelector.SELF));
+        });
+    }
+}

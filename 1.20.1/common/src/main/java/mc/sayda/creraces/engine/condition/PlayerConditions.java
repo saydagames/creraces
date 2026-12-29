@@ -4,8 +4,8 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
-import mc.sayda.creraces.engine.CarriedStates;
 import mc.sayda.creraces.engine.BiomeChecker;
+import mc.sayda.creraces.engine.CarriedStates;
 import mc.sayda.creraces.engine.EntitySelector;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
@@ -21,16 +21,14 @@ import java.util.List;
 import java.util.function.Function;
 
 /**
- * Conditions about a player's race: which race, customizations, territory and faction. They read the
- * caster unless "entity" is "target", and are false for an entity that is not a player. Stored
- * numbers (states, cooldowns, resources, ability levels) are checked with compare.
+ * Conditions about a player's race, customizations, territory and faction. False for other
+ * entities. Use compare for numbers.
  */
 @SuppressWarnings("null")
 final class PlayerConditions {
     private PlayerConditions() {
     }
 
-    /** One check against the selected player's variables. */
     @FunctionalInterface
     interface PlayerTest {
         boolean test(Player player, IPlayerVariables vars);
@@ -57,7 +55,7 @@ final class PlayerConditions {
             return (player, vars) -> races.stream().anyMatch(wanted -> RaceUtils.matchesRace(player, wanted));
         });
 
-        // With "values", the customization is one of them; without, it is set to anything but empty or 0.
+        // One of "values", or without them anything but empty or 0
         register("customization", json -> {
             String customization = GsonHelper.getAsString(json, "customization");
             List<String> allowed = new ArrayList<>();
@@ -90,7 +88,7 @@ final class PlayerConditions {
         register("faction_leader", json -> (player, vars) -> FactionLeaderManager.isLeader(player));
     }
 
-    /** The stored customization, or the race's default for it when the player never chose one. */
+    /** The race's default if the player hasn't set it. */
     @Nullable
     private static String customizationValue(Player player, IPlayerVariables vars, String id) {
         String standIn = CarriedStates.customization(player, id);

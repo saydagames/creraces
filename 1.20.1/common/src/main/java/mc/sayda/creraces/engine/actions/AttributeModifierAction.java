@@ -27,14 +27,13 @@ import java.nio.charset.StandardCharsets;
 import java.util.UUID;
 
 /**
- * Adds an attribute modifier named "id" to an entity (the caster by default): "attribute" changed
- * by "value" with "operation" (add_value, add_multiplied_base, add_multiplied_total). Applying the
- * same id again replaces it; remove_modifier takes it off. With "keep_while" (a condition, players
- * only) the value is re-evaluated every second and the modifier removes itself once the condition fails.
+ * Adds an attribute modifier. Using the same id again replaces it, remove_modifier removes it. With
+ * "keep_while" (players only) the value updates every second, and the modifier is removed when the
+ * condition fails.
  */
 @SuppressWarnings("null")
 public class AttributeModifierAction implements ActionRegistry.RaceAction {
-    /** Interval in ticks at which a keep_while modifier is re-evaluated. */
+    /** In ticks. */
     private static final int KEEP_WHILE_INTERVAL = 20;
 
     private final ResourceLocation attributeId;
@@ -57,7 +56,7 @@ public class AttributeModifierAction implements ActionRegistry.RaceAction {
         this.entity = entity;
     }
 
-    /** Derived the same way as trait modifier UUIDs, so it stays stable across sessions. */
+    /** The same after a restart, like for trait modifiers. */
     static UUID modifierUuid(String id) {
         return UUID.nameUUIDFromBytes(modifierName(id).getBytes(StandardCharsets.UTF_8));
     }
@@ -87,10 +86,12 @@ public class AttributeModifierAction implements ActionRegistry.RaceAction {
         if (subject instanceof Player subjectPlayer) {
             DataUtils.getVariables(subjectPlayer).ifPresent(vars -> {
                 if (keepWhileJson != null) {
-                    vars.addManagedModifier(new ManagedModifier(uuid, attributeId, rawValue, operation, modifierName(id),
-                            keepWhileJson, true, KEEP_WHILE_INTERVAL, subjectPlayer.tickCount + KEEP_WHILE_INTERVAL));
+                    vars.addManagedModifier(new ManagedModifier(uuid, attributeId, rawValue, operation,
+                            modifierName(id),
+                            keepWhileJson, true, KEEP_WHILE_INTERVAL,
+                            subjectPlayer.level().getGameTime() + KEEP_WHILE_INTERVAL));
                 } else {
-                    // A plain application must not leave an earlier keep_while entry re-applying it.
+                    // Otherwise an earlier keep_while would apply it again
                     vars.removeManagedModifier(uuid);
                 }
             });
@@ -106,7 +107,7 @@ public class AttributeModifierAction implements ActionRegistry.RaceAction {
             }
             JsonObject keepWhile = json.has("keep_while") ? json.getAsJsonObject("keep_while") : null;
             if (keepWhile != null) {
-                // Parsed here as well so a broken condition is reported at load time, not on first use.
+                // Only to report errors on load
                 ConditionRegistry.fromJson(keepWhile);
             }
             return new AttributeModifierAction(attributeId,

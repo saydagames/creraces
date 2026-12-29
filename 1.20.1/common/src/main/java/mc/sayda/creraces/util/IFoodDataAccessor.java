@@ -1,9 +1,6 @@
 package mc.sayda.creraces.util;
 
-/**
- * Accessor interface for FoodData to allow scaling nutrition/saturation
- * from other mixins without illegal casts.
- */
+/** Access to food, saturation and exhaustion, implemented by FoodData. */
 public interface IFoodDataAccessor {
     int creraces$getFoodLevel();
 
@@ -13,5 +10,10 @@ public interface IFoodDataAccessor {
 
     void creraces$setSaturation(float saturation);
 
+    float creraces$getExhaustion();
+
+    void creraces$setExhaustion(float exhaustion);
+
+    /** Scales what was gained since {@code oldFood} and {@code oldSat}. */
     void creraces$applyFoodMultiplier(int oldFood, float oldSat, double multiplier);
 }

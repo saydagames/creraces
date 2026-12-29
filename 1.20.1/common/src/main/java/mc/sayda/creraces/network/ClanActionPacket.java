@@ -15,7 +15,7 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.Supplier;
 
-/** C2S: client requests a clan (diplomacy) operation. */
+/** C2S: a clan (diplomacy) action. */
 @SuppressWarnings("null")
 public class ClanActionPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "clan_action");
@@ -62,8 +62,7 @@ public class ClanActionPacket {
 
             switch (action) {
                 case VIEW -> {
-                    // getClanOrEmpty hands back a transient clan when none exists, so merely
-                    // viewing never saves an empty ClanData.
+                    // Doesn't save a new clan
                     ClanData clan = tm.getClanOrEmpty(myRace);
                     BoundaryHandler.sendClanUpdate(player, ClanUpdatePacket.from(clan));
                     BoundaryHandler.sendOpenClanManage(player);
@@ -71,6 +70,7 @@ public class ClanActionPacket {
                 case SET_RELATION -> {
                     if (targetRace == null || status == null) return;
                     if (RaceRegistry.get(targetRace) == null) return;
+                    FactionLeaderManager.electIfAbsent(player);
                     if (!FactionLeaderManager.isLeader(player)) return;
                     tm.setDiplomacy(myRace, targetRace, status);
                     ClanData clan = tm.getClanOrEmpty(myRace);

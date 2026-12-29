@@ -1,0 +1,14 @@
+{
+  "layers": {
+    "humanoid": [
+      {
+        "texture": "creraces:blue_mermaidarmor"
+      }
+    ],
+    "humanoid_leggings": [
+      {
+        "texture": "creraces:blue_mermaidarmor"
+      }
+    ]
+  }
+}

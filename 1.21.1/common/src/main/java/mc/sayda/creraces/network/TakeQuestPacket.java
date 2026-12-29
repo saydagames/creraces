@@ -14,6 +14,7 @@ import net.minecraft.network.FriendlyByteBuf;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.function.Supplier;
 
@@ -41,8 +42,8 @@ public class TakeQuestPacket {
     public void handle(Supplier<NetworkManager.PacketContext> ctx) {
         ctx.get().queue(() -> {
             if (!(ctx.get().getPlayer() instanceof ServerPlayer sp)) return;
-            // Only a loaded board within container reach: a crafted packet must not load chunks.
-            if (!sp.level().isLoaded(boardPos) || boardPos.distToCenterSqr(sp.position()) > 64.0) return;
+            // Don't load chunks for a packet
+            if (!sp.level().isLoaded(boardPos) || sp.distanceToSqr(Vec3.atCenterOf(boardPos)) > 64.0) return;
             BlockState board = sp.level().getBlockState(boardPos);
             if (!(board.getBlock() instanceof QuestBoardBlock)) return;
             if (!QuestBoardBlock.isIntact(sp.level(), board, boardPos)) return;

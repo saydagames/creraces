@@ -1,0 +1,64 @@
+{
+    "panel": {
+        "border": 4
+    },
+    "inset": {
+        "border": 1
+    },
+    "slot": {
+        "border": 1
+    },
+    "slot_locked": {
+        "border": 1
+    },
+    "button": {
+        "border": 3
+    },
+    "button_hover": {
+        "border": 3
+    },
+    "button_disabled": {
+        "border": 3
+    },
+    "tab": {
+        "border": 4
+    },
+    "tab_selected": {
+        "border": 4
+    },
+    "tab_selected_first": {
+        "border": 4
+    },
+    "field": {
+        "border": 1
+    },
+    "field_focused": {
+        "border": 1
+    },
+    "scrollbar": {
+        "border": 1
+    },
+    "scroll_thumb": {
+        "border": 2
+    },
+    "bar": {
+        "border": 1
+    },
+    "bar_fill": {
+        "border": 1
+    },
+    "progress": {
+        "border": 0,
+        "fill": "stretch"
+    },
+    "progress_lit": {
+        "border": 0,
+        "fill": "stretch"
+    },
+    "divider": {
+        "border": 0
+    },
+    "divider_vertical": {
+        "border": 0
+    }
+}

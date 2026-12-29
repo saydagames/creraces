@@ -19,10 +19,7 @@ import java.util.concurrent.CompletableFuture;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
-/**
- * Fetches documentation text from remote sources (MediaWiki parse and cargoquery APIs, or plain
- * pages), optionally narrowed down by a regex selector.
- */
+/** Fetches documentation from MediaWiki (parse and cargoquery) or other pages, optionally only a part of it. */
 public class DocFetcher {
     private static HttpClient getClient() {
         return HttpClient.newBuilder()
@@ -31,9 +28,8 @@ public class DocFetcher {
     }
 
     /**
-     * Fetches {@code url} asynchronously. For a cargoquery URL the selector may name a result
-     * field; otherwise it is a regex whose first group (or whole match) is returned. Completes
-     * with null on any failure so callers can fall back.
+     * For cargoquery the selector can be a field name. Otherwise it's a regex, and the result is
+     * its first group or the whole match. Null if anything fails.
      */
     public static CompletableFuture<String> fetch(String url, String selector) {
         return CompletableFuture.supplyAsync(() -> {
@@ -65,7 +61,7 @@ public class DocFetcher {
                     if (titleObj == null) return null;
                     if (currentSelector != null && !currentSelector.isEmpty() && titleObj.has(currentSelector)) {
                         content = titleObj.get(currentSelector).getAsString();
-                        currentSelector = null; // The selector named a field, so there is nothing left to match.
+                        currentSelector = null; // It was a field name
                     } else {
                         Set<Map.Entry<String, JsonElement>> entries = titleObj.entrySet();
                         if (entries.isEmpty()) {
@@ -76,7 +72,7 @@ public class DocFetcher {
                     }
                 }
 
-                if (currentSelector != null && !currentSelector.isEmpty() && content != null) {
+                if (currentSelector != null && !currentSelector.isEmpty()) {
                     Matcher matcher = Pattern.compile(currentSelector, Pattern.DOTALL).matcher(content);
                     if (matcher.find()) {
                         String result = matcher.groupCount() > 0 ? matcher.group(1).trim() : matcher.group().trim();
@@ -86,12 +82,12 @@ public class DocFetcher {
 
                     CreRaces.LOGGER.warn("DocFetcher: Regex selector '{}' found no match in content for {}",
                             currentSelector, url);
-                    // A selector that finds nothing yields null so the caller shows its fallback.
+                    // Not found, use the fallback
                     return null;
                 }
-                return WikitextUtil.clean(content != null ? content.trim() : null);
+                return WikitextUtil.clean(content.trim());
             } catch (Exception e) {
-                // Runs on a pool thread with nothing above to catch it; any failure just means no remote text.
+                // Not caught anywhere else on this thread
                 CreRaces.LOGGER.error("DocFetcher failed for {}: {} ({})", url, e.getMessage(),
                         e.getClass().getSimpleName());
                 CreRaces.LOGGER.debug("DocFetcher stack trace", e);
@@ -100,7 +96,7 @@ public class DocFetcher {
         });
     }
 
-    /** Pulls the raw wikitext out of a MediaWiki action=parse response, or null if it is missing. */
+    /** The wikitext of a MediaWiki action=parse response, or null. */
     @Nullable
     private static String extractParsedWikitext(String body, String url) {
         JsonElement jsonElement = JsonParser.parseString(body);
@@ -126,7 +122,7 @@ public class DocFetcher {
         return wikitext.get("*").getAsString();
     }
 
-    /** The "title" object of the first cargoquery result, or null if there are no results. */
+    /** "title" of the first cargoquery result, or null. */
     @Nullable
     private static JsonObject firstCargoResult(String body, String url) {
         JsonObject json = JsonParser.parseString(body).getAsJsonObject();

@@ -17,14 +17,16 @@ import javax.annotation.Nullable;
 import java.util.ArrayList;
 import java.util.List;
 
-/** Removes one "effect" or a list of "effects" (effect ids) from an entity. */
+/** Removes one "effect", a list of "effects" or "all" of them. */
 @SuppressWarnings("null")
 public class RemoveEffectAction implements ActionRegistry.RaceAction {
     private final List<MobEffect> effects;
+    private final boolean all;
     private final EntitySelector entity;
 
-    public RemoveEffectAction(List<MobEffect> effects, EntitySelector entity) {
+    public RemoveEffectAction(List<MobEffect> effects, boolean all, EntitySelector entity) {
         this.effects = effects;
+        this.all = all;
         this.entity = entity;
     }
 
@@ -32,7 +34,9 @@ public class RemoveEffectAction implements ActionRegistry.RaceAction {
     public boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             @Nullable BlockPos interactPos) {
         LivingEntity subject = entity.resolve(player, target);
-        if (subject != null) {
+        if (subject != null && all) {
+            subject.removeAllEffects();
+        } else if (subject != null) {
             effects.forEach(subject::removeEffect);
         }
         return true;
@@ -40,12 +44,13 @@ public class RemoveEffectAction implements ActionRegistry.RaceAction {
 
     public static void register() {
         ActionRegistry.register(CreRaces.id("remove_effect"), json -> {
+            boolean all = GsonHelper.getAsBoolean(json, "all", false);
             List<String> ids = new ArrayList<>();
             if (json.has("effects")) {
                 for (JsonElement element : json.getAsJsonArray("effects")) {
                     ids.add(element.getAsString());
                 }
-            } else {
+            } else if (!all) {
                 ids.add(GsonHelper.getAsString(json, "effect"));
             }
             List<MobEffect> effects = new ArrayList<>();
@@ -57,7 +62,7 @@ public class RemoveEffectAction implements ActionRegistry.RaceAction {
                 }
                 effects.add(effect);
             }
-            return new RemoveEffectAction(effects, EntitySelector.fromJson(json, EntitySelector.AUTO));
+            return new RemoveEffectAction(effects, all, EntitySelector.fromJson(json, EntitySelector.AUTO));
         });
     }
 }

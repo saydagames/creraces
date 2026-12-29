@@ -7,6 +7,13 @@
     "creraces:splash": "creraces:textures/screens/ratkin_splash.png",
     "creraces:resource_type": "mana",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 1,
+        "crowd_control": 2,
+        "mobility": 2,
+        "utility": 2
+    },
     "creraces:gstate": "male",
     "creraces:portrait": "creraces:textures/screens/ratkin_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/ratkin_text.png",
@@ -59,13 +66,5 @@
             "visible": false
         }
     ],
-    "creraces:wiki_page": "Ratkin",
-    "creraces:splash_x": -25,
-    "creraces:splash_y": -62,
-    "creraces:splash_w": 225,
-    "creraces:splash_h": 250,
-    "creraces:name_tex_x": 42,
-    "creraces:name_tex_y": -39,
-    "creraces:name_tex_w": 85,
-    "creraces:name_tex_h": 26
+    "creraces:wiki_page": "Ratkin"
 }

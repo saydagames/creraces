@@ -1,0 +1,223 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.arachnid.name",
+    "creraces:description": "Arachnids scale walls and spin webs around what they strike, but they are frail and live on meat alone.",
+    "creraces:icon": "minecraft:cobweb",
+    "creraces:portrait": "minecraft:cobweb",
+    "creraces:difficulty": 1,
+    "creraces:index": 1101,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "creraces:starting_abilities": [
+        "creraces:climbing"
+    ],
+    "creraces:overlay_bars": [
+        {
+            "source": "cooldown:origins:master_of_webs/0",
+            "max": 120,
+            "color": "#E0E0E0",
+            "name": "gui.creraces.bar.webbing"
+        }
+    ],
+    "creraces:is_arthropod": true,
+    "climbing": [
+        {
+            "id": "origins:climbing/0",
+            "type": "creraces:on_select",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "creraces:climbing",
+                    "value": 1,
+                    "persistent": true
+                }
+            ]
+        },
+        {
+            "id": "origins:climbing/1",
+            "type": "creraces:passives",
+            "creraces:climbing": {
+                "condition": {
+                    "type": "creraces:and",
+                    "conditions": [
+                        {
+                            "type": "creraces:compare",
+                            "value": "state:creraces:climbing",
+                            "operator": "==",
+                            "to": 1
+                        },
+                        {
+                            "type": "creraces:or",
+                            "conditions": [
+                                {
+                                    "type": "creraces:and",
+                                    "conditions": [
+                                        {
+                                            "type": "creraces:sneaking",
+                                            "value": false
+                                        },
+                                        {
+                                            "type": "creraces:horizontal_collision",
+                                            "entity": "self"
+                                        }
+                                    ]
+                                },
+                                {
+                                    "type": "creraces:and",
+                                    "conditions": [
+                                        {
+                                            "type": "creraces:sneaking",
+                                            "entity": "self"
+                                        },
+                                        {
+                                            "type": "creraces:or",
+                                            "conditions": [
+                                                {
+                                                    "type": "creraces:block_collision",
+                                                    "offset_x": 0.01,
+                                                    "offset_z": 0.01,
+                                                    "offset_in_blocks": true,
+                                                    "entity": "self"
+                                                },
+                                                {
+                                                    "type": "creraces:block_collision",
+                                                    "offset_x": -0.01,
+                                                    "offset_z": -0.01,
+                                                    "offset_in_blocks": true,
+                                                    "entity": "self"
+                                                }
+                                            ]
+                                        }
+                                    ]
+                                }
+                            ]
+                        }
+                    ]
+                }
+            }
+        }
+    ],
+    "master_of_webs": [
+        {
+            "id": "origins:master_of_webs/0",
+            "type": "creraces:on_hit",
+            "targets": [
+                "all"
+            ],
+            "cooldown": 120,
+            "condition": {
+                "type": "creraces:not",
+                "condition": {
+                    "type": "creraces:sneaking",
+                    "entity": "self"
+                }
+            },
+            "actions": [
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:block",
+                        "block": "#minecraft:replaceable",
+                        "position": {
+                            "from": "target"
+                        }
+                    },
+                    "if_true": [
+                        {
+                            "type": "creraces:place_block",
+                            "block": "minecraft:cobweb",
+                            "position": {
+                                "from": "target"
+                            },
+                            "overwrite": true,
+                            "lifetime": 60
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "id": "origins:master_of_webs/1",
+            "type": "creraces:passives",
+            "creraces:phasing": {
+                "blocks": [
+                    "minecraft:cobweb"
+                ],
+                "blacklist": false
+            }
+        },
+        {
+            "id": "origins:master_of_webs/2",
+            "type": "creraces:passives",
+            "creraces:unselectable_blocks": [
+                "minecraft:cobweb"
+            ],
+            "condition": {
+                "type": "creraces:sneaking",
+                "value": false
+            }
+        },
+        {
+            "id": "origins:master_of_webs/3",
+            "type": "creraces:glowing_entities",
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:in_block",
+                        "block": "minecraft:cobweb",
+                        "entity": "target"
+                    },
+                    {
+                        "type": "creraces:not",
+                        "condition": {
+                            "type": "creraces:entity_type",
+                            "mob_type": "arthropod",
+                            "entity": "target"
+                        }
+                    }
+                ]
+            }
+        },
+        {
+            "id": "origins:master_of_webs/4",
+            "type": "creraces:recipe",
+            "recipe": {
+                "id": "origins:master_of_webs/web_crafting",
+                "type": "minecraft:crafting_shapeless",
+                "ingredients": [
+                    {
+                        "item": "minecraft:string"
+                    },
+                    {
+                        "item": "minecraft:string"
+                    }
+                ],
+                "result": {
+                    "item": "minecraft:cobweb",
+                    "count": 1
+                }
+            }
+        }
+    ],
+    "carnivore": [
+        {
+            "id": "origins:carnivore/0",
+            "type": "creraces:passives",
+            "creraces:allowed_food_types": [
+                "meat",
+                "seafood",
+                "minecraft:spider_eye",
+                "minecraft:rabbit_stew"
+            ]
+        }
+    ],
+    "fragile": [
+        {
+            "id": "origins:fragile/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -6,
+            "operation": "add_value"
+        }
+    ]
+}

@@ -26,23 +26,22 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 
 /**
- * Client-only, per-world list of gates a kitsune has travelled through. Never touches the
- * server. Whenever the list or the visibility toggle changes, the current state is pushed to
- * {@link PlatformServices#waypointSink} so an optional JourneyMap plugin can mirror it.
+ * The gates a kitsune has travelled through, saved per world on the client. Changes are passed on
+ * to {@link PlatformServices#waypointSink} for the JourneyMap plugin.
  */
+@SuppressWarnings("null")
 public final class WaypointStore {
     private static final WaypointStore INSTANCE = new WaypointStore();
     private static final double MIN_MARKER_SCALE = 0.25;
     private static final double MAX_MARKER_SCALE = 3.0;
     private static final int STALE_CHECK_INTERVAL = 20;
-    /** How often the sink is re-run while JourneyMap is present, so it settles after JourneyMap loads its own data. */
+    /** For JourneyMap, which loads its own data later. */
     private static final int SINK_RESYNC_INTERVAL = 100;
 
-    /** Gates another kitsune shared as one offer, awaiting accept/decline. Not persisted to disk. */
+    /** Gates from another kitsune, waiting for an answer. Not saved. */
     public record PendingOffer(String senderName, List<SharedGate> gates) {
     }
 
@@ -63,11 +62,11 @@ public final class WaypointStore {
         return INSTANCE;
     }
 
-    /** Reloads the list for whichever world/server the client just joined. */
+    /** Loads the list of the world just joined. */
     public void onWorldJoin() {
         this.worldId = currentWorldId();
         this.waypoints.clear();
-        // A pending offer's dimension/position are only meaningful in the world they arrived in.
+        // Offers belong to the previous world
         this.pendingOffers.clear();
         load();
         pushToSink(null);
@@ -81,7 +80,7 @@ public final class WaypointStore {
         return Collections.unmodifiableList(pendingOffers);
     }
 
-    /** Adds every gate in the offer that is not already known, saving and syncing once. */
+    /** Adds the gates that aren't known yet. */
     public void acceptOffer(PendingOffer offer) {
         if (!pendingOffers.remove(offer)) {
             return;
@@ -105,9 +104,8 @@ public final class WaypointStore {
     }
 
     /**
-     * Checked once per client tick: a mid-session race change re-evaluates who sees the sink, and
-     * about once a second every gate is compared against the part of the world that is loaded. With
-     * JourneyMap present the sink is also re-run every few seconds.
+     * Runs every client tick. Checks for bells that are gone about once a second, and syncs with
+     * JourneyMap after a race change and every five seconds.
      */
     public void tick(@Nullable Player player) {
         boolean isKitsune = player != null && RaceUtils.isKitsune(player);
@@ -124,11 +122,7 @@ public final class WaypointStore {
         }
     }
 
-    /**
-     * Marks a gate stale when its chunk is loaded on the client and the block there is no longer a
-     * torii bell, and clears the mark if the bell is back. A gate whose chunk is not loaded keeps
-     * whatever it was last seen as, so a far gate is never guessed at.
-     */
+    /** Marks gates whose bell is gone and clears the mark if it's back. Gates in unloaded chunks keep what they had. */
     private void refreshStale(Level level) {
         String dimension = level.dimension().location().toString();
         boolean changed = false;
@@ -167,7 +161,7 @@ public final class WaypointStore {
         pushToSink(Minecraft.getInstance().player);
     }
 
-    /** Returns the gate at this position, discovering it first (with a default name) if unknown. */
+    /** Adds the gate if it's new. */
     public Waypoint discoverIfNew(String dimension, BlockPos pos) {
         for (Waypoint wp : waypoints) {
             if (wp.sameGate(dimension, pos)) {
@@ -186,7 +180,7 @@ public final class WaypointStore {
         }
     }
 
-    /** Call after mutating a Waypoint in place (rename, recolor) to persist and re-sync. */
+    /** Call this after changing a Waypoint. */
     public void notifyEdited() {
         save();
         pushToSink(Minecraft.getInstance().player);
@@ -205,7 +199,7 @@ public final class WaypointStore {
         pushToSink(Minecraft.getInstance().player);
     }
 
-    /** Multiplier on the on-screen marker size, applied on top of the shrink-with-distance. */
+    /** Multiplier for the size of markers. */
     public double markerScale() {
         return markerScale;
     }
@@ -222,7 +216,7 @@ public final class WaypointStore {
         save();
     }
 
-    /** Multiplier on the off-screen edge arrow, independent of {@link #markerScale()}. */
+    /** Multiplier for the size of the arrows at the screen's edge. */
     public double arrowScale() {
         return arrowScale;
     }
@@ -243,7 +237,7 @@ public final class WaypointStore {
         return Math.max(MIN_MARKER_SCALE, Math.min(MAX_MARKER_SCALE, scale));
     }
 
-    /** Whether the HUD renderer should draw markers itself, or defer to JourneyMap. */
+    /** False if JourneyMap shows them instead. */
     public boolean shouldRenderHud(@Nullable Player player) {
         return markersEnabled && player != null && RaceUtils.isKitsune(player)
                 && !PlatformServices.journeyMapPresent.getAsBoolean();
@@ -259,12 +253,12 @@ public final class WaypointStore {
         PlatformServices.waypointSink.accept(shouldPush ? List.copyOf(waypoints) : List.of());
     }
 
-    // Waypoints are kept per world: the save folder in singleplayer, the server address otherwise.
+    // The save folder in singleplayer, otherwise the server's address
     private static String currentWorldId() {
         Minecraft mc = Minecraft.getInstance();
         MinecraftServer local = mc.getSingleplayerServer();
         if (local != null) {
-            return "sp:" + local.getWorldPath(Objects.requireNonNull(LevelResource.ROOT)).getFileName().toString();
+            return "sp:" + local.getWorldPath(LevelResource.ROOT).getFileName().toString();
         }
         ServerData server = mc.getCurrentServer();
         if (server != null) {
@@ -273,7 +267,7 @@ public final class WaypointStore {
         return "mp:unknown";
     }
 
-    // One file for every world this client has visited, keyed by world id.
+    // One file for all worlds
     private static Path storePath() {
         return Minecraft.getInstance().gameDirectory.toPath().resolve("config/creraces/waypoints.json");
     }
@@ -317,7 +311,7 @@ public final class WaypointStore {
         JsonObject root = new JsonObject();
         JsonObject worlds = new JsonObject();
         try {
-            // Preserve every other world's entries; only this session's world is in memory.
+            // Keep the other worlds' entries
             if (Files.exists(path)) {
                 try (FileReader r = new FileReader(path.toFile())) {
                     JsonObject existing = new Gson().fromJson(r, JsonObject.class);

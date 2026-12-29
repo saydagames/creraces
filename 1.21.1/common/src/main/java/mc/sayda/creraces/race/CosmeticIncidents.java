@@ -4,13 +4,13 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.IPlayerVariables;
-import mc.sayda.creraces.engine.CarriedStates;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.engine.AddonTints;
+import mc.sayda.creraces.engine.CarriedStates;
 import mc.sayda.creraces.engine.GState;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.condition.Condition;
 import mc.sayda.creraces.engine.condition.ConditionRegistry;
-import mc.sayda.creraces.engine.AddonTints;
 import mc.sayda.creraces.engine.traits.AddonTrait;
 import mc.sayda.creraces.engine.traits.TintTrait;
 import mc.sayda.twilight_lib.TwilightConstants;
@@ -20,7 +20,6 @@ import mc.sayda.twilight_lib.network.NetworkHandler;
 import mc.sayda.twilight_lib.network.SyncAddonsPacket;
 import mc.sayda.twilight_lib.network.SyncModelVariantPacket;
 import net.minecraft.nbt.CompoundTag;
-import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.player.Player;
 
@@ -33,12 +32,11 @@ import java.util.Set;
 import java.util.UUID;
 
 /**
- * Bridges CreRaces racial customizations with Twilight Lib's cosmetic system.
- * The reflective calls keep older Twilight Lib builds working, which lack some of the
- * addon methods and the four-argument sync packet.
+ * Shows race customizations and addon traits as Twilight Lib addons. Some calls use reflection, for
+ * older versions of Twilight Lib without those methods or the four-argument sync packet.
  */
 public class CosmeticIncidents {
-    public static void applyCustomizations(Player player, Map<String, String> custMap, Race race) {
+    public static void applyCustomizations(Player player, Map<String, String> customizations, Race race) {
         if (race == null)
             return;
 
@@ -46,7 +44,10 @@ public class CosmeticIncidents {
         if (addons == null)
             return;
 
-        // Only addons this mod put on come off, so other mods' and commands' addons stay.
+        // Placeholders can use the appearance as well
+        Map<String, String> custMap = withAppearance(player, customizations);
+
+        // Only our own, not from other mods or commands
         clearRacialAddons(player, addons);
         resetOtherRacesTints(addons, race);
 
@@ -62,7 +63,7 @@ public class CosmeticIncidents {
                 applyAddonData(player, cust.addonData(), value, custMap, addons);
             }
 
-            // A fixed addon is always shown; a "tint" customization tints it.
+            // Always shown, coloured by a "tint" customization
             if (cust.addonId() != null) {
                 equipRacialAddon(player, addons, cust.addonId());
                 if (cust.type().equals("tint")) {
@@ -100,7 +101,7 @@ public class CosmeticIncidents {
             }
         }
 
-        // Clearing above also removed the gState chest addon, so put it back.
+        // Clearing also removed the gState chest
         if (player instanceof ServerPlayer serverPlayer) {
             applyGStateAddons(serverPlayer, false);
         }
@@ -109,10 +110,8 @@ public class CosmeticIncidents {
     }
 
     /**
-     * Sends the player's addons to everyone and saves them to Twilight Lib's persistent copy.
-     * Twilight Lib restores addons from that copy on login and respawn, and only refreshes it
-     * itself, so without this everything applied here since then (race addons, the gState chest)
-     * would be lost.
+     * Syncs the addons and saves them to Twilight Lib's persistent copy. It restores them from
+     * there on login and respawn, but only updates it for its own changes.
      */
     public static void syncAddons(Player player) {
         if (!(player instanceof ServerPlayer))
@@ -131,8 +130,8 @@ public class CosmeticIncidents {
     }
 
     /**
-     * A tint stays when its addon does, as a chest that comes with the gender setting does, so
-     * addons only other races colour with creraces:tint go back to white.
+     * Resets the tint of addons that only other races colour (creraces:tint). Addons like the
+     * gState chest can stay on after a race change.
      */
     private static void resetOtherRacesTints(IAddons addons, Race race) {
         Set<String> ours = new HashSet<>();
@@ -145,7 +144,7 @@ public class CosmeticIncidents {
             for (var trait : other.traits()) {
                 if (trait instanceof TintTrait tintTrait) {
                     tintTrait.getAddonIds().stream()
-                            // An id with a {placeholder} depends on choices, so there is no one addon to reset.
+                            // Ids with a {placeholder} can be any addon
                             .filter(id -> !ours.contains(id) && !id.contains("{"))
                             .forEach(id -> addons.setAddonTint(id, 0xFFFFFF));
                 }
@@ -153,20 +152,17 @@ public class CosmeticIncidents {
         }
     }
 
-    /** A tint for the race refresh: another addon's colour, or a literal or customization one from custMap. */
+    /** The colour of another addon, a customization from custMap, or a fixed one. */
     private static int colorFor(Player player, String source, Map<String, String> custMap) {
         return AddonTints.readsAddon(source) ? AddonTints.ofAddonSource(player, source) : resolveColor(source, custMap);
     }
 
     private static void applyAddonData(Player player, JsonObject data, String value, Map<String, String> custMap,
             IAddons addons) {
-        if (data == null || addons == null)
-            return;
-
         if (data.has(value)) {
             JsonElement element = data.get(value);
             if (element.isJsonArray()) {
-                // Every unconditional entry applies; the first conditional entry that passes ends the list.
+                // Stops at the first conditional entry that passes, unconditional ones always apply
                 for (JsonElement e : element.getAsJsonArray()) {
                     boolean hasCondition = e.isJsonObject() && e.getAsJsonObject().has("condition");
                     if (applyComplexAddon(player, e, custMap, addons) && hasCondition) {
@@ -184,7 +180,7 @@ public class CosmeticIncidents {
         }
     }
 
-    /** Returns true if an addon was activated. */
+    /** Returns whether an addon was put on. */
     private static boolean applyComplexAddon(Player player, JsonElement element, Map<String, String> custMap,
             IAddons addons) {
         if (element.isJsonPrimitive()) {
@@ -195,7 +191,7 @@ public class CosmeticIncidents {
             return false;
 
         JsonObject obj = element.getAsJsonObject();
-        if (obj.has("condition") && player != null) {
+        if (obj.has("condition")) {
             Condition cond = ConditionRegistry.fromJson(obj.getAsJsonObject("condition"));
             if (!cond.evaluate(player, null, null, null)) {
                 return false;
@@ -221,9 +217,21 @@ public class CosmeticIncidents {
     }
 
     /**
-     * Takes off the addons this mod put on: race addons and Mirror choices. Addons the player owns
-     * stay on, and so does anything put on by commands or other mods.
+     * Removes all addons, no matter where they are from. For players converted from Classic, where
+     * we didn't keep track.
      */
+    public static void clearAllAddons(Player player) {
+        IAddons addons = DataUtils.getAddonsData(player);
+        if (addons == null)
+            return;
+        for (String id : new HashSet<>(addons.getActiveAddons())) {
+            setAddonActiveRobust(addons, id, false, true);
+        }
+        mc.sayda.creraces.capability.DataUtils.getVariables(player).ifPresent(vars -> vars.getRacialAddons().clear());
+        syncAddons(player);
+    }
+
+    /** Removes race addons and Mirror choices. Keeps ones the player owns or that other mods and commands added. */
     private static void clearRacialAddons(Player player, IAddons addons) {
         Set<String> owned = addons.getAddons();
         mc.sayda.creraces.capability.DataUtils.getVariables(player).ifPresent(vars -> {
@@ -236,13 +244,13 @@ public class CosmeticIncidents {
         });
     }
 
-    /** Puts an addon on for the race and remembers it, so the next clear takes it off again. */
+    /** Remembered, for the next clear. */
     private static void equipRacialAddon(@Nullable Player player, IAddons addons, String id) {
         setAddonActiveRobust(addons, id, true, true);
         rememberRacialAddon(player, id);
     }
 
-    /** Records that this mod put an addon on, for addons applied outside applyCustomizations. */
+    /** For addons from outside applyCustomizations. */
     public static void rememberRacialAddon(@Nullable Player player, String id) {
         if (player != null && id != null && !id.isEmpty()) {
             mc.sayda.creraces.capability.DataUtils.getVariables(player)
@@ -250,10 +258,7 @@ public class CosmeticIncidents {
         }
     }
 
-    public static String resolvePlaceholders(String template, Map<String, String> custMap) {
-        return resolvePlaceholders(template, custMap, null);
-    }
-
+    /** Fills in {key} from custMap, then {race} and the race's defaults. Unknown ones become 0. */
     public static String resolvePlaceholders(String template, Map<String, String> custMap, @Nullable Race race) {
         String result = template;
         for (Map.Entry<String, String> entry : custMap.entrySet()) {
@@ -262,46 +267,48 @@ public class CosmeticIncidents {
 
         if (race != null) {
             result = result.replace("{race}", race.id().toString());
-            if (race.getGState() != GState.BOTH) {
-                result = result.replace("{gender}", race.getGState() == GState.FEMALE ? "female" : "male");
-            }
 
             for (RaceCustomization cust : race.customization()) {
                 result = result.replace("{" + cust.id() + "}", cust.defaultValue());
             }
         }
 
-        // Anything still unresolved falls back to variant 0.
         if (result.contains("{")) {
             result = result.replaceAll("\\{[^}]*\\}", "0");
         }
         return result;
     }
 
+    /** Uses the player's customizations, race and appearance. */
     public static String resolvePlaceholders(Player player, String template) {
-        return mc.sayda.creraces.capability.DataUtils.getVariables(player).map(vars -> {
-            ResourceLocation raceId = vars.getRace();
-            Race race = RaceRegistry.get(raceId);
-            String result = resolvePlaceholders(template, vars.getCustomizations(), race);
-
-            // These are not customizations, so the custMap pass above never fills them.
-            result = result.replace("{race}", raceId.toString());
-            int gState = GState.applied(vars);
-            result = result.replace("{gstate}", String.valueOf(gState));
-            result = result.replace("{gender}", gState == GState.FEMININE ? "female" : "male");
-
-            return result;
-        }).orElse(template);
+        return mc.sayda.creraces.capability.DataUtils.getVariables(player)
+                .map(vars -> resolvePlaceholders(template, withAppearance(player, vars.getCustomizations()),
+                        RaceRegistry.get(vars.getRace())))
+                .orElse(template);
     }
 
-    /** A "#RRGGBB" tint, or a {customization} placeholder resolved from the player's choices. */
+    /**
+     * Adds {gstate} (0 or 1) and {gender} (male or female), see GState.applied. Customizations with
+     * the same name win.
+     */
+    private static Map<String, String> withAppearance(Player player, Map<String, String> customizations) {
+        Map<String, String> values = new HashMap<>(customizations);
+        mc.sayda.creraces.capability.DataUtils.getVariables(player).ifPresent(vars -> {
+            int shown = GState.applied(vars);
+            values.putIfAbsent("gstate", String.valueOf(shown));
+            values.putIfAbsent("gender", shown == GState.FEMININE ? "female" : "male");
+        });
+        return values;
+    }
+
+    /** A "#RRGGBB" colour, a {customization}, or another addon's ("addon:<id>"). */
     public static int tintFor(Player player, String tint) {
         if (AddonTints.readsAddon(tint)) {
             return AddonTints.ofAddonSource(player, tint);
         }
         Map<String, String> custMap = new HashMap<>(mc.sayda.creraces.capability.DataUtils.getVariables(player)
                 .map(IPlayerVariables::getCustomizations).orElse(Map.of()));
-        // A body's own customizations, while its tints are worked out; see CarriedStates.
+        // Use a body's customizations while its tints are resolved (see CarriedStates). Empty ones weren't set
         CarriedStates.customizations(player).forEach((key, value) -> {
             if (value.isEmpty()) {
                 custMap.remove(key);
@@ -332,8 +339,20 @@ public class CosmeticIncidents {
         }
     }
 
-    /** Puts on the addons of the appearance the player shows now; see GState.applied. */
-    public static void applyGStateCosmetics(ServerPlayer player, Race race, IPlayerVariables vars) {
+    /** Applies the appearance and race addons again. */
+    public static void refreshCosmetics(ServerPlayer player, IPlayerVariables vars) {
+        Race race = RaceRegistry.get(vars.getRace());
+        if (race != null) {
+            applyGStateCosmetics(player, vars);
+            applyCustomizations(player, vars.getCustomizations(), race);
+        } else {
+            // Without a race there is still the gState model and chest
+            applyGStateAddons(player, true);
+        }
+    }
+
+    /** Puts on the addons for the current appearance, see GState.applied. */
+    public static void applyGStateCosmetics(ServerPlayer player, IPlayerVariables vars) {
         if (!CreRacesConfig.GSTATE_ENABLED.get())
             return;
 
@@ -346,8 +365,7 @@ public class CosmeticIncidents {
     }
 
     public static void applyGStateAddons(ServerPlayer player, boolean sync) {
-        if (!CreRacesConfig.GSTATE_ENABLED.get() || !CreRacesConfig.RACE_ADDONS_ENABLED.get()
-                || !CreRacesConfig.LORE_ADDONS_ENABLED.get())
+        if (!CreRacesConfig.GSTATE_ENABLED.get() || !CreRacesConfig.RACE_ADDONS_ENABLED.get())
             return;
 
         boolean female = mc.sayda.creraces.capability.DataUtils.getVariables(player)
@@ -387,7 +405,7 @@ public class CosmeticIncidents {
             m.invoke(addons, id, active, persistent);
             return;
         } catch (ReflectiveOperationException ignored) {
-            // No persistent overload in this Twilight Lib build; emulate it below.
+            // No persistent overload in this version, done below
         }
 
         if (active) {
@@ -404,7 +422,7 @@ public class CosmeticIncidents {
         }
     }
 
-    /** Calls a single-String method by name, returning false if it does not exist or fails. */
+    /** Returns false if the method is missing or fails. */
     private static boolean invokeIfPresent(IAddons addons, String methodName, String arg) {
         try {
             addons.getClass().getMethod(methodName, String.class).invoke(addons, arg);
@@ -423,12 +441,12 @@ public class CosmeticIncidents {
                 return (Set<String>) result;
             }
         } catch (ReflectiveOperationException ignored) {
-            // Builds without external grants simply report none.
+            // No external grants in this version
         }
         return new HashSet<>();
     }
 
-    /** Returns null if neither known packet constructor exists. */
+    /** Null if neither constructor exists. */
     @Nullable
     public static SyncAddonsPacket createSyncPacket(UUID playerUUID, Set<String> active, Set<String> external,
             Map<String, Integer> tints) {
@@ -437,7 +455,7 @@ public class CosmeticIncidents {
                     .newInstance(playerUUID, active, external, tints);
         } catch (ReflectiveOperationException e) {
             try {
-                // Builds from before external grants existed.
+                // Versions without external grants
                 return SyncAddonsPacket.class.getConstructor(UUID.class, Set.class, Map.class)
                         .newInstance(playerUUID, active, tints);
             } catch (ReflectiveOperationException e2) {

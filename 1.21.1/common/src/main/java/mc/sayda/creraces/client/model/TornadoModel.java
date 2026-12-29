@@ -1,20 +1,20 @@
 package mc.sayda.creraces.client.model;
 
-import net.minecraft.world.entity.Entity;
-import net.minecraft.resources.ResourceLocation;
-import net.minecraft.client.model.geom.builders.PartDefinition;
-import net.minecraft.client.model.geom.builders.MeshDefinition;
-import net.minecraft.client.model.geom.builders.LayerDefinition;
-import net.minecraft.client.model.geom.builders.CubeListBuilder;
-import net.minecraft.client.model.geom.builders.CubeDeformation;
-import net.minecraft.client.model.geom.PartPose;
-import net.minecraft.client.model.geom.ModelPart;
-import net.minecraft.client.model.geom.ModelLayerLocation;
-import net.minecraft.client.model.EntityModel;
-import com.mojang.blaze3d.vertex.VertexConsumer;
 import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.VertexConsumer;
+import net.minecraft.client.model.EntityModel;
+import net.minecraft.client.model.geom.ModelLayerLocation;
+import net.minecraft.client.model.geom.ModelPart;
+import net.minecraft.client.model.geom.PartPose;
+import net.minecraft.client.model.geom.builders.CubeDeformation;
+import net.minecraft.client.model.geom.builders.CubeListBuilder;
+import net.minecraft.client.model.geom.builders.LayerDefinition;
+import net.minecraft.client.model.geom.builders.MeshDefinition;
+import net.minecraft.client.model.geom.builders.PartDefinition;
+import net.minecraft.resources.ResourceLocation;
+import net.minecraft.world.entity.Entity;
 
-/** The tornado, ported from Classic's Modelwind_wall2. */
+/** Ported from Classic's Modelwind_wall2. */
 @SuppressWarnings("null")
 public class TornadoModel<T extends Entity> extends EntityModel<T> {
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
@@ -279,11 +279,11 @@ public class TornadoModel<T extends Entity> extends EntityModel<T> {
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks, float netHeadYaw,
             float headPitch) {
-        this.layer3.yRot = ageInTicks * 0.5f;
-        this.layer4.yRot = ageInTicks * 0.6f;
-        this.layer1.yRot = ageInTicks * 0.7f;
-        this.layer2.yRot = ageInTicks * 0.8f;
-        this.layer5.yRot = ageInTicks * 0.9f;
+        this.layer3.yRot = ageInTicks * 0.5F;
+        this.layer4.yRot = ageInTicks * 0.6F;
+        this.layer1.yRot = ageInTicks * 0.7F;
+        this.layer2.yRot = ageInTicks * 0.8F;
+        this.layer5.yRot = ageInTicks * 0.9F;
     }
 
     @Override

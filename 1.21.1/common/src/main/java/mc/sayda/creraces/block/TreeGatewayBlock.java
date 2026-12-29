@@ -13,10 +13,7 @@ import net.minecraft.world.level.portal.DimensionTransition;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 
-/**
- * A way out of the fairy realm. Players who came in through an ability that saved a return point
- * (the fae circle) go back to it; anyone else leaves the way a death respawn would.
- */
+/** The way out of the fairy realm. Goes to the saved return point, or to the player's spawn. */
 public class TreeGatewayBlock extends Block {
 
     public TreeGatewayBlock(Properties properties) {
@@ -25,17 +22,18 @@ public class TreeGatewayBlock extends Block {
 
     @Override
     public InteractionResult useWithoutItem(BlockState state, Level level, BlockPos pos, Player player,
-                                  BlockHitResult hit) {
+            BlockHitResult hit) {
         if (!level.isClientSide && player instanceof ServerPlayer serverPlayer && !ReturnPoint.sendBack(serverPlayer)) {
             sendToRespawnPoint(serverPlayer);
         }
         return InteractionResult.sidedSuccess(level.isClientSide);
     }
 
-    /** Bed or respawn anchor (using up a charge, as dying does), otherwise the overworld spawn. */
+    /** Bed or respawn anchor, otherwise the overworld spawn. */
     private static void sendToRespawnPoint(ServerPlayer player) {
         if (player.getRespawnPosition() != null) {
-            DimensionTransition transition = player.findRespawnPositionAndUseSpawnBlock(false, DimensionTransition.DO_NOTHING);
+            DimensionTransition transition = player.findRespawnPositionAndUseSpawnBlock(false,
+                    DimensionTransition.DO_NOTHING);
             if (!transition.missingRespawnBlock()) {
                 Vec3 v = transition.pos();
                 player.teleportTo(transition.newLevel(), v.x, v.y, v.z, transition.yRot(), transition.xRot());

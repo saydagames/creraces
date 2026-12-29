@@ -17,9 +17,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 /**
- * Lets a race hold an item in use like food before an item_interaction trait runs, whatever the
- * item normally does; see ItemUses. Items with a use of their own, such as bows, override these
- * methods and keep it.
+ * Lets races use any item over time, for item_interaction traits (see ItemUses). Doesn't change
+ * items that already have a use, like bows.
  */
 @Mixin(Item.class)
 public abstract class ItemMixin {

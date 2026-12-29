@@ -7,26 +7,29 @@ import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.GlobalPos;
 import net.minecraft.core.HolderLookup;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
+import net.minecraft.nbt.ListTag;
 import net.minecraft.nbt.LongArrayTag;
+import net.minecraft.nbt.Tag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.chat.MutableComponent;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.Level;
 import net.minecraft.world.level.saveddata.SavedData;
 
 import javax.annotation.Nullable;
 import java.util.*;
 import java.util.function.Predicate;
 
-/**
- * Chunk claims, root block anchors and race diplomacy for the whole server, stored as SavedData
- * on the overworld.
- */
+/** Claims, root blocks and diplomacy between races, saved with the overworld. */
 public class TerritoryManager extends SavedData {
 
     private static final String DATA_ID = "creraces_territory";
@@ -38,71 +41,82 @@ public class TerritoryManager extends SavedData {
         return INSTANCE;
     }
 
-    private final Map<Long, ClaimData>             claims    = new HashMap<>();
-    private final Map<ResourceLocation, ClanData>  diplomacy = new HashMap<>();
+    /** Chunk positions are the same in each dimension, so this includes it. */
+    public record ClaimPos(ResourceKey<Level> dimension, long chunk) {
+        static ClaimPos of(Level level, ChunkPos chunk) {
+            return new ClaimPos(level.dimension(), chunk.toLong());
+        }
+    }
 
-    // Root block position (BlockPos.asLong) to the chunks it anchored, split by whether it claimed them itself.
-    private final Map<Long, RootAnchorData> rootAnchors = new HashMap<>();
+    private final Map<ClaimPos, ClaimData> claims = new HashMap<>();
+    private final Map<ResourceLocation, ClanData> diplomacy = new HashMap<>();
+
+    // Chunks held by each root block, both claimed by it and before it
+    private final Map<GlobalPos, RootAnchorData> rootAnchors = new HashMap<>();
 
     private static final class RootAnchorData {
-        Set<Long> newClaims;
-        Set<Long> preExisting;
-        RootAnchorData(Set<Long> newClaims, Set<Long> preExisting) {
+        Set<ClaimPos> newClaims;
+        Set<ClaimPos> preExisting;
+        RootAnchorData(Set<ClaimPos> newClaims, Set<ClaimPos> preExisting) {
             this.newClaims = newClaims;
             this.preExisting = preExisting;
         }
     }
 
-    // Last chunk each player stood in, for entry messages. Not saved.
-    private final Map<UUID, Long> lastChunkKeys = new HashMap<>();
+    // For the messages when entering territory, not saved
+    private final Map<UUID, ClaimPos> lastChunks = new HashMap<>();
 
     public enum ClaimResultType {
-        SUCCESS, UNCLAIM_SUCCESS, INVALID_BIOME, ENEMY_TERRITORY, INSIDE_OWN_TERRITORY, INSUFFICIENT_COINS, ANCHOR_CHUNK, OUT_OF_RANGE, NOT_LEADER, MAX_NODES_REACHED
+        SUCCESS, UNCLAIM_SUCCESS, INVALID_BIOME, ENEMY_TERRITORY, INSIDE_OWN_TERRITORY, INSUFFICIENT_COINS,
+        ANCHOR_CHUNK, OUT_OF_RANGE, NOT_LEADER, MAX_NODES_REACHED, TERRITORY_DISABLED
     }
 
     public static final class ClaimResult {
         public final ClaimResultType type;
-        public final int claimed;
-        public final int alreadyOwned;
-        /** Chunk keys newly created by this operation. */
-        public final Set<Long> newClaims;
-        /** Pre-existing own-race chunk keys in the radius that were not newly claimed. */
-        public final Set<Long> preExistingClaims;
+        /** Chunks that were claimed. */
+        public final Set<ClaimPos> newClaims;
+        /** Chunks the race already had. */
+        public final Set<ClaimPos> preExistingClaims;
 
-        private ClaimResult(ClaimResultType type, int claimed, int alreadyOwned, Set<Long> newClaims, Set<Long> preExistingClaims) {
+        private ClaimResult(ClaimResultType type, Set<ClaimPos> newClaims, Set<ClaimPos> preExistingClaims) {
             this.type = type;
-            this.claimed = claimed;
-            this.alreadyOwned = alreadyOwned;
             this.newClaims = newClaims;
             this.preExistingClaims = preExistingClaims;
         }
 
-        public static ClaimResult success(int n, Set<Long> keys, Set<Long> preExisting) { return new ClaimResult(ClaimResultType.SUCCESS, n, 0, keys, preExisting); }
-        public static ClaimResult insideOwn(Set<Long> preExisting)                      { return new ClaimResult(ClaimResultType.INSIDE_OWN_TERRITORY, 0, 0, Collections.emptySet(), preExisting); }
-        public static ClaimResult invalidBiome()                   { return new ClaimResult(ClaimResultType.INVALID_BIOME, 0, 0, Collections.emptySet(), Collections.emptySet()); }
-        public static ClaimResult enemyTerritory()                 { return new ClaimResult(ClaimResultType.ENEMY_TERRITORY, 0, 0, Collections.emptySet(), Collections.emptySet()); }
-        public static ClaimResult insufficientCoins()              { return new ClaimResult(ClaimResultType.INSUFFICIENT_COINS, 0, 0, Collections.emptySet(), Collections.emptySet()); }
-        public static ClaimResult anchorChunk()                    { return new ClaimResult(ClaimResultType.ANCHOR_CHUNK, 0, 0, Collections.emptySet(), Collections.emptySet()); }
-        public static ClaimResult maxNodesReached()                { return new ClaimResult(ClaimResultType.MAX_NODES_REACHED, 0, 0, Collections.emptySet(), Collections.emptySet()); }
+        static ClaimResult success(Set<ClaimPos> newClaims, Set<ClaimPos> preExisting) {
+            return new ClaimResult(ClaimResultType.SUCCESS, newClaims, preExisting);
+        }
+
+        static ClaimResult insideOwn(Set<ClaimPos> preExisting) {
+            return new ClaimResult(ClaimResultType.INSIDE_OWN_TERRITORY, Collections.emptySet(), preExisting);
+        }
+
+        /** A failed claim. */
+        static ClaimResult refused(ClaimResultType reason) {
+            return new ClaimResult(reason, Collections.emptySet(), Collections.emptySet());
+        }
     }
 
-    public Map<Long, ClaimData>            getClaims()    { return Collections.unmodifiableMap(claims); }
-    public Map<ResourceLocation, ClanData> getDiplomacy() { return Collections.unmodifiableMap(diplomacy); }
-    public ClaimData getClaimAt(long chunkKey)            { return claims.get(chunkKey); }
-    public ClaimData getClaimAt(ChunkPos pos)             { return claims.get(pos.toLong()); }
+    /** From all dimensions. */
+    public Map<ClaimPos, ClaimData> getClaims() {
+        return Collections.unmodifiableMap(claims);
+    }
+
+    @Nullable
+    public ClaimData getClaimAt(Level level, ChunkPos chunk) {
+        return claims.get(ClaimPos.of(level, chunk));
+    }
 
     /**
-     * Claims a (2*radius+1)^2 island centered on the given chunk for raceId.
-     * Only chunks that pass {@code include} are claimed; the rest are silently skipped.
-     * Proceeds even when the center chunk is already owned by this race - only newly-unclaimed
-     * chunks in the radius are added and returned in {@link ClaimResult#newClaims}.
-     * Returns INSIDE_OWN_TERRITORY when the whole radius was already owned (nothing new claimed).
-     * Returns ENEMY_TERRITORY if any included chunk belongs to another race.
-     * Both the enemy-chunk check and the overwrite-instead behavior depend on TERRITORY_INTER_RACE_BLOCKING.
+     * Claims the chunks around {@code center} in the configured radius, except ones {@code include}
+     * returns false for. Returns INSIDE_OWN_TERRITORY if the race already had all of them. Chunks
+     * of other races make it fail with ENEMY_TERRITORY if TERRITORY_INTER_RACE_BLOCKING is on,
+     * otherwise they are taken over.
      */
-    public ClaimResult claimIsland(ResourceLocation raceId, ChunkPos center, UUID claimerUUID,
+    public ClaimResult claimIsland(Level level, ResourceLocation raceId, ChunkPos center, UUID claimerUUID,
             Predicate<ChunkPos> include) {
-        // Enforce node (root block) limit per player
+        // Players can only have so many root blocks
         int maxNodes = CreRacesConfig.TERRITORY_MAX_NODES_PER_PLAYER.get();
         if (maxNodes > 0) {
             long playerNodeCount = rootAnchors.values().stream()
@@ -111,166 +125,169 @@ public class TerritoryManager extends SavedData {
                     return cd != null && claimerUUID.equals(cd.getOwnerUUID());
                 }))
                 .count();
-            if (playerNodeCount >= maxNodes) return ClaimResult.maxNodesReached();
+            if (playerNodeCount >= maxNodes) return ClaimResult.refused(ClaimResultType.MAX_NODES_REACHED);
         }
 
         boolean interRaceBlocking = CreRacesConfig.TERRITORY_INTER_RACE_BLOCKING.get();
 
-        long centerKey = center.toLong();
-        ClaimData existingCenter = claims.get(centerKey);
+        ClaimData existingCenter = getClaimAt(level, center);
         if (interRaceBlocking && existingCenter != null && !existingCenter.getRaceId().equals(raceId)) {
-            return ClaimResult.enemyTerritory();
+            return ClaimResult.refused(ClaimResultType.ENEMY_TERRITORY);
         }
 
         int radius = CreRacesConfig.TERRITORY_DEFAULT_CLAIM_RADIUS.get();
-        // First pass: ensure no enemy chunks anywhere in the radius (only when blocking is on)
+        // Check for other races first
         if (interRaceBlocking) {
             for (int dx = -radius; dx <= radius; dx++) {
                 for (int dz = -radius; dz <= radius; dz++) {
                     ChunkPos cp = new ChunkPos(center.x + dx, center.z + dz);
                     if (!include.test(cp)) continue;
-                    ClaimData cd = claims.get(cp.toLong());
-                    if (cd != null && !cd.getRaceId().equals(raceId)) return ClaimResult.enemyTerritory();
+                    ClaimData cd = getClaimAt(level, cp);
+                    if (cd != null && !cd.getRaceId().equals(raceId)) {
+                        return ClaimResult.refused(ClaimResultType.ENEMY_TERRITORY);
+                    }
                 }
             }
         }
 
-        // Second pass: claim unclaimed chunks (and enemy chunks when blocking is off)
-        Set<Long> newKeys = new HashSet<>();
-        Set<Long> preExistingKeys = new HashSet<>();
+        // Then claim
+        Set<ClaimPos> newClaims = new HashSet<>();
+        Set<ClaimPos> preExisting = new HashSet<>();
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
                 ChunkPos cp = new ChunkPos(center.x + dx, center.z + dz);
                 if (!include.test(cp)) continue;
-                long key = cp.toLong();
-                ClaimData existing = claims.get(key);
-                if (existing != null) {
-                    if (existing.getRaceId().equals(raceId)) {
-                        preExistingKeys.add(key);
-                    } else if (!interRaceBlocking) {
-                        // Overwrite enemy chunk when inter-race blocking is disabled
-                        claims.put(key, new ClaimData(raceId, false, claimerUUID));
-                        newKeys.add(key);
-                    }
+                ClaimPos pos = ClaimPos.of(level, cp);
+                ClaimData existing = claims.get(pos);
+                if (existing != null && existing.getRaceId().equals(raceId)) {
+                    preExisting.add(pos);
                     continue;
                 }
-                claims.put(key, new ClaimData(raceId, false, claimerUUID));
-                newKeys.add(key);
+                removeClaim(pos);
+                claims.put(pos, new ClaimData(raceId, false, claimerUUID));
+                newClaims.add(pos);
             }
         }
 
-        if (newKeys.isEmpty()) return ClaimResult.insideOwn(preExistingKeys);
+        if (newClaims.isEmpty()) return ClaimResult.insideOwn(preExisting);
         setDirty();
-        return ClaimResult.success(newKeys.size(), newKeys, preExistingKeys);
+        return ClaimResult.success(newClaims, preExisting);
     }
 
-    /** Claims exactly one chunk for raceId; used by the territory map (no island expansion). */
-    public ClaimResult claimChunk(ResourceLocation raceId, ChunkPos chunk, UUID claimerUUID, int pricePaid) {
-        long key = chunk.toLong();
-        ClaimData existing = claims.get(key);
+    /** For the territory map. */
+    public ClaimResult claimChunk(Level level, ResourceLocation raceId, ChunkPos chunk, UUID claimerUUID,
+            int pricePaid) {
+        ClaimPos pos = ClaimPos.of(level, chunk);
+        ClaimData existing = claims.get(pos);
         if (existing != null) {
-            if (existing.getRaceId().equals(raceId)) return ClaimResult.insideOwn(Set.of(key));
-            return ClaimResult.enemyTerritory();
+            if (existing.getRaceId().equals(raceId)) return ClaimResult.insideOwn(Set.of(pos));
+            return ClaimResult.refused(ClaimResultType.ENEMY_TERRITORY);
         }
-        claims.put(key, new ClaimData(raceId, false, claimerUUID, pricePaid));
+        claims.put(pos, new ClaimData(raceId, false, claimerUUID, pricePaid));
         setDirty();
-        return ClaimResult.success(1, Set.of(key), Collections.emptySet());
+        return ClaimResult.success(Set.of(pos), Collections.emptySet());
     }
 
-    public boolean unclaimChunk(ResourceLocation raceId, ChunkPos chunk) {
-        long key = chunk.toLong();
-        ClaimData cd = claims.get(key);
+    public boolean unclaimChunk(Level level, ResourceLocation raceId, ChunkPos chunk) {
+        ClaimData cd = getClaimAt(level, chunk);
         if (cd == null || !cd.getRaceId().equals(raceId)) return false;
         if (cd.isPersistent()) return false;
-        claims.remove(key);
-        setDirty();
-        return true;
+        return removeClaim(ClaimPos.of(level, chunk));
     }
 
-    /** Removes a chunk only if the given player is its owner, regardless of persistence. */
-    public boolean unclaimOwnChunk(UUID callerUUID, ChunkPos chunk) {
-        long key = chunk.toLong();
-        ClaimData cd = claims.get(key);
-        if (cd == null) return false;
-        if (!callerUUID.equals(cd.getOwnerUUID())) return false;
-        claims.remove(key);
-        setDirty();
-        return true;
+    /** Only if the player owns it, also for persistent ones. */
+    public boolean unclaimOwnChunk(Level level, UUID callerUUID, ChunkPos chunk) {
+        ClaimData cd = getClaimAt(level, chunk);
+        if (cd == null || !callerUUID.equals(cd.getOwnerUUID())) return false;
+        return removeClaim(ClaimPos.of(level, chunk));
     }
 
-    /** Admin: force-remove a single chunk regardless of persistence. */
-    public boolean forceUnclaimChunk(ChunkPos chunk) {
-        boolean removed = claims.remove(chunk.toLong()) != null;
-        if (removed) setDirty();
-        return removed;
+    /** For admins, also for persistent ones. */
+    public boolean forceUnclaimChunk(Level level, ChunkPos chunk) {
+        return removeClaim(ClaimPos.of(level, chunk));
+    }
+
+    /** Also removes it from all root blocks, or removing one of them later would remove the chunk's next claim. */
+    private boolean removeClaim(ClaimPos pos) {
+        if (claims.remove(pos) == null) return false;
+        rootAnchors.values().removeIf(anchor -> {
+            anchor.newClaims.remove(pos);
+            anchor.preExisting.remove(pos);
+            return anchor.newClaims.isEmpty() && anchor.preExisting.isEmpty();
+        });
+        setDirty();
+        return true;
     }
 
     /**
-     * Called when a root block is placed. Marks all provided chunk keys as persistent and records
-     * new vs. pre-existing chunks so removal can handle them differently.
+     * Called when a root block is placed. Makes the chunks persistent and stores which of them are
+     * new, for when it's removed.
      */
-    public void placeRootBlock(BlockPos rootPos, Set<Long> newClaims, Set<Long> preExisting) {
-        Set<Long> anchoredNew = new HashSet<>();
-        for (long key : newClaims) {
-            ClaimData cd = claims.get(key);
-            if (cd != null) {
-                claims.put(key, new ClaimData(cd.getRaceId(), true, cd.getOwnerUUID(), cd.getPricePaid()));
-                anchoredNew.add(key);
-            }
-        }
-        Set<Long> anchoredPre = new HashSet<>();
-        for (long key : preExisting) {
-            ClaimData cd = claims.get(key);
-            if (cd != null) {
-                claims.put(key, new ClaimData(cd.getRaceId(), true, cd.getOwnerUUID(), cd.getPricePaid()));
-                anchoredPre.add(key);
-            }
-        }
+    public void placeRootBlock(Level level, BlockPos rootPos, Set<ClaimPos> newClaims, Set<ClaimPos> preExisting) {
+        Set<ClaimPos> anchoredNew = pin(newClaims);
+        Set<ClaimPos> anchoredPre = pin(preExisting);
         if (!anchoredNew.isEmpty() || !anchoredPre.isEmpty()) {
-            rootAnchors.put(rootPos.asLong(), new RootAnchorData(anchoredNew, anchoredPre));
+            rootAnchors.put(GlobalPos.of(level.dimension(), rootPos.immutable()),
+                    new RootAnchorData(anchoredNew, anchoredPre));
             setDirty();
         }
     }
 
-    /**
-     * Called when a root block is removed. Chunks it claimed are unclaimed and chunks it pinned lose
-     * their persistence, except where another root still covers them.
-     */
-    public void removeRootBlock(BlockPos rootPos) {
-        RootAnchorData data = rootAnchors.remove(rootPos.asLong());
-        if (data == null) return;
-        Set<Long> stillPinned = pinnedChunks();
-        for (long key : data.newClaims) {
-            if (!stillPinned.contains(key)) claims.remove(key);
+    /** Makes claims persistent and returns them. */
+    private Set<ClaimPos> pin(Set<ClaimPos> chunks) {
+        Set<ClaimPos> pinned = new HashSet<>();
+        for (ClaimPos pos : chunks) {
+            ClaimData cd = claims.get(pos);
+            if (cd != null) {
+                claims.put(pos, new ClaimData(cd.getRaceId(), true, cd.getOwnerUUID(), cd.getPricePaid()));
+                pinned.add(pos);
+            }
         }
-        for (long key : data.preExisting) {
-            if (!stillPinned.contains(key)) unpin(key);
+        return pinned;
+    }
+
+    /**
+     * Called when a root block is removed. Unclaims the chunks it claimed and makes the others
+     * non-persistent, unless another root holds them too.
+     */
+    public void removeRootBlock(Level level, BlockPos rootPos) {
+        RootAnchorData data = rootAnchors.remove(GlobalPos.of(level.dimension(), rootPos));
+        if (data == null) return;
+        Set<ClaimPos> stillPinned = pinnedChunks();
+        for (ClaimPos pos : data.newClaims) {
+            if (!stillPinned.contains(pos)) claims.remove(pos);
+        }
+        for (ClaimPos pos : data.preExisting) {
+            if (!stillPinned.contains(pos)) unpin(pos);
         }
         setDirty();
     }
 
-    /** Admin: remove all claims for a race. */
+    /** For admins, in all dimensions. */
     public void unclaimAllForRace(ResourceLocation raceId) {
-        boolean changed = claims.entrySet().removeIf(e -> e.getValue().getRaceId().equals(raceId));
-        if (changed) setDirty();
+        claimsWhere(claim -> claim.getRaceId().equals(raceId)).forEach(this::removeClaim);
+    }
+
+    private Set<ClaimPos> claimsWhere(Predicate<ClaimData> test) {
+        Set<ClaimPos> matching = new HashSet<>();
+        claims.forEach((pos, claim) -> {
+            if (test.test(claim)) matching.add(pos);
+        });
+        return matching;
     }
 
     /**
-     * Called when a player's race is reset or changed: removes every claim they own and the root
-     * anchors they placed. Other players' chunks those anchors pinned stay claimed but lose their
-     * persistence, unless another root still covers them.
+     * Called when a player's race changes. Removes all their claims and root blocks. Chunks of
+     * other players held by those become non-persistent, unless another root holds them too.
      */
     public void unclaimAllForPlayer(UUID playerUUID) {
-        Set<Long> owned = new HashSet<>();
-        claims.forEach((key, claim) -> {
-            if (playerUUID.equals(claim.getOwnerUUID())) owned.add(key);
-        });
+        Set<ClaimPos> owned = claimsWhere(claim -> playerUUID.equals(claim.getOwnerUUID()));
         if (owned.isEmpty()) return;
         owned.forEach(claims::remove);
 
-        Set<Long> unpinned = new HashSet<>();
+        Set<ClaimPos> unpinned = new HashSet<>();
         rootAnchors.values().removeIf(anchor -> {
-            // A root belongs to whoever it newly claimed chunks for, the same test the node limit uses.
+            // Same check as for the node limit
             if (!Collections.disjoint(anchor.newClaims, owned)) {
                 unpinned.addAll(anchor.newClaims);
                 unpinned.addAll(anchor.preExisting);
@@ -285,9 +302,9 @@ public class TerritoryManager extends SavedData {
         setDirty();
     }
 
-    /** Every chunk some remaining root anchor covers. */
-    private Set<Long> pinnedChunks() {
-        Set<Long> pinned = new HashSet<>();
+    /** All chunks held by a root block. */
+    private Set<ClaimPos> pinnedChunks() {
+        Set<ClaimPos> pinned = new HashSet<>();
         for (RootAnchorData anchor : rootAnchors.values()) {
             pinned.addAll(anchor.newClaims);
             pinned.addAll(anchor.preExisting);
@@ -295,10 +312,10 @@ public class TerritoryManager extends SavedData {
         return pinned;
     }
 
-    /** Keeps the chunk claimed but lets it be unclaimed voluntarily again. */
-    private void unpin(long key) {
-        ClaimData cd = claims.get(key);
-        if (cd != null) claims.put(key, new ClaimData(cd.getRaceId(), false, cd.getOwnerUUID(), cd.getPricePaid()));
+    /** Makes the claim non-persistent, so it can be unclaimed. */
+    private void unpin(ClaimPos pos) {
+        ClaimData cd = claims.get(pos);
+        if (cd != null) claims.put(pos, new ClaimData(cd.getRaceId(), false, cd.getOwnerUUID(), cd.getPricePaid()));
     }
 
     public ClanData getOrCreateClan(ResourceLocation raceId) {
@@ -328,24 +345,21 @@ public class TerritoryManager extends SavedData {
         setDirty();
     }
 
-    public void tick(MinecraftServer server) {
-        tickTerritoryNotifications(server);
-    }
-
     public void clearPlayerTracking(UUID playerUUID) {
-        lastChunkKeys.remove(playerUUID);
+        lastChunks.remove(playerUUID);
     }
 
-    private void tickTerritoryNotifications(MinecraftServer server) {
+    /** Shows a message when a player enters or leaves territory. */
+    public void tick(MinecraftServer server) {
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             UUID playerId = player.getUUID();
-            long currentKey = player.chunkPosition().toLong();
-            Long lastKey = lastChunkKeys.put(playerId, currentKey);
+            ClaimPos current = ClaimPos.of(player.level(), player.chunkPosition());
+            ClaimPos last = lastChunks.put(playerId, current);
 
-            if (lastKey == null || lastKey == currentKey) continue;
+            if (last == null || last.equals(current)) continue;
 
-            ResourceLocation newRace = raceAt(currentKey);
-            ResourceLocation oldRace = raceAt(lastKey);
+            ResourceLocation newRace = raceAt(current);
+            ResourceLocation oldRace = raceAt(last);
 
             if (Objects.equals(newRace, oldRace)) continue;
 
@@ -362,8 +376,8 @@ public class TerritoryManager extends SavedData {
                 } else {
                     DiplomacyStatus rel = myRace != null ? getDiplomacy(myRace, newRace) : DiplomacyStatus.NEUTRAL;
                     String key = switch (rel) {
-                        case ALLY    -> "msg.creraces.territory.entered_ally";
-                        case ENEMY   -> "msg.creraces.territory.entered_enemy";
+                        case ALLY -> "msg.creraces.territory.entered_ally";
+                        case ENEMY -> "msg.creraces.territory.entered_enemy";
                         case NEUTRAL -> "msg.creraces.territory.entered_neutral";
                     };
                     msg = Component.translatable(key, name);
@@ -378,8 +392,8 @@ public class TerritoryManager extends SavedData {
     }
 
     @Nullable
-    private ResourceLocation raceAt(long chunkKey) {
-        ClaimData claim = claims.get(chunkKey);
+    private ResourceLocation raceAt(ClaimPos pos) {
+        ClaimData claim = claims.get(pos);
         return claim != null ? claim.getRaceId() : null;
     }
 
@@ -388,11 +402,11 @@ public class TerritoryManager extends SavedData {
         return race != null ? race.name().getString() : raceId.getPath();
     }
 
-    // Persistence: vanilla SavedData stored in <world>/data/creraces_territory.dat.
+    // Saved as <world>/data/creraces_territory.dat
 
     public static void load(MinecraftServer server) {
         ServerLevel overworld = server.overworld();
-        // No datafixer: this is mod data, not level.dat. NeoForge and Fabric API both accept null here.
+        // No datafixer, NeoForge and Fabric API allow null here
         SavedData.Factory<TerritoryManager> factory = new SavedData.Factory<>(
                 TerritoryManager::new,
                 (tag, registries) -> fromTag(tag),
@@ -402,7 +416,7 @@ public class TerritoryManager extends SavedData {
                 INSTANCE.claims.size(), INSTANCE.diplomacy.size(), INSTANCE.rootAnchors.size());
     }
 
-    /** Marks the data dirty and flushes it immediately rather than waiting for the next autosave. */
+    /** Saves right away and not with the next autosave. */
     public static void save(MinecraftServer server) {
         if (INSTANCE != null) {
             INSTANCE.setDirty();
@@ -412,10 +426,13 @@ public class TerritoryManager extends SavedData {
 
     @Override
     public CompoundTag save(CompoundTag tag, HolderLookup.Provider registries) {
-        CompoundTag claimsTag = new CompoundTag();
-        for (Map.Entry<Long, ClaimData> e : claims.entrySet()) {
-            claimsTag.put(String.valueOf(e.getKey()), serializeClaim(e.getValue()));
-        }
+        ListTag claimsTag = new ListTag();
+        claims.forEach((pos, claim) -> {
+            CompoundTag claimTag = serializeClaim(claim);
+            claimTag.putString("dimension", pos.dimension().location().toString());
+            claimTag.putLong("chunk", pos.chunk());
+            claimsTag.add(claimTag);
+        });
         tag.put("claims", claimsTag);
 
         CompoundTag diplomacyTag = new CompoundTag();
@@ -424,28 +441,30 @@ public class TerritoryManager extends SavedData {
         }
         tag.put("diplomacy", diplomacyTag);
 
-        CompoundTag anchorsTag = new CompoundTag();
-        for (Map.Entry<Long, RootAnchorData> e : rootAnchors.entrySet()) {
-            RootAnchorData rad = e.getValue();
-            CompoundTag radTag = new CompoundTag();
-            radTag.put("new", new LongArrayTag(rad.newClaims.stream().mapToLong(Long::longValue).toArray()));
-            radTag.put("pre", new LongArrayTag(rad.preExisting.stream().mapToLong(Long::longValue).toArray()));
-            anchorsTag.put(String.valueOf(e.getKey()), radTag);
-        }
+        // The chunks are always in the root's dimension
+        ListTag anchorsTag = new ListTag();
+        rootAnchors.forEach((root, anchor) -> {
+            CompoundTag anchorTag = new CompoundTag();
+            anchorTag.putString("dimension", root.dimension().location().toString());
+            anchorTag.putLong("root", root.pos().asLong());
+            anchorTag.put("new", chunkArray(anchor.newClaims));
+            anchorTag.put("pre", chunkArray(anchor.preExisting));
+            anchorsTag.add(anchorTag);
+        });
         tag.put("rootAnchors", anchorsTag);
         return tag;
     }
 
-    private static TerritoryManager fromTag(CompoundTag tag) {
+    public static TerritoryManager fromTag(CompoundTag tag) {
         TerritoryManager tm = new TerritoryManager();
 
-        CompoundTag claimsTag = tag.getCompound("claims");
-        for (String key : claimsTag.getAllKeys()) {
+        for (Tag entry : tag.getList("claims", Tag.TAG_COMPOUND)) {
+            CompoundTag claimTag = (CompoundTag) entry;
             try {
-                long chunkKey = Long.parseLong(key);
-                tm.claims.put(chunkKey, deserializeClaim(claimsTag.getCompound(key)));
+                tm.claims.put(new ClaimPos(dimensionOf(claimTag), claimTag.getLong("chunk")),
+                        deserializeClaim(claimTag));
             } catch (Exception ex) {
-                CreRaces.LOGGER.warn("Skipping malformed claim '{}': {}", key, ex.getMessage());
+                CreRaces.LOGGER.warn("Skipping malformed claim {}: {}", claimTag, ex.getMessage());
             }
         }
 
@@ -459,22 +478,33 @@ public class TerritoryManager extends SavedData {
             }
         }
 
-        CompoundTag anchorsTag = tag.getCompound("rootAnchors");
-        for (String key : anchorsTag.getAllKeys()) {
+        for (Tag entry : tag.getList("rootAnchors", Tag.TAG_COMPOUND)) {
+            CompoundTag anchorTag = (CompoundTag) entry;
             try {
-                long rootKey = Long.parseLong(key);
-                CompoundTag radTag = anchorsTag.getCompound(key);
-                Set<Long> newChunks = new HashSet<>();
-                for (long k : radTag.getLongArray("new")) newChunks.add(k);
-                Set<Long> preChunks = new HashSet<>();
-                for (long k : radTag.getLongArray("pre")) preChunks.add(k);
-                tm.rootAnchors.put(rootKey, new RootAnchorData(newChunks, preChunks));
+                ResourceKey<Level> dimension = dimensionOf(anchorTag);
+                tm.rootAnchors.put(GlobalPos.of(dimension, BlockPos.of(anchorTag.getLong("root"))),
+                        new RootAnchorData(chunkSet(dimension, anchorTag.getLongArray("new")),
+                                chunkSet(dimension, anchorTag.getLongArray("pre"))));
             } catch (Exception ex) {
-                CreRaces.LOGGER.warn("Skipping malformed rootAnchor entry '{}': {}", key, ex.getMessage());
+                CreRaces.LOGGER.warn("Skipping malformed root anchor {}: {}", anchorTag, ex.getMessage());
             }
         }
 
         return tm;
+    }
+
+    private static ResourceKey<Level> dimensionOf(CompoundTag tag) {
+        return ResourceKey.create(Registries.DIMENSION, ResourceLocation.parse(tag.getString("dimension")));
+    }
+
+    private static LongArrayTag chunkArray(Set<ClaimPos> chunks) {
+        return new LongArrayTag(chunks.stream().mapToLong(ClaimPos::chunk).toArray());
+    }
+
+    private static Set<ClaimPos> chunkSet(ResourceKey<Level> dimension, long[] chunks) {
+        Set<ClaimPos> set = new HashSet<>();
+        for (long chunk : chunks) set.add(new ClaimPos(dimension, chunk));
+        return set;
     }
 
     private static CompoundTag serializeClaim(ClaimData c) {

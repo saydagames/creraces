@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.interact",
+    "target": "area",
+    "actions": [{ "type": "creraces:block_area", "actions": [{ "type": "creraces:interact_block" }] }]
+}

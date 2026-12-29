@@ -17,9 +17,8 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 /**
- * Calls the caster's own projectiles within "radius" back to them. "projectiles" (entity ids and
- * #tags) limits which; without it every owned projectile comes. Projectiles with their own recall
- * (harpy feathers) use it; any other is sent flying back towards the caster.
+ * Calls back the caster's projectiles within "radius", only the ones in "projectiles" if set. Harpy
+ * feathers have their own way to return, others just fly back.
  */
 @SuppressWarnings("null")
 public class RecallProjectilesAction implements ActionRegistry.RaceAction {
@@ -39,7 +38,8 @@ public class RecallProjectilesAction implements ActionRegistry.RaceAction {
         if (player.level().isClientSide()) {
             return true;
         }
-        AABB area = player.getBoundingBox().inflate(AreaSearch.clampRadius(radius.evaluate(player, target, slot, interactPos)));
+        AABB area = player.getBoundingBox()
+                .inflate(AreaSearch.clampRadius(radius.evaluate(player, target, slot, interactPos)));
         for (Projectile projectile : player.level().getEntitiesOfClass(Projectile.class, area,
                 p -> p.getOwner() == player && (projectiles.isEmpty() || projectiles.matches(p)))) {
             if (projectile instanceof RecallableProjectile recallable) {

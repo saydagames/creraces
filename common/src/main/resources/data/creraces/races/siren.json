@@ -9,20 +9,26 @@
     "creraces:name_texture": "creraces:textures/screens/siren_text.png",
     "creraces:resource_type": "mana",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": { "base": 1, "potential": 2 },
+        "crowd_control": 3,
+        "mobility": { "base": 2, "potential": 3 },
+        "utility": { "base": 1, "potential": 2 }
+    },
     "creraces:gstate": "female",
     "creraces:can_breathe_on_land": false,
     "creraces:allowed_food_types": ["seafood"],
     "creraces:negate_effects": ["minecraft:poison", "creraces:boiling"],
     "creraces:starting_abilities": [
+        "creraces:tidal_wave",
+        "creraces:drag_under",
         "creraces:siren_guise",
         "creraces:sirens_song",
-        "creraces:drag_under",
-        "creraces:unmask",
-        "creraces:tidal_wave"
+        "creraces:unmask"
     ],
     "creraces:customization": [
-        { "id": "guise_color", "type": "tint", "default": "#40B8B0" },
-        { "id": "true_color", "type": "tint", "default": "#4A3B6B" }
+        { "id": "guise_color", "type": "tint", "default": "#40B8B0" }
     ],
     "land_penalties": [
         {
@@ -56,10 +62,9 @@
             "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 1 }
         },
         {
-            "id": "siren_true_tail",
+            "id": "siren_true_body",
             "type": "creraces:addon",
-            "addon": "mermaid_tail",
-            "tint": "{true_color}",
+            "addon": "siren_body",
             "condition": { "type": "creraces:compare", "value": "state:siren_guise", "to": 0 }
         }
     ],
@@ -148,12 +153,5 @@
         }
     ],
     "creraces:wiki_page": "Siren",
-    "creraces:splash_x": 9,
-    "creraces:splash_y": -20,
-    "creraces:splash_w": 166,
-    "creraces:name_tex_x": 32,
-    "creraces:name_tex_y": -39,
-    "creraces:name_tex_w": 108,
-    "creraces:name_tex_h": 25,
     "creraces:bg_texture": "creraces:textures/screens/selection_water_bg.png"
 }

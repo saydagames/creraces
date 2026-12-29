@@ -11,7 +11,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: result of a chunk claim/unclaim request from the territory map. */
+/** S2C: the result of a claim on the territory map. */
 @SuppressWarnings("null")
 public class ClaimResponsePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "claim_response");

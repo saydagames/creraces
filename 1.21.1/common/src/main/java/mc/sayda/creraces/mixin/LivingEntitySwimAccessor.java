@@ -4,7 +4,7 @@ import net.minecraft.world.entity.LivingEntity;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.gen.Accessor;
 
-/** Lets BodyRenderer lend a body's swimming lean to its owner for one draw. */
+/** For swimming bodies in BodyRenderer. */
 @Mixin(LivingEntity.class)
 public interface LivingEntitySwimAccessor {
     @Accessor("swimAmount")

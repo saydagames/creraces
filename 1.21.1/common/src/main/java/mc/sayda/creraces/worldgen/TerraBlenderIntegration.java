@@ -6,7 +6,7 @@ import terrablender.api.Regions;
 
 public class TerraBlenderIntegration {
 
-    // Matches TerraBlender's default vanilla region weight, making veilwood as common as mangrove.
+    // Same as TerraBlender's default for vanilla, makes veilwood as common as mangrove
     private static final int VEILWOOD_REGION_WEIGHT = 10;
 
     public static void register() {

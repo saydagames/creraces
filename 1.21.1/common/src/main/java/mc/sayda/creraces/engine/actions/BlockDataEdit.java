@@ -22,9 +22,9 @@ import java.util.Map;
 import java.util.Optional;
 
 /**
- * The "data" and "state" keys shared by place_block and update_block. "data" is a list of
- * { "key": ..., "value": data value } (or "operation": "remove") written to the block entity's
- * saved data; "state" sets block state properties, e.g. { "facing": "north" }.
+ * "data" and "state" for place_block and update_block. "data" is a list of changes to the block
+ * entity, each with a "key" and a "value" or "operation": "remove". "state" has block state
+ * properties.
  */
 @SuppressWarnings("null")
 record BlockDataEdit(String key, @Nullable DataValue value) {
@@ -63,7 +63,7 @@ record BlockDataEdit(String key, @Nullable DataValue value) {
         return changes;
     }
 
-    /** Sets the named properties from their string form; unknown properties or values are skipped. */
+    /** Skips unknown properties and values. */
     @SuppressWarnings({ "unchecked", "rawtypes" })
     static BlockState withProperties(BlockState state, Map<String, String> changes) {
         for (Map.Entry<String, String> change : changes.entrySet()) {
@@ -79,10 +79,7 @@ record BlockDataEdit(String key, @Nullable DataValue value) {
         return state;
     }
 
-    /**
-     * Applies the edits to the block entity's saved data and reloads it if anything changed.
-     * Returns whether it changed, so the caller knows to send a block update.
-     */
+    /** Returns whether anything changed. */
     static boolean applyAll(List<BlockDataEdit> edits, BlockEntity blockEntity, Player player,
             @Nullable LivingEntity target, @Nullable AbilitySlot slot, @Nullable BlockPos interactPos) {
         HolderLookup.Provider registries = player.level().registryAccess();

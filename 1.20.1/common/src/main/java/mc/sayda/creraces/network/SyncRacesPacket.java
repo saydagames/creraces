@@ -12,13 +12,13 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** S2C: every race definition, as JSON, so the client can mirror the server's RaceRegistry. Sent in parts, see JsonDefinitions. */
+/** S2C: all races as JSON, in parts (see JsonDefinitions). */
 public class SyncRacesPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "sync_races");
 
     private final JsonDefinitions.Part part;
 
-    /** Every definition, as the server holds them; {@link #parts} is what goes on the wire. */
+    /** {@link #parts} is what gets sent. */
     public SyncRacesPacket(Map<ResourceLocation, String> definitions) {
         this.part = new JsonDefinitions.Part(definitions, true, true);
     }

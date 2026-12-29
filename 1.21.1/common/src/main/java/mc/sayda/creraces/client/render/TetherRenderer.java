@@ -20,30 +20,30 @@ import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Draws tethers: an undulating guardian-style beam from a caster to each entity they are linked to.
- * LevelRendererMixin calls {@link #render} right after entities, into the world's own buffers, so
- * terrain hides a tether the way it hides anything else.
+ * Draws tethers, a guardian-like beam from a caster to each linked entity. Called by
+ * LevelRendererMixin right after entities.
  */
 @SuppressWarnings("null")
 public final class TetherRenderer {
-    /** A tether that isn't refreshed for this long is dropped; the server resends each one every 20 ticks. */
+    /** The server resends tethers every 20 ticks. */
     private static final int TIMEOUT_TICKS = 50;
 
     private record Tether(ResourceLocation texture, float width, boolean effects, long refreshedAt) {
     }
 
-    /** Caster -> (target -> tether). */
+    /** By caster, then target. */
     private static final Map<UUID, Map<UUID, Tether>> ACTIVE_TETHERS = new ConcurrentHashMap<>();
 
     private TetherRenderer() {
     }
 
-    /** Forgets every tether, for when the player leaves the world. */
+    /** Called when leaving a world. */
     public static void clear() {
         ACTIVE_TETHERS.clear();
     }
 
-    public static void handleSync(UUID casterId, UUID targetId, boolean active, String texture, float width, boolean effects) {
+    public static void handleSync(UUID casterId, UUID targetId, boolean active, String texture, float width,
+            boolean effects) {
         if (active) {
             ClientLevel level = Minecraft.getInstance().level;
             long now = level != null ? level.getGameTime() : 0;
@@ -57,16 +57,13 @@ public final class TetherRenderer {
         }
     }
 
-    /**
-     * @param poseStack its pose is what entities are drawn with at this point of the frame
-     */
     public static void render(PoseStack poseStack, MultiBufferSource buffers, Camera camera, float partialTick,
             ClientLevel level) {
         if (ACTIVE_TETHERS.isEmpty()) {
             return;
         }
         long gameTime = level.getGameTime();
-        // A tether whose end never arrived, as when its caster left view range first, times out.
+        // The stop packet never came, the caster may have left view range
         ACTIVE_TETHERS.values().forEach(tethers -> tethers.values().removeIf(tether -> {
             long age = gameTime - tether.refreshedAt();
             return age < 0 || age > TIMEOUT_TICKS;
@@ -105,12 +102,11 @@ public final class TetherRenderer {
         float length = (float) direction.length() + 1.0F;
         direction = direction.normalize();
 
-        // Angles that turn local +Y onto the tether, as vanilla's guardian beam does.
+        // Same angles as in GuardianRenderer
         float pitch = (float) Math.acos(Mth.clamp((float) direction.y, -1.0F, 1.0F));
         float yaw = (float) Math.atan2(direction.z, direction.x);
 
-        // Guardian beam timing on an unwrapped clock: wrapping the tick count would make the spin jump,
-        // as its period is not a whole number of ticks. Doubles keep large game times precise.
+        // Not wrapped, or the spin would jump. A double stays precise at large game times
         double time = gameTime + (double) partialTick;
         float scroll = (float) (time * 0.5 % 1.0);
         float spin = (float) (time * 0.05 * -1.5 % (Math.PI * 2));
@@ -126,7 +122,7 @@ public final class TetherRenderer {
         PoseStack.Pose pose = poseStack.last();
         VertexConsumer consumer = buffers.getBuffer(RenderType.entityTranslucent(tether.texture()));
 
-        // Two crossing quads along the tether, the left half of the texture on each.
+        // Two crossing quads with the left half of the texture
         for (int quad = 0; quad < 2; quad++) {
             float angle = spin + quad * Mth.HALF_PI;
             float nearX = Mth.cos(angle + Mth.PI) * innerRadius;
@@ -139,7 +135,7 @@ public final class TetherRenderer {
             vertex(consumer, pose, farX, length, farZ, 0.0F, vEnd);
         }
 
-        // "effects": a spinning diamond at the target's end, flickering between the two right-hand frames.
+        // A flickering diamond at the target, from the right half
         if (tether.effects()) {
             float frame = gameTime % 2 == 0 ? 0.0F : 0.5F;
             float[] u = { 0.5F, 1.0F, 1.0F, 0.5F };
@@ -153,7 +149,8 @@ public final class TetherRenderer {
         poseStack.popPose();
     }
 
-    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z, float u, float v) {
+    private static void vertex(VertexConsumer consumer, PoseStack.Pose pose, float x, float y, float z, float u,
+            float v) {
         consumer.addVertex(pose, x, y, z)
                 .setColor(255, 255, 255, 255)
                 .setUv(u, v)

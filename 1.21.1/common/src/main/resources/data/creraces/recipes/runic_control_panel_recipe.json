@@ -1,0 +1,26 @@
+{
+  "type": "minecraft:crafting_shaped",
+  "category": "misc",
+  "pattern": [
+    "PRP",
+    "MGM"
+  ],
+  "key": {
+    "P": {
+      "item": "creraces:runic_pillar"
+    },
+    "R": {
+      "item": "creraces:rune_clear"
+    },
+    "M": {
+      "item": "minecraft:mossy_cobblestone"
+    },
+    "G": {
+      "item": "minecraft:gold_block"
+    }
+  },
+  "result": {
+    "id": "creraces:runic_control_panel",
+    "count": 1
+  }
+}

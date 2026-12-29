@@ -15,12 +15,12 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 
 /**
- * Moves an entity. "mode" picks the direction: "vector" (x, y, z as given), "look" (x along the
- * entity's view, plus y), "push" (away from the caster) or "pull" (towards the caster), the last
- * two scaled by "strength" and lifted by y. "operation" "add" (default) pushes, "set" replaces the motion.
+ * Moves an entity. "mode" is the direction: "vector" (x, y, z), "look" (x forward, z left, plus y),
+ * or "push" and "pull" (from or to the caster by "strength", plus y). "operation" is "add" or
+ * "set".
  */
 public class ApplyVelocityAction implements ActionRegistry.RaceAction {
-    /** Below this squared distance the push/pull direction is undefined, so no horizontal force is applied. */
+    /** Too close to push or pull (squared), only y is used. */
     private static final double MIN_DIRECTION_LENGTH_SQR = 1.0E-4D;
 
     private enum Mode { VECTOR, LOOK, PUSH, PULL }
@@ -30,16 +30,18 @@ public class ApplyVelocityAction implements ActionRegistry.RaceAction {
     private final ScalingValue y;
     private final ScalingValue z;
     private final ScalingValue strength;
+    private final boolean horizontal;
     private final boolean replace;
     private final EntitySelector entity;
 
     private ApplyVelocityAction(Mode mode, ScalingValue x, ScalingValue y, ScalingValue z, ScalingValue strength,
-            boolean replace, EntitySelector entity) {
+            boolean horizontal, boolean replace, EntitySelector entity) {
         this.mode = mode;
         this.x = x;
         this.y = y;
         this.z = z;
         this.strength = strength;
+        this.horizontal = horizontal;
         this.replace = replace;
         this.entity = entity;
     }
@@ -58,7 +60,11 @@ public class ApplyVelocityAction implements ActionRegistry.RaceAction {
 
         Vec3 velocity = switch (mode) {
             case VECTOR -> new Vec3(vx, vy, vz);
-            case LOOK -> Vec3.directionFromRotation(subject.getXRot(), subject.getYRot()).scale(vx).add(0, vy, 0);
+            case LOOK -> {
+                Vec3 forward = Vec3.directionFromRotation(horizontal ? 0 : subject.getXRot(), subject.getYRot());
+                Vec3 left = Vec3.directionFromRotation(0, subject.getYRot() - 90);
+                yield forward.scale(vx).add(left.scale(vz)).add(0, vy, 0);
+            }
             case PUSH -> direction(CastSource.self(player).position(), subject.position()).scale(s).add(0, vy, 0);
             case PULL -> direction(subject.position(), CastSource.self(player).position()).scale(s).add(0, vy, 0);
         };
@@ -84,7 +90,8 @@ public class ApplyVelocityAction implements ActionRegistry.RaceAction {
                 case "look" -> Mode.LOOK;
                 case "push" -> Mode.PUSH;
                 case "pull" -> Mode.PULL;
-                default -> throw new IllegalArgumentException("unknown mode '" + modeName + "' (vector, look, push, pull)");
+                default -> throw new IllegalArgumentException("unknown mode '" + modeName
+                        + "' (vector, look, push, pull)");
             };
             String operation = GsonHelper.getAsString(json, "operation", "add");
             if (!operation.equals("add") && !operation.equals("set")) {
@@ -95,6 +102,7 @@ public class ApplyVelocityAction implements ActionRegistry.RaceAction {
                     ScalingValue.fromJson(json, "y", 0.0),
                     ScalingValue.fromJson(json, "z", 0.0),
                     ScalingValue.fromJson(json, "strength", 1.0),
+                    GsonHelper.getAsBoolean(json, "horizontal", false),
                     operation.equals("set"),
                     EntitySelector.fromJson(json, EntitySelector.AUTO));
         });

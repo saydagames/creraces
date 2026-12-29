@@ -8,11 +8,7 @@ import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
-/**
- * Intercepts "Play Selected World" (WorldOpenFlows.loadLevel) before any world/integrated-server
- * loading begins, so a leftover CreRaces Classic world can be gated client-side with no thread
- * ever blocked, see LegacyWorldLoadGate for why that matters.
- */
+/** See LegacyWorldLoadGate. */
 @Mixin(WorldOpenFlows.class)
 public class WorldOpenFlowsMixin {
 

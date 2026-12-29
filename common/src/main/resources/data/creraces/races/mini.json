@@ -1,0 +1,44 @@
+{
+    "creraces:selectable": false,
+    "creraces:scale": { "base": 0.25, "reach": 1.8, "defense": 0.8 },
+    "creraces:icon": "minecraft:textures/item/feather.png",
+    "creraces:difficulty": 3,
+    "creraces:is_mini": true,
+    "creraces:immune_to_damage": ["minecraft:fall"],
+    "passive": [
+        {
+            "type": "creraces:food_multiplier",
+            "multiplier": 2,
+            "condition": {
+                "type": "creraces:not",
+                "condition": { "type": "creraces:dimension", "dimension": "creraces:fairy_realm" }
+            }
+        },
+        {
+            "id": "mini_health",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -8
+        }
+    ],
+    "sugar_rush": [
+        {
+            "type": "creraces:item_interaction",
+            "item": "minecraft:sugar",
+            "consume": true,
+            "actions": [
+                {
+                    "type": "creraces:apply_effect",
+                    "effect": "creraces:sugar_rush",
+                    "duration": 12000
+                },
+                {
+                    "type": "creraces:play_sound",
+                    "sound": "minecraft:entity.generic.eat",
+                    "volume": 1,
+                    "pitch": 1
+                }
+            ]
+        }
+    ]
+}

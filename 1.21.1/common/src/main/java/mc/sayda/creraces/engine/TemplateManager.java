@@ -15,15 +15,14 @@ import java.util.HashMap;
 import java.util.Map;
 
 /**
- * Loads action templates from data/&lt;namespace&gt;/templates/*.json: reusable action lists that
- * the template action runs with its own arguments. Each file is { "actions": [...] }. Any string in
- * it may hold "$(name)" placeholders; a string that is exactly "$(name)" takes the argument's JSON
- * value whatever its type, so numbers and objects can be passed too.
+ * Loads action templates from data/&lt;namespace&gt;/templates, lists of actions that the template
+ * action runs with arguments. "$(name)" in a string is replaced by an argument. A string that is
+ * only "$(name)" becomes the argument's JSON value, so it can also be a number or object.
  */
 public class TemplateManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "templates";
     private static final Map<ResourceLocation, JsonObject> TEMPLATES = new HashMap<>();
-    /** Bumped on every reload, so template actions know to re-read their template. */
+    /** Goes up on reload, for template actions to update. */
     private static int generation;
 
     @Nullable
@@ -39,8 +38,7 @@ public class TemplateManager extends SimplePreparableReloadListener<Map<Resource
     @Nonnull
     protected Map<ResourceLocation, JsonElement> prepare(@Nonnull ResourceManager resourceManager,
             @Nonnull ProfilerFiller profiler) {
-        Map<ResourceLocation, JsonElement> files = GsonHelper.getJsonFiles(resourceManager, FOLDER);
-        return files != null ? files : new HashMap<>();
+        return GsonHelper.getJsonFiles(resourceManager, FOLDER);
     }
 
     @Override

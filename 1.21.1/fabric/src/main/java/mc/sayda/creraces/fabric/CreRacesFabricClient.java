@@ -8,23 +8,26 @@ import mc.sayda.creraces.client.particle.PoisonEmitterParticle;
 import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
+import mc.sayda.creraces.client.render.LargeChunkMesh;
 import mc.sayda.creraces.registry.ModFluids;
 import mc.sayda.creraces.registry.ModParticles;
 import mc.sayda.creraces.worldgen.VeilwoodBiomeInjector;
 import net.fabricmc.api.ClientModInitializer;
+import net.fabricmc.fabric.api.client.model.loading.v1.ModelLoadingPlugin;
 import net.fabricmc.fabric.api.client.particle.v1.ParticleFactoryRegistry;
 import net.fabricmc.fabric.api.client.render.fluid.v1.FluidRenderHandlerRegistry;
 import net.fabricmc.fabric.api.client.render.fluid.v1.SimpleFluidRenderHandler;
+import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.resources.ResourceLocation;
 
 public class CreRacesFabricClient implements ClientModInitializer {
 
     @Override
     public void onInitializeClient() {
-        // Safe to call here: Fabric runs every "main" entrypoint (including TerraBlender's, which
-        // loads TerraBlender.CONFIG) to completion before any "client" entrypoint starts.
+        // After TerraBlender has loaded its config, see CreRacesFabric
         VeilwoodBiomeInjector.init();
         registerParticleProviders();
+        registerLargeBlockModels();
 
         FluidRenderHandlerRegistry.INSTANCE.register(
                 ModFluids.FAIRY_SOURCE.get(),
@@ -41,11 +44,20 @@ public class CreRacesFabricClient implements ClientModInitializer {
                         ResourceLocation.fromNamespaceAndPath("creraces", "block/eterveil_still"),
                         ResourceLocation.fromNamespaceAndPath("creraces", "block/eterveil_flow")));
 
-        // The fluids' translucent layer and the Spirit Compass predicate are registered in CreRacesClient
+        // Also for the fluids' render layer and item model predicates
         CreRacesClient.init();
     }
 
-    // Registered with Fabric directly: Architectury 13's ParticleProviderRegistry is an empty stub.
+    /** Placeholders of large blocks draw their part of it, see LargeChunkMesh. */
+    private static void registerLargeBlockModels() {
+        ModelLoadingPlugin.register(plugin -> plugin.modifyModelAfterBake().register((model, context) -> {
+            ModelResourceLocation id = context.topLevelId();
+            return model != null && id != null && LargeChunkMesh.isPlaceholderModel(id.id())
+                    ? new LargeBlockModel(model) : model;
+        }));
+    }
+
+    // ParticleProviderRegistry does nothing in Architectury 13.
     private static void registerParticleProviders() {
         ParticleFactoryRegistry particles = ParticleFactoryRegistry.getInstance();
         particles.register(ModParticles.MARKER.get(), MarkerParticle.Provider::new);

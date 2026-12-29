@@ -13,8 +13,8 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * The caster moves into the target, one of their own bodies, which takes their place: they trade
- * positions, health and the states the body carries. Fails on anything but the caster's own body.
+ * Switches places with the target, one of the caster's bodies, along with health, states and
+ * customizations. Fails for anything else.
  */
 public class SwapBodyAction implements ActionRegistry.RaceAction {
     @Override

@@ -8,16 +8,25 @@ import mc.sayda.creraces.client.particle.PoisonEmitterParticle;
 import mc.sayda.creraces.client.particle.SpriteParticle;
 import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
+import mc.sayda.creraces.client.render.LargeChunkMesh;
 import mc.sayda.creraces.registry.ModParticles;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
-// Registered with NeoForge directly: Architectury 13's ParticleProviderRegistry is an empty stub.
 @EventBusSubscriber(modid = CreRaces.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class CreRacesNeoForgeClient {
 
+    /** Placeholders of large blocks draw their part of it, see LargeChunkMesh. */
+    @SubscribeEvent
+    public static void onModifyBakingResult(ModelEvent.ModifyBakingResult event) {
+        event.getModels().replaceAll((id, model) ->
+                LargeChunkMesh.isPlaceholderModel(id.id()) ? new LargeBlockModel(model) : model);
+    }
+
+    // ParticleProviderRegistry does nothing in Architectury 13
     @SubscribeEvent
     public static void onRegisterParticleProviders(RegisterParticleProvidersEvent event) {
         event.registerSpriteSet(ModParticles.MARKER.get(), MarkerParticle.Provider::new);

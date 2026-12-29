@@ -7,7 +7,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
 
-/** Damages every half second, credited to the source; each amplifier level adds the configured scaling. */
+/** Damages every half second. The amplifier adds to the config's scaling. */
 public class RatVenomEffect extends MobEffect implements SourceTrackedEffect {
     private static final float BASE_DAMAGE = 0.2f;
 

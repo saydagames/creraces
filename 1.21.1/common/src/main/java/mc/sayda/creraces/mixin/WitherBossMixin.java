@@ -11,19 +11,18 @@ import org.spongepowered.asm.mixin.injection.At;
 
 import java.util.function.Predicate;
 
-// The Wither doesn't target undead players, like undead mobs. Its hurt() check is left alone so they
-// can still damage it.
+// The Wither ignores undead players. They can still damage it, unlike undead mobs
 @Mixin(WitherBoss.class)
 public abstract class WitherBossMixin {
 
-    // Builds TARGETING_CONDITIONS, used to pick head targets.
+    // TARGETING_CONDITIONS, for the side heads
     @ModifyExpressionValue(method = "<clinit>", at = @At(value = "FIELD", opcode = Opcodes.GETSTATIC,
             target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;LIVING_ENTITY_SELECTOR:Ljava/util/function/Predicate;"))
     private static Predicate<LivingEntity> creraces$skipStandInFriends(Predicate<LivingEntity> selector) {
         return StandInEntityTypes.excluding(selector, EntityTypeTags.WITHER_FRIENDS);
     }
 
-    // The main target goal.
+    // The main target
     @ModifyExpressionValue(method = "registerGoals", at = @At(value = "FIELD", opcode = Opcodes.GETSTATIC,
             target = "Lnet/minecraft/world/entity/boss/wither/WitherBoss;LIVING_ENTITY_SELECTOR:Ljava/util/function/Predicate;"))
     private Predicate<LivingEntity> creraces$skipStandInFriendsInGoal(Predicate<LivingEntity> selector) {

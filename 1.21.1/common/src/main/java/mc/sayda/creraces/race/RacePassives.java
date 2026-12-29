@@ -9,16 +9,12 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/**
- * A player's passives as they are right now: their race's own, with whatever their
- * creraces:passives traits grant at the moment laid on top. Read passives through here rather
- * than from the race, so a granted passive works everywhere a race-wide one does.
- */
+/** The passives of a player's race and of their creraces:passives traits. Use this and not the race's own. */
 public final class RacePassives {
     private RacePassives() {
     }
 
-    /** The player's passives, or Race.Passives.DEFAULT when they have no race. */
+    /** Race.Passives.DEFAULT without a race. */
     public static Race.Passives of(Player player) {
         IPlayerVariables vars = DataUtils.getVariables(player).orElse(null);
         if (vars == null) {

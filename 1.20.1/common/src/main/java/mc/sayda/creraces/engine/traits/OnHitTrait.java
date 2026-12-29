@@ -10,7 +10,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/** Runs when the player hurts an entity ("targets" filters it, enemies by default), with event:damage. */
+/** Runs when the player hurts an entity, by default only enemies. */
 public class OnHitTrait extends EventTrait {
     OnHitTrait(JsonObject json) {
         super(json, Set.of("enemies"));

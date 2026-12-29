@@ -8,7 +8,7 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** An ability, loaded from data/creraces/abilities/. */
+/** An ability, loaded from data/<namespace>/abilities/. */
 public class Ability {
     private final ResourceLocation id;
     private final Component name;

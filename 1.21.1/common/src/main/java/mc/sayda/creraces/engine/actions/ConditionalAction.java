@@ -14,7 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/** Runs if_true or if_false depending on a condition; fails if the chosen branch fails. */
+/** Runs if_true or if_false, and fails if that branch does. */
 public class ConditionalAction implements ActionRegistry.RaceAction {
 
     public static final ResourceLocation ID = CreRaces.id("conditional");
@@ -43,7 +43,7 @@ public class ConditionalAction implements ActionRegistry.RaceAction {
         ActionRegistry.register(ID, json -> {
             JsonElement conditionJson = json.get("condition");
             if (conditionJson == null) {
-                CreRaces.LOGGER.error("ConditionalAction missing 'condition' - the action will do nothing.");
+                CreRaces.LOGGER.error("A conditional action has no \"condition\", so it will do nothing");
                 return (player, target, slot, interactPos) -> true;
             }
             return new ConditionalAction(ConditionRegistry.fromJson(conditionJson.getAsJsonObject()),

@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: opens the ClanManagementScreen on the client. */
+/** S2C: opens the clan screen. */
 public class OpenClanManagePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "open_clan_manage");
 

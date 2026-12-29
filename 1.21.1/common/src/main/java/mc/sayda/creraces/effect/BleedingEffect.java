@@ -8,7 +8,7 @@ import net.minecraft.world.entity.LivingEntity;
 
 import javax.annotation.Nonnull;
 
-/** Stacking bleed: damages once a second, scaled by the source's Ability Power and by the amplifier. */
+/** Damages every second. Scales with the source's Ability Power and the amplifier. */
 public class BleedingEffect extends MobEffect implements SourceTrackedEffect {
     private static final float BASE_DAMAGE = 0.5f;
 

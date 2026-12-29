@@ -3,8 +3,8 @@ package mc.sayda.creraces.effect;
 import net.minecraft.world.effect.MobEffectCategory;
 
 /**
- * Applied by the fairy sub-race JSONs after too long in a biome of the wrong temperature. FlightTrait
- * refuses flight while it is active; standing in fairy source clears it.
+ * Given to fairies that stay too long in a biome of the wrong temperature. Blocks flight through
+ * blocked_by_effects and is cured by fairy source.
  */
 public class BrokenWingsEffect extends SimpleEffect {
     public BrokenWingsEffect() {

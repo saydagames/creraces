@@ -1,0 +1,9 @@
+{
+  "parent": "minecraft:block/slab",
+  "textures": {
+    "bottom": "creraces:block/runic_altar_bot",
+    "top": "creraces:block/runic_stepping_stone",
+    "side": "creraces:block/runic_stepping_stone",
+    "particle": "creraces:block/runic_altar_bot"
+  }
+}

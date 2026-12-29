@@ -11,7 +11,6 @@ import net.minecraft.world.level.material.FlowingFluid;
 import net.minecraft.world.level.material.Fluid;
 import net.minecraft.world.level.material.FluidState;
 
-/** Eterveil, a mystical spring liquid. */
 public abstract class EterveilFluid extends WaterlikeFluid {
 
     @Override

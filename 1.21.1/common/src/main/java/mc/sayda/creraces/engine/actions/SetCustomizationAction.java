@@ -7,16 +7,21 @@ import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.DataValue;
 import mc.sayda.creraces.engine.EntitySelector;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RaceIncidents;
+import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
+import java.util.Objects;
 
 /**
- * Stores "value" (a data value: a literal, a scaling value or something read off an entity) as the
- * player's "customization". "operation": "remove" clears it instead.
+ * Sets a "customization" of the player to "value", or removes it. Updates addons and stats if it's
+ * one of the race's own.
  */
 public class SetCustomizationAction implements ActionRegistry.RaceAction {
     private final String key;
@@ -40,11 +45,24 @@ public class SetCustomizationAction implements ActionRegistry.RaceAction {
         if (value != null && resolved == null) {
             return false;
         }
+        String newValue = resolved != null ? String.valueOf(resolved) : null;
         DataUtils.getVariables(subject).ifPresent(vars -> {
-            vars.setCustomization(key, resolved != null ? String.valueOf(resolved) : null);
+            // Some races run this every second
+            if (Objects.equals(vars.getCustomizations().get(key), newValue)) {
+                return;
+            }
+            vars.setCustomization(key, newValue);
+            if (subject instanceof ServerPlayer serverPlayer && definesKey(RaceRegistry.get(vars.getRace()))) {
+                RaceIncidents.applyCustomizationChange(serverPlayer);
+            }
             BoundaryHandler.resyncVariables(subject, subject);
         });
         return true;
+    }
+
+    /** Others don't affect addons or stats. */
+    private boolean definesKey(@Nullable Race race) {
+        return race != null && race.customization().stream().anyMatch(cust -> cust.id().equals(key));
     }
 
     public static void register() {
@@ -53,7 +71,8 @@ public class SetCustomizationAction implements ActionRegistry.RaceAction {
             if (!operation.equals("set") && !operation.equals("remove")) {
                 throw new IllegalArgumentException("unknown operation '" + operation + "' (set, remove)");
             }
-            DataValue value = operation.equals("set") ? DataValue.fromJson(json, "value", DataValue.DataType.STRING) : null;
+            DataValue value = operation.equals("set") ? DataValue.fromJson(json, "value", DataValue.DataType.STRING)
+                    : null;
             if (operation.equals("set") && value == null) {
                 throw new IllegalArgumentException("needs a \"value\"");
             }

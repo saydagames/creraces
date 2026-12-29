@@ -1,0 +1,29 @@
+{
+    "name": "spellcraft.creraces.area.beam",
+    "preview": "beam",
+    "size": { "default": 12, "step": 2, "min": 4, "max": 48 },
+    "origin_height": 1.5,
+    "placement": ["relative"],
+    "geometry": { "position": "$(origin)", "shape": "line", "radius": "$(size)", "width": 0.5, "pierce_blocks": false },
+    "actions": [
+        {
+            "type": "creraces:beam",
+            "position": "$(origin)",
+            "range": "$(size)",
+            "radius": 0.25,
+            "color": "#CCFFF4D6",
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "line",
+        "length": "$(size)",
+        "spacing": 0.3,
+        "pierce_blocks": false
+    }
+}

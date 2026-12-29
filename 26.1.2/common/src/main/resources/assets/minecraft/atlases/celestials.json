@@ -1,0 +1,68 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:unstitch",
+      "resource": "creraces:environment/moon_phases",
+      "divisor_x": 4,
+      "divisor_y": 2,
+      "regions": [
+        {
+          "sprite": "creraces:spirit_moon/full_moon",
+          "x": 0,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/waning_gibbous",
+          "x": 1,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/third_quarter",
+          "x": 2,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/waning_crescent",
+          "x": 3,
+          "y": 0,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/new_moon",
+          "x": 0,
+          "y": 1,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/waxing_crescent",
+          "x": 1,
+          "y": 1,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/first_quarter",
+          "x": 2,
+          "y": 1,
+          "width": 1,
+          "height": 1
+        },
+        {
+          "sprite": "creraces:spirit_moon/waxing_gibbous",
+          "x": 3,
+          "y": 1,
+          "width": 1,
+          "height": 1
+        }
+      ]
+    }
+  ]
+}

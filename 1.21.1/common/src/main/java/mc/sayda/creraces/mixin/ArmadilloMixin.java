@@ -14,7 +14,7 @@ import org.spongepowered.asm.mixin.injection.At;
 @Mixin(Armadillo.class)
 public abstract class ArmadilloMixin {
 
-    // Armadillos curl up near undead players like they do near undead mobs.
+    // Armadillos also curl up for undead players
     @WrapOperation(method = "isScaredBy", at = @At(value = "INVOKE",
             target = "Lnet/minecraft/world/entity/EntityType;is(Lnet/minecraft/tags/TagKey;)Z"))
     private boolean creraces$checkStandInTypes(EntityType<?> type, TagKey<EntityType<?>> tag,

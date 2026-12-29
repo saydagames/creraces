@@ -1,8 +1,6 @@
 package mc.sayda.creraces.util;
 
-/**
- * Prevents infinite recursion when traits trigger damage.
- */
+/** Active while traits, projectiles and effects deal damage, to keep that from triggering traits again. */
 public class DamageGuard {
     private static final ThreadLocal<Boolean> PROCESSING = ThreadLocal.withInitial(() -> false);
 

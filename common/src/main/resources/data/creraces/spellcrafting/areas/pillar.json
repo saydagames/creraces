@@ -1,0 +1,29 @@
+{
+    "name": "spellcraft.creraces.area.pillar",
+    "preview": "pillar",
+    "size": { "default": 3, "step": 1, "min": 1, "max": 16 },
+    "origin_height": 0,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": "$(origin)", "shape": "pillar", "radius": "$(size)", "width": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "pillar",
+            "radius": "$(size)",
+            "width": 1,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "helix",
+        "radius": 0.5,
+        "height": "$(size)",
+        "spacing": 0.15
+    }
+}

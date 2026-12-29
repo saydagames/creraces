@@ -1,0 +1,6 @@
+{
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": [{ "item": "creraces:chalk_white" }, { "item": "minecraft:black_dye" }],
+    "result": { "item": "creraces:chalk_black", "count": 1 }
+}

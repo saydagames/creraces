@@ -1,0 +1,29 @@
+{
+  "type": "creraces:runic_altar_shaped",
+  "pattern": [
+    "CDC",
+    "D D",
+    "HRO"
+  ],
+  "key": {
+    "C": {
+      "item": "minecraft:cobblestone"
+    },
+    "D": {
+      "tag": "creraces:soil"
+    },
+    "H": {
+      "item": "minecraft:charcoal"
+    },
+    "O": {
+      "item": "minecraft:coal"
+    },
+    "R": {
+      "item": "creraces:rune_clear"
+    }
+  },
+  "result": {
+    "id": "creraces:rune_earth",
+    "count": 1
+  }
+}

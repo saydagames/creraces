@@ -1,0 +1,19 @@
+{
+    "name": "spellcraft.creraces.function.summon",
+    "registry": "entities",
+    "strength": { "default": 1, "step": 1, "min": 1, "max": 4 },
+    "timed": true,
+    "can_last_forever": true,
+    "target": "area",
+    "actions": [
+        {
+            "type": "creraces:summon_entity",
+            "entity_type": "$(entry)",
+            "count": "$(strength)",
+            "lifetime": "$(duration_ticks)",
+            "spread": 1.5,
+            "tame": true,
+            "persistent": true
+        }
+    ]
+}

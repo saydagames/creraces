@@ -14,10 +14,10 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A HUD bar, declared in a race's or ability's "creraces:overlay_bars" list:
- * <pre>{ "source": "state:&lt;id&gt;" | "cooldown:&lt;id&gt;" | "resource:&lt;name&gt;", "max": 100,
- *   "color": "#FF4500", "name": "Fury Stacks" }</pre>
- * "name" may be a translation key. The bar is hidden while its value is 0.
+ * A HUD bar, declared in a race's, ability's or item power's "creraces:overlay_bars" list:
+ * <pre>{ "source": "state:&lt;id&gt;" | "cooldown:&lt;id&gt;" | "resource:&lt;name&gt;", "max":
+ * 100, "color": "#FF4500", "name": "Fury Stacks" }</pre> "name" may be a translation key. Hidden at
+ * 0.
  */
 @SuppressWarnings("null")
 public record OverlayBar(Kind kind, @Nullable ResourceLocation id, @Nullable Resources.Resource resource, int max,
@@ -35,7 +35,7 @@ public record OverlayBar(Kind kind, @Nullable ResourceLocation id, @Nullable Res
         };
     }
 
-    /** Reads the "creraces:overlay_bars" list; a broken entry is reported and left out. */
+    /** Reads the "creraces:overlay_bars" list, skipping broken entries. */
     public static List<OverlayBar> listFromJson(JsonObject json) {
         List<OverlayBar> bars = new ArrayList<>();
         if (!json.has("creraces:overlay_bars")) {
@@ -61,7 +61,8 @@ public record OverlayBar(Kind kind, @Nullable ResourceLocation id, @Nullable Res
         String name = GsonHelper.getAsString(json, "name", rest);
         return switch (prefix) {
             case "state", "cooldown" -> {
-                ResourceLocation id = ResourceLocation.tryParse(rest.contains(":") ? rest : CreRaces.MODID + ":" + rest);
+                ResourceLocation id = ResourceLocation.tryParse(rest.contains(":") ? rest
+                        : CreRaces.MODID + ":" + rest);
                 if (id == null) {
                     throw new IllegalArgumentException("malformed id in source '" + source + "'");
                 }

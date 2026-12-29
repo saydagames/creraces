@@ -1,0 +1,11 @@
+{
+    "parent": "minecraft:item/generated",
+    "textures": {
+        "layer0": "creraces:item/glyph_empty"
+    },
+    "overrides": [
+        { "predicate": { "creraces:area": 1 }, "model": "creraces:item/glyph_area" },
+        { "predicate": { "creraces:function": 1 }, "model": "creraces:item/glyph_function" },
+        { "predicate": { "creraces:function/effect": 1 }, "model": "creraces:item/glyph_effect" }
+    ]
+}

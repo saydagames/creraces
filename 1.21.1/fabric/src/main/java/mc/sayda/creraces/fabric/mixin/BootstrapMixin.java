@@ -11,8 +11,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public class BootstrapMixin {
     @Inject(method = "bootStrap", at = @At("RETURN"))
     private static void creraces$bootStrap(CallbackInfo ci) {
-        // Register attributes as soon as vanilla bootstrap finishes, before any Player is created.
-        // CreRaces.init() calls this too; init() ignores the repeat.
+        // Before the player's default attributes are created. Calling it again in CreRaces.init() does nothing
         ModAttributes.init();
     }
 }

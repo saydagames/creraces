@@ -4,10 +4,7 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import mc.sayda.creraces.engine.ScalingValue;
 
-
-/**
- * Per-race scale values, one for each Pehkui ScaleType the mod drives.
- */
+/** Values for Pehkui's scale types. */
 public class RaceScale {
     private final ScalingValue base;
     private final ScalingValue width;
@@ -108,8 +105,7 @@ public class RaceScale {
         }
 
         JsonObject obj = json.getAsJsonObject();
-        // BASE already multiplies every other Pehkui scale, so the sub-scales default to 1.0
-        // rather than inheriting base, which would apply it twice.
+        // These are 1.0 and not base, since Pehkui already multiplies them by BASE
         return new RaceScale(
                 ScalingValue.fromJson(obj, "base", 1.0),
                 ScalingValue.fromJson(obj, "width", 1.0),

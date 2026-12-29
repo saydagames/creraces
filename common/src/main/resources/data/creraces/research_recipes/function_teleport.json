@@ -1,0 +1,10 @@
+{
+  "function": "creraces:teleport",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "void" },
+    { "q":  1, "r":  0, "essence": "arcane" },
+    { "q":  2, "r":  0, "essence": "time" },
+    { "q":  3, "r":  0, "essence": "arcane" },
+    { "q":  4, "r":  0, "essence": "void" }
+  ]
+}

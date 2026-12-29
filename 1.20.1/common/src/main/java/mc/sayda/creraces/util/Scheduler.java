@@ -16,14 +16,11 @@ public class Scheduler {
         PENDING.add(new DelayedTask(ticks, task));
     }
 
-    /**
-     * Must be called on the server thread only. TASKS is not thread-safe;
-     * tasks are submitted via PENDING (a concurrent queue) and drained here.
-     */
+    /** Only on the server thread. delay() can be called from any thread, so new tasks go to PENDING first. */
     public static void tick() {
-        DelayedTask p;
-        while ((p = PENDING.poll()) != null) {
-            TASKS.add(p);
+        DelayedTask pending;
+        while ((pending = PENDING.poll()) != null) {
+            TASKS.add(pending);
         }
 
         Iterator<DelayedTask> iterator = TASKS.iterator();
@@ -51,10 +48,7 @@ public class Scheduler {
         }
     }
 
-    /**
-     * Clears all pending and active tasks. Must be called on server shutdown
-     * to prevent stale tasks from executing in a new singleplayer session.
-     */
+    /** Called when the server stops, to not run old tasks in another world. */
     public static void clear() {
         TASKS.clear();
         PENDING.clear();

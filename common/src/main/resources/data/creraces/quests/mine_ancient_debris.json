@@ -5,7 +5,7 @@
   "duration_days": 7,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:ancient_debris",
+    "target": "#c:ores/netherite_scrap",
     "count": 6
   }
 }

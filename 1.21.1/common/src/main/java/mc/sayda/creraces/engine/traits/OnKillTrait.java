@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/** Runs when the player kills an entity ("targets" filters it, enemies by default), with the victim as the target. */
+/** Runs when the player kills an entity, by default only enemies. */
 public class OnKillTrait extends EventTrait {
     OnKillTrait(JsonObject json) {
         super(json, Set.of("enemies"));

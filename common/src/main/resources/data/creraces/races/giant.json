@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.giant.name",
+    "creraces:state": "unfinished",
     "creraces:index": 11,
     "creraces:scale": { "base": 2 },
     "creraces:description": "race.creraces.giant.description",
@@ -7,7 +8,15 @@
     "creraces:splash": "creraces:textures/screens/giant_splash.png",
     "creraces:resource_type": "grit",
     "creraces:difficulty": 3,
+    "creraces:skill_wheel": {
+        "damage": 3,
+        "toughness": 3,
+        "crowd_control": 2,
+        "mobility": 1,
+        "utility": 1
+    },
     "creraces:immune_to_knockback": true,
+    "creraces:is_large": true,
     "creraces:negate_effects": ["minecraft:levitation", "minecraft:slowness"],
     "giant_attributes": [
         {
@@ -37,16 +46,8 @@
             ]
         }
     ],
-    "creraces:starting_abilities": ["creraces:unstoppable_force", "creraces:tectonic_smash"],
+    "creraces:starting_abilities": ["creraces:unstoppable_force", "creraces:tectonic_smash", "creraces:large_build", "creraces:large_mine"],
     "creraces:portrait": "creraces:textures/screens/giant_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/giant_text.png",
-    "creraces:wiki_page": "Giant",
-    "creraces:splash_x": -14,
-    "creraces:splash_y": -43,
-    "creraces:splash_w": 180,
-    "creraces:splash_h": 235,
-    "creraces:name_tex_x": 51,
-    "creraces:name_tex_y": -38,
-    "creraces:name_tex_w": 69,
-    "creraces:name_tex_h": 24
+    "creraces:wiki_page": "Giant"
 }

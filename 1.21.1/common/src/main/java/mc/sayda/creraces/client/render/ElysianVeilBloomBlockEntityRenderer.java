@@ -14,7 +14,7 @@ public class ElysianVeilBloomBlockEntityRenderer implements BlockEntityRenderer<
     @Override
     public void render(ElysianVeilBloomBlockEntity entity, float partialTick, PoseStack stack,
             MultiBufferSource bufferSource, int packedLight, int packedOverlay) {
-        // The flower glows in both states; only the open bloom emits light (see its block's lightLevel).
+        // Glows in both states, but only the open bloom gives off light
         VeilMushroomBlockEntityRenderer.renderStaticModel(entity, stack, bufferSource, LightTexture.FULL_BRIGHT);
     }
 }

@@ -13,18 +13,25 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 
 /**
- * The yes/no switches the flag condition reads and set_flag writes. Players keep them in their race
- * data; any other living entity carries them as a "creraces:&lt;flag&gt;" tag, the tag the spirit
- * handlers already look for on spirit mobs.
+ * Flags for the flag condition and set_flag. Players have them in their race data, other entities
+ * as a "creraces:&lt;flag&gt;" tag.
  */
 public enum EntityFlag {
     IN_SPIRIT_REALM("in_spirit_realm"),
     MINI_BUILD("mini_build"),
-    /** Also true for every spirit race, whatever the flag itself says. */
+    /** Show mini blocks with full size textures. */
+    MINI_BUILD_FULL_SCALE("mini_build_full_scale"),
+    /** Place large blocks (see LargeBuild). */
+    LARGE_BUILD("large_build"),
+    /** Mine 2×2×2 blocks at once (see LargeMining). */
+    LARGE_MINE("large_mine"),
+    /** Always true for spirit races. */
     SPIRIT("spirit"),
-    /** Also true for every tiny race and tiny grant, whatever the flag itself says. */
-    TINY("tiny"),
-    /** Read-only here: morphing goes through the morph action. */
+    /** Also true for mini races, and at Mini size (see RaceUtils.isMini). */
+    MINI("mini"),
+    /** Also true for large races, and at Large size (see RaceUtils.isLarge). */
+    LARGE("large"),
+    /** Read-only, use the morph action to change it. */
     MORPHED("morphed");
 
     private final String id;
@@ -48,13 +55,16 @@ public enum EntityFlag {
         if (this == SPIRIT) {
             return RaceUtils.isSpirit(player);
         }
-        if (this == TINY) {
-            return RaceUtils.isTiny(player);
+        if (this == MINI) {
+            return RaceUtils.isMini(player);
+        }
+        if (this == LARGE) {
+            return RaceUtils.isLarge(player);
         }
         return DataUtils.getVariables(player).map(this::read).orElse(false);
     }
 
-    /** Sets the flag and syncs it. Mini build stays off in the dimensions the config blacklists. */
+    /** Mini build can't be turned on in blacklisted dimensions. */
     public void set(LivingEntity entity, boolean value) {
         if (!(entity instanceof Player player)) {
             if (value) {
@@ -79,13 +89,17 @@ public enum EntityFlag {
             }
             switch (this) {
                 case MINI_BUILD -> vars.setMiniBuild(next);
+                case MINI_BUILD_FULL_SCALE -> vars.setMiniBuildFullScale(next);
+                case LARGE_BUILD -> vars.setLargeBuild(next);
+                case LARGE_MINE -> vars.setLargeMine(next);
                 case SPIRIT -> vars.setSpirit(next);
-                case TINY -> vars.setTiny(next);
+                case MINI -> vars.setMini(next);
+                case LARGE -> vars.setLarge(next);
                 default -> {
                     return;
                 }
             }
-            // Other players render mini builds, spirits and tiny players differently, so they need it too.
+            // Changes how other players see this one, and the client needs it for large blocks
             BoundaryHandler.resyncForAllTrackers(player);
             BoundaryHandler.resyncVariables(player, player);
         });
@@ -98,8 +112,12 @@ public enum EntityFlag {
     private boolean read(IPlayerVariables vars) {
         return switch (this) {
             case MINI_BUILD -> vars.isMiniBuild();
+            case MINI_BUILD_FULL_SCALE -> vars.isMiniBuildFullScale();
+            case LARGE_BUILD -> vars.isLargeBuild();
+            case LARGE_MINE -> vars.isLargeMine();
             case SPIRIT -> vars.isSpirit();
-            case TINY -> vars.isTiny();
+            case MINI -> vars.isMini();
+            case LARGE -> vars.isLarge();
             case IN_SPIRIT_REALM -> vars.isInSpiritRealm();
             case MORPHED -> vars.isMorphed();
         };
@@ -119,6 +137,17 @@ public enum EntityFlag {
         StringBuilder ids = new StringBuilder();
         for (EntityFlag flag : values()) {
             ids.append(ids.isEmpty() ? "" : ", ").append(flag.id);
+        }
+        return ids.toString();
+    }
+
+    /** For set_flag's error message. */
+    public static String writableIds() {
+        StringBuilder ids = new StringBuilder();
+        for (EntityFlag flag : values()) {
+            if (flag.isWritable()) {
+                ids.append(ids.isEmpty() ? "" : ", ").append(flag.id);
+            }
         }
         return ids.toString();
     }

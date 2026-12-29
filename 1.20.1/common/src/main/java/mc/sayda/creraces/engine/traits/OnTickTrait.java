@@ -14,10 +14,7 @@ import net.minecraft.world.entity.player.Player;
 import javax.annotation.Nullable;
 import java.util.List;
 
-/**
- * Runs "actions" every "interval" ticks while "condition" holds. "on_fail" runs once each time the
- * condition stops holding.
- */
+/** Runs "actions" every "interval" ticks while "condition" holds, and "on_fail" once when it stops. */
 public class OnTickTrait extends PeriodicTrait {
     private final ResourceLocation failStateId;
     private final List<ActionRegistry.RaceAction> actions;

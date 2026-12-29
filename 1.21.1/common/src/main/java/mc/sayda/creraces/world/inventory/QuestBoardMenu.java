@@ -17,9 +17,8 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A slot-less picker UI for the Quest Board's 10 offered quests. "Taken" state is derived
- * per-viewing-player (see QuestBoardOffers.computeTaken) and pushed fresh whenever it
- * changes via QuestBoardStateSyncPacket, rather than requiring a full menu reopen.
+ * Shows the available quests, there are no item slots. Which ones are taken or locked is sent with
+ * QuestBoardStateSyncPacket, when opening it and after taking or abandoning a quest.
  */
 public class QuestBoardMenu extends AbstractContainerMenu {
 
@@ -65,7 +64,7 @@ public class QuestBoardMenu extends AbstractContainerMenu {
         return slot < taken.length && taken[slot];
     }
 
-    /** True if this slot's quest is on the player's abandon/expiry cooldown; it can be taken again once that lifts. */
+    /** Whether the quest is on cooldown after abandoning it or letting it expire. */
     public boolean isLocked(int slot) {
         return slot < locked.length && locked[slot];
     }

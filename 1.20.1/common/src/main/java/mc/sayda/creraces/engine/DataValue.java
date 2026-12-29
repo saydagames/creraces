@@ -18,19 +18,19 @@ import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 import java.util.UUID;
 
 /**
- * The ScalingValue of non-numeric data: a typed, "literal OR read-from-an-entity" value used
- * anywhere the engine needs to move a string/int/double/boolean/uuid on or off an entity
- * (persistent data key, or an intrinsic property such as the entity's owner or type).
+ * A string, int, double, boolean or UUID that is either written in the JSON or read from an
+ * entity's persistent data or properties. See ScalingValue for calculated numbers.
  */
 public class DataValue {
     public enum DataType { STRING, INT, DOUBLE, BOOLEAN, UUID }
 
     private enum Property { UUID, OWNER, ENTITY_TYPE, NAME }
 
-    // Owner of a mob bound with the commanding staff; such mobs are usually not OwnableEntity.
+    // Set by the commanding staff, on mobs that usually aren't OwnableEntity
     private static final String SERVANT_OWNER_KEY = "creraces:servant_of";
 
     private final DataType type;
@@ -62,10 +62,7 @@ public class DataValue {
         return new DataValue(type, EntitySelector.SELF, value, null, null, null);
     }
 
-    /**
-     * Resolves this value. Null means unresolvable: no entity, an absent tag, or a value that
-     * could not be coerced to the declared type.
-     */
+    /** Null if there is no entity or tag, or the type doesn't match. */
     @Nullable
     public Object resolve(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             @Nullable BlockPos interactPos) {
@@ -78,7 +75,7 @@ public class DataValue {
             return type == DataType.INT ? (int) Math.round(val) : (Object) val;
         }
 
-        // Ownership data (servant_of, owner) names the player even while a clone repeats the cast.
+        // Ownership always refers to the player, even for clones
         LivingEntity subject = entity == EntitySelector.SELF ? player : entity.resolve(player, target);
         if (subject == null) {
             return null;
@@ -101,10 +98,7 @@ public class DataValue {
         return null;
     }
 
-    /**
-     * Resolves this value and writes it to {@code tag} under {@code key}. Leaves {@code tag}
-     * untouched (returns false) when the value is unresolvable.
-     */
+    /** Writes the value to {@code tag}. Returns false if it can't be resolved. */
     public boolean writeInto(CompoundTag tag, String key, Player player, @Nullable LivingEntity target,
             @Nullable AbilitySlot slot, @Nullable BlockPos interactPos) {
         Object value = resolve(player, target, slot, interactPos);
@@ -150,10 +144,10 @@ public class DataValue {
         JsonObject obj = el.getAsJsonObject();
 
         String typeStr = GsonHelper.getAsString(obj, "type",
-                shorthandDefault != null ? shorthandDefault.name().toLowerCase() : "string");
+                shorthandDefault != null ? shorthandDefault.name().toLowerCase(Locale.ROOT) : "string");
         DataType type;
         try {
-            type = DataType.valueOf(typeStr.toUpperCase());
+            type = DataType.valueOf(typeStr.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             CreRaces.LOGGER.error("DataValue: unknown type '{}' in {}", typeStr, member);
             return null;
@@ -211,7 +205,7 @@ public class DataValue {
             return null;
         }
         return switch (type) {
-            // UUIDs are stored as int arrays, which getString would read as "".
+            // UUIDs are int arrays, getString returns "" for them
             case STRING -> tag.getTagType(key) == Tag.TAG_INT_ARRAY ? stringifyUuidTag(tag, key) : tag.getString(key);
             case INT -> tag.getInt(key);
             case DOUBLE -> tag.getDouble(key);
@@ -309,7 +303,7 @@ public class DataValue {
 
     @Nullable
     private static Property parseProperty(String s) {
-        return switch (s.toLowerCase()) {
+        return switch (s.toLowerCase(Locale.ROOT)) {
             case "uuid" -> Property.UUID;
             case "owner" -> Property.OWNER;
             case "entity_type" -> Property.ENTITY_TYPE;

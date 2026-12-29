@@ -25,7 +25,7 @@
     "carvers": {},
     "features": [
         [],
-        ["minecraft:lake_lava_underground", "minecraft:lake_lava_surface", "creraces:ethereal_veil_spring", "creraces:ethereal_veil_spring_underground"],
+        ["minecraft:lake_lava_underground", "creraces:ethereal_veil_spring", "creraces:ethereal_veil_spring_underground"],
         ["minecraft:amethyst_geode"],
         [],
         [],

@@ -1,7 +1,10 @@
 {
   "variants": {
-    "": {
+    "fruiting=false": {
       "model": "creraces:block/dryad_leaves_flowering"
+    },
+    "fruiting=true": {
+      "model": "creraces:block/dryad_leaves_fruiting"
     }
   }
 }

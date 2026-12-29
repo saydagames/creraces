@@ -1,0 +1,12 @@
+{
+  "sources": [
+    {
+      "type": "minecraft:single",
+      "resource": "creraces:item/empty_slot_scroll"
+    },
+    {
+      "type": "minecraft:single",
+      "resource": "creraces:item/empty_slot_component"
+    }
+  ]
+}

@@ -1,0 +1,16 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/earth_essence_bottle",
+    "tints": [
+      {
+        "type": "minecraft:constant",
+        "value": -1
+      },
+      {
+        "type": "creraces:essence",
+        "essence": "earth"
+      }
+    ]
+  }
+}

@@ -22,17 +22,15 @@ import java.util.List;
 import java.util.Locale;
 
 /**
- * Summons copies of the caster that repeat their movement around a "center": each entry of
- * "clones" turns it by "rotation" degrees, flips it with "mirror" (left_right, front_back), shifts
- * it by "offset" (right, up, forward, from the direction faced when cast) and can lag "delay" ticks
- * behind. Clones last "duration" ticks (-1 until broken), break after "health" damage and can copy
- * the caster's abilities and attacks, deal "damage_multiplier" times the damage, pass on
- * "damage_to_owner" of the hits they take, and pull mobs off the caster ("distract"). "on_break" and
- * "on_expire" run with the clone as the source.
+ * Summons clones that copy the caster's movement around a "center". Each entry in "clones" can have
+ * a "rotation", "mirror", "offset" and "delay".
+ * <p>Clones last "duration" ticks (-1 for no limit) or until they take "health" damage. They can
+ * copy abilities and attacks with a "damage_multiplier", share damage with the caster
+ * ("damage_to_owner") and "distract" mobs. "on_break" and "on_expire" run from the clone.
  */
 @SuppressWarnings("null")
 public class SummonClonesAction implements ActionRegistry.RaceAction {
-    /** A cap on clones per cast, so a typo can't fill the world with them. */
+    /** Per cast. */
     private static final int MAX_CLONES = 16;
 
     private record CloneSpec(ScalingValue rotation, CloneEntity.Mirror mirror, ScalingValue right, ScalingValue up,
@@ -54,8 +52,8 @@ public class SummonClonesAction implements ActionRegistry.RaceAction {
 
     private SummonClonesAction(Position center, List<CloneSpec> clones, ScalingValue duration, ScalingValue health,
             ScalingValue damageMultiplier, ScalingValue damageToOwner, boolean copyAbilities, boolean copyAttacks,
-            boolean distract,
-            boolean replace, List<ActionRegistry.RaceAction> onBreak, List<ActionRegistry.RaceAction> onExpire) {
+            boolean distract, boolean replace, List<ActionRegistry.RaceAction> onBreak,
+            List<ActionRegistry.RaceAction> onExpire) {
         this.center = center;
         this.clones = clones;
         this.duration = duration;

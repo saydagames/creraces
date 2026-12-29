@@ -1,0 +1,68 @@
+{
+  "parent": "creraces:root",
+  "display": {
+    "icon": {
+      "id": "creraces:arcane_essence_shard"
+    },
+    "title": {
+      "translate": "advancements.creraces.essence_collector.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.essence_collector.description"
+    },
+    "frame": "goal",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "fire": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:fire_essence_shard" }] }
+    },
+    "water": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:water_essence_shard" }] }
+    },
+    "earth": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:earth_essence_shard" }] }
+    },
+    "air": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:air_essence_shard" }] }
+    },
+    "light": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:light_essence_shard" }] }
+    },
+    "dark": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:dark_essence_shard" }] }
+    },
+    "life": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:life_essence_shard" }] }
+    },
+    "death": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:death_essence_shard" }] }
+    },
+    "void": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:void_essence_shard" }] }
+    },
+    "arcane": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:arcane_essence_shard" }] }
+    },
+    "soul": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:soul_essence_shard" }] }
+    },
+    "time": {
+      "trigger": "minecraft:inventory_changed",
+      "conditions": { "items": [{ "items": "creraces:time_essence_shard" }] }
+    }
+  }
+}

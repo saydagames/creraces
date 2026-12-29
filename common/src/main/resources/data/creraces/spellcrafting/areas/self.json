@@ -1,0 +1,26 @@
+{
+    "name": "spellcraft.creraces.area.self",
+    "preview": "self",
+    "origin_height": 1,
+    "placement": [],
+    "needs_caster": true,
+    "geometry": { "position": "$(origin)", "shape": "sphere", "radius": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "radius": 1,
+            "targets": ["self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "shape": "helix",
+        "radius": 0.7,
+        "height": 2,
+        "spacing": 0.15
+    }
+}

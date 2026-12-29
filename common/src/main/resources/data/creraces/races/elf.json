@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.elf.name",
+    "creraces:state": "unfinished",
     "creraces:parent_races": ["creraces:elves"],
     "creraces:index": 12.1,
     "creraces:description": "race.creraces.elf.description",
@@ -8,14 +9,21 @@
     "creraces:portrait": "creraces:textures/screens/elf_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/elf_text.png",
     "creraces:difficulty": 1,
-    "creraces:resource_type": "energy",
+    "creraces:skill_wheel": {
+        "damage": { "base": 1, "potential": 3 },
+        "toughness": { "base": 0, "potential": 2 },
+        "crowd_control": { "base": 1, "potential": 3 },
+        "mobility": { "base": 1, "potential": 2 },
+        "utility": { "base": 1, "potential": 3 }
+    },
+    "creraces:resource_type": "mana",
     "creraces:wiki_page": "Elf",
-    "creraces:splash_x": 2,
-    "creraces:splash_y": -20,
-    "creraces:splash_w": 170,
-    "creraces:splash_h": 217,
-    "creraces:name_tex_x": 65,
-    "creraces:name_tex_y": -33,
-    "creraces:name_tex_w": 36,
-    "creraces:name_tex_h": 19
+    "elf_spellcraft": [
+        {
+            "id": "elf_spell_balance",
+            "type": "creraces:attribute_modifier",
+            "attribute": "creraces:spell_balance",
+            "value": -10
+        }
+    ]
 }

@@ -9,14 +9,10 @@ import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
 
 import javax.annotation.Nonnull;
-import java.util.HashMap;
 import java.util.Map;
 import java.util.TreeMap;
 
-/**
- * Loads global event handlers from data/creraces/globals/. Server side only: unlike races,
- * abilities and quests, the client never needs them.
- */
+/** Loads global event handlers from data/<namespace>/globals/. Only needed on the server. */
 public class GlobalManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "globals";
 
@@ -24,8 +20,7 @@ public class GlobalManager extends SimplePreparableReloadListener<Map<ResourceLo
     @Nonnull
     protected Map<ResourceLocation, JsonElement> prepare(@Nonnull ResourceManager resourceManager,
             @Nonnull ProfilerFiller profiler) {
-        Map<ResourceLocation, JsonElement> files = GsonHelper.getJsonFiles(resourceManager, FOLDER);
-        return files != null ? files : new HashMap<>();
+        return GsonHelper.getJsonFiles(resourceManager, FOLDER);
     }
 
     @Override
@@ -34,12 +29,9 @@ public class GlobalManager extends SimplePreparableReloadListener<Map<ResourceLo
         GlobalRegistry.clear();
         GlobalDispatcher.clearFailureLog();
 
-        // Sorted so handler execution order is deterministic across reloads - getJsonFiles
-        // returns a HashMap, and handler order is observable (guarded dispatch runs them in
-        // sequence).
-        Map<ResourceLocation, JsonElement> sorted = new TreeMap<>(data);
+        // They run in this order, so sort them by id
         int count = 0;
-        for (Map.Entry<ResourceLocation, JsonElement> entry : sorted.entrySet()) {
+        for (Map.Entry<ResourceLocation, JsonElement> entry : new TreeMap<>(data).entrySet()) {
             try {
                 GlobalHandler handler = GlobalHandler.fromJson(entry.getKey(), entry.getValue().getAsJsonObject());
                 GlobalRegistry.register(handler);

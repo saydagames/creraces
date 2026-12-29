@@ -1,0 +1,12 @@
+{
+  "function": "creraces:evaporate",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "fire" },
+    { "q":  1, "r":  0, "essence": "water" },
+    { "q":  1, "r": -1, "essence": "water" },
+    { "q":  0, "r": -1, "essence": "water" },
+    { "q": -1, "r":  0, "essence": "water" },
+    { "q": -1, "r":  1, "essence": "water" },
+    { "q":  0, "r":  1, "essence": "water" }
+  ]
+}

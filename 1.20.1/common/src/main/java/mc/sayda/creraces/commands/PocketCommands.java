@@ -6,6 +6,7 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.util.PocketManager;
 import net.minecraft.ChatFormatting;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
@@ -18,11 +19,12 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.Set;
 import java.util.UUID;
 
-/** /creraces pocket: inviting players into a pocket dimension, visiting one and leaving it. */
+/** /creraces pocket, for inviting players to a pocket dimension, visiting and leaving. */
 @SuppressWarnings("null")
 final class PocketCommands {
     private static final ResourceLocation NODE_X = new ResourceLocation(CreRaces.MODID, "node_x");
@@ -79,12 +81,15 @@ final class PocketCommands {
             }
 
             vars.inviteToPocket(target.getUUID());
-            source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.invite_success", target.getDisplayName())
+            source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.invite_success",
+                    target.getDisplayName())
                     .withStyle(ChatFormatting.GREEN), true);
 
-            target.sendSystemMessage(Component.translatable("msg.creraces.pocket.invite_received", player.getDisplayName())
+            target.sendSystemMessage(Component.translatable("msg.creraces.pocket.invite_received",
+                    player.getDisplayName())
                     .append("\n")
-                    .append(Component.translatable("msg.creraces.pocket.join_command_hint", player.getGameProfile().getName()))
+                    .append(Component.translatable("msg.creraces.pocket.join_command_hint",
+                            player.getGameProfile().getName()))
                     .withStyle(ChatFormatting.GOLD));
             return 1;
         }).orElse(0);
@@ -101,7 +106,8 @@ final class PocketCommands {
                 return 0;
             }
             vars.revokePocketInvitation(target.getUUID());
-            source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.revoke_success", target.getDisplayName())
+            source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.revoke_success",
+                    target.getDisplayName())
                     .withStyle(ChatFormatting.YELLOW), true);
             return 1;
         }).orElse(0);
@@ -131,14 +137,16 @@ final class PocketCommands {
                     return 0;
                 }
 
-                // Kicked players go back to their own return point, not the host's
+                // Back to their own return point
                 ServerLevel world = returnLevel(player.server, targetVars.getReturnDim());
                 target.teleportTo(world, targetVars.getReturnX(), targetVars.getReturnY(), targetVars.getReturnZ(),
                         target.getYRot(), target.getXRot());
 
-                source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.kick_success_server", target.getDisplayName())
+                source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.kick_success_server",
+                        target.getDisplayName())
                         .withStyle(ChatFormatting.RED), true);
-                target.sendSystemMessage(Component.translatable("msg.creraces.pocket.kick_success_client", player.getDisplayName())
+                target.sendSystemMessage(Component.translatable("msg.creraces.pocket.kick_success_client",
+                        player.getDisplayName())
                         .withStyle(ChatFormatting.RED));
                 return 1;
             }).orElse(0);
@@ -182,13 +190,12 @@ final class PocketCommands {
             return 0;
         }
 
-        double tx = 1000 * (index % 1000);
-        double ty = DataUtils.getVariables(player).map(IPlayerVariables::getPocketSpawnY).orElse(128.0);
-        double tz = 1000 * (index / 1000);
+        Vec3 corner = PocketManager.plotCorner(index);
+        rememberReturnPoint(player);
+        player.teleportTo(pocketWorld, corner.x + 0.5, corner.y + 1.0, corner.z + 0.5, 0, 0);
 
-        player.teleportTo(pocketWorld, tx + 0.5, ty + 1.0, tz + 0.5, 0, 0);
-
-        source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.teleport_success", index, (int) tx, (int) ty, (int) tz)
+        source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.teleport_success", index,
+                (int) corner.x, (int) corner.y, (int) corner.z)
                 .withStyle(ChatFormatting.GREEN), false);
         return 1;
     }
@@ -222,19 +229,19 @@ final class PocketCommands {
             return 0;
 
         if (!hostVars.hasPocket()) {
-            source.sendFailure(Component.translatable("msg.creraces.pocket.no_pocket_initialized", host.getDisplayName()));
+            source.sendFailure(Component.translatable("msg.creraces.pocket.no_pocket_initialized",
+                    host.getDisplayName()));
             return 0;
         }
 
-        // The host, invited players and ops may enter
+        // Only the host, invited players and operators
         if (!player.getUUID().equals(host.getUUID()) && !hostVars.getPocketInvitations().contains(player.getUUID())
                 && !CreracesCommand.isOp(source)) {
             source.sendFailure(Component.translatable("msg.creraces.pocket.no_invite_to_join", host.getDisplayName()));
             return 0;
         }
 
-        // Your own pocket stays shut until you have claimed a node. node_x/y/z is the race-agnostic
-        // anchor every race uses, not just the Dryad's.
+        // Your own pocket needs a claimed node. Every race stores it in node_x/y/z
         if (player == host) {
             double tx = hostVars.getPersistentState(NODE_X);
             double ty = hostVars.getPersistentState(NODE_Y);
@@ -251,14 +258,9 @@ final class PocketCommands {
             return 0;
         }
 
-        DataUtils.getVariables(player).ifPresent(pVars -> {
-            pVars.setReturnX(player.getX());
-            pVars.setReturnY(player.getY());
-            pVars.setReturnZ(player.getZ());
-            pVars.setReturnDim(player.level().dimension().location().toString());
-        });
-
-        player.teleportTo(pocketWorld, hostVars.getPocketSpawnX(), hostVars.getPocketSpawnY(), hostVars.getPocketSpawnZ(),
+        rememberReturnPoint(player);
+        player.teleportTo(pocketWorld, hostVars.getPocketSpawnX(), hostVars.getPocketSpawnY(),
+                hostVars.getPocketSpawnZ(),
                 player.getYRot(), player.getXRot());
 
         source.sendSuccess(() -> Component.translatable("msg.creraces.pocket.joined", host.getDisplayName())
@@ -266,19 +268,33 @@ final class PocketCommands {
         return 1;
     }
 
+    /** Saves the player's position for when they leave, unless they are already in a pocket. */
+    private static void rememberReturnPoint(ServerPlayer player) {
+        if (isInPocketDimension(player)) {
+            return;
+        }
+        DataUtils.getVariables(player).ifPresent(vars -> {
+            vars.setReturnX(player.getX());
+            vars.setReturnY(player.getY());
+            vars.setReturnZ(player.getZ());
+            vars.setReturnDim(player.level().dimension().location().toString());
+        });
+    }
+
     private static boolean isInPocketDimension(ServerPlayer player) {
         return player.level().dimension().location().toString().equals(CreRacesConfig.ACTION_DEFAULT_POCKET_DIM.get());
     }
 
-    /** The configured pocket dimension, falling back to the overworld if the id is malformed. Null if not loaded. */
+    /** The configured pocket dimension, or the overworld if its id is invalid. Null if it isn't loaded. */
     private static ServerLevel pocketLevel(MinecraftServer server) {
         ResourceLocation id = ResourceLocation.tryParse(CreRacesConfig.ACTION_DEFAULT_POCKET_DIM.get());
         return server.getLevel(id != null ? ResourceKey.create(Registries.DIMENSION, id) : Level.OVERWORLD);
     }
 
-    /** A saved return dimension, or the overworld when it is unset, unusable or itself a pocket. */
+    /** The overworld if the saved dimension is unset, invalid or a pocket. */
     private static ServerLevel returnLevel(MinecraftServer server, String returnDim) {
-        ResourceLocation id = returnDim == null || returnDim.contains("pocket") ? null : ResourceLocation.tryParse(returnDim);
+        ResourceLocation id = returnDim == null || returnDim.contains("pocket") ? null
+                : ResourceLocation.tryParse(returnDim);
         ServerLevel level = id != null ? server.getLevel(ResourceKey.create(Registries.DIMENSION, id)) : null;
         return level != null ? level : server.overworld();
     }

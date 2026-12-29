@@ -1,0 +1,8 @@
+{
+    "parent": "minecraft:block/cube_bottom_top",
+    "textures": {
+        "top": "creraces:block/levitation_stone",
+        "side": "creraces:block/levitation_stone_side",
+        "bottom": "creraces:block/levitation_stone_bot"
+    }
+}

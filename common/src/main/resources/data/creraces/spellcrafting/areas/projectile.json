@@ -1,0 +1,43 @@
+{
+    "name": "spellcraft.creraces.area.projectile",
+    "preview": "projectile",
+    "size": { "default": 1.5, "step": 0.5, "min": 0.5, "max": 4 },
+    "origin_height": 1.5,
+    "placement": [],
+    "geometry": { "position": { "from": "block", "x": 0.5, "y": 0.5, "z": 0.5 }, "shape": "sphere", "radius": 1.5 },
+    "actions": [
+        {
+            "type": "creraces:launch_projectile",
+            "projectile": "minecraft:snowball",
+            "speed": "$(size)",
+            "damage": 0,
+            "inaccuracy": 0,
+            "on_hit": [
+                {
+                    "type": "creraces:aoe",
+                    "position": { "from": "target" },
+                    "radius": 1.5,
+                    "targets": ["all", "!self"],
+                    "actions": "$(entity_functions)"
+                }
+            ],
+            "on_hit_block": [
+                {
+                    "type": "creraces:aoe",
+                    "position": { "from": "block", "x": 0.5, "y": 0.5, "z": 0.5 },
+                    "radius": 1.5,
+                    "targets": ["all", "!self"],
+                    "actions": "$(entity_functions)"
+                },
+                "$(block_functions)"
+            ]
+        }
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "count": 15,
+        "spread": 0.3
+    }
+}

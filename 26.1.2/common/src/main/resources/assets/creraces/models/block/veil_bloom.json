@@ -1,0 +1,7 @@
+{
+  "parent": "creraces:block/glowing_cross",
+  "textures": {
+    "cross": "creraces:block/veil_bloom_bud",
+    "particle": "creraces:block/veil_bloom_bud"
+  }
+}

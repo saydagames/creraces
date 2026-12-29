@@ -1,0 +1,14 @@
+{
+  "values": [
+    {
+      "id": "#forge:ores/iron",
+      "required": false
+    },
+    {
+      "id": "#c:iron_ores",
+      "required": false
+    },
+    "minecraft:iron_ore",
+    "minecraft:deepslate_iron_ore"
+  ]
+}

@@ -1,0 +1,14 @@
+{
+    "replace": false,
+    "values": [
+        "creraces:ink_and_quill",
+        "creraces:ability_scroll",
+        "creraces:spell_glyph",
+        "minecraft:feather",
+        "minecraft:ink_sac",
+        "minecraft:glass_bottle",
+        "minecraft:paper",
+        "minecraft:string",
+        "minecraft:lapis_lazuli"
+    ]
+}

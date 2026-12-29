@@ -17,10 +17,9 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Channels for "duration" ticks, running "actions" every "interval" ticks (default 1), then "on_complete".
- * "cancelable_by_damage" / "cancelable_by_movement" make damage or moving run "on_interrupt" instead.
- * Casting again while channeling runs "on_already_channeling", or with "panic_cast" finishes the
- * channel early with "on_panic_complete" (on_complete when that is empty).
+ * Runs "actions" every "interval" for "duration" ticks, then "on_complete". Damage or movement can
+ * interrupt it. Casting again runs "on_already_channeling", or ends the channel early with
+ * "panic_cast".
  */
 public class ChannelAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("channel");

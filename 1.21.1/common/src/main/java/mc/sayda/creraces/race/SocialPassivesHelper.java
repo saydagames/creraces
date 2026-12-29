@@ -6,19 +6,15 @@ import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
-import org.jetbrains.annotations.Nullable;
 
 import javax.annotation.Nonnull;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * Matches entities against a race's social passive lists. Entries can be:
- * - an entity id: "minecraft:zombie"
- * - an entity type tag: "#minecraft:undead"
- * - an exclusion of either: "!minecraft:drowned", "!#minecraft:skeletons"
+ * Checks entities against a race's social passives. Entries can be entity ids ("minecraft:zombie")
+ * or tags ("#minecraft:undead"), and a "!" in front excludes them.
  */
 public class SocialPassivesHelper {
     private static final Map<String, TagKey<EntityType<?>>> TAG_CACHE = new ConcurrentHashMap<>();
@@ -40,13 +36,11 @@ public class SocialPassivesHelper {
         return matchesAnyEntry(entity, RacePassives.of(player).defendedByEntities());
     }
 
-    public static List<String> getDefenders(@Nullable Player player) {
-        if (player == null)
-            return List.of();
+    public static List<String> getDefenders(Player player) {
         return RacePassives.of(player).defendedByEntities();
     }
 
-    /** True if any inclusion entry matches and no exclusion entry does. */
+    /** True if any entry matches and none excludes it. */
     private static boolean matchesAnyEntry(LivingEntity entity, List<String> entries) {
         ResourceLocation entityId = EntityType.getKey(entity.getType());
 
@@ -69,14 +63,11 @@ public class SocialPassivesHelper {
         return true;
     }
 
-    /**
-     * Checks if an entity matches a single spec: either a direct entity id, or a
-     * #-prefixed entity type tag reference (players also match through their stand-in types).
-     */
+    /** {@code entry} is an entity id or #tag. For tags, players also use their stand-in types. */
     private static boolean matchesEntry(LivingEntity entity, ResourceLocation entityId, String spec) {
         if (!spec.startsWith("#")) {
             return entityId.toString().equals(spec);
         }
-        return StandInEntityTypes.is(entity, getOrCreateTag(Objects.requireNonNull(spec.substring(1))));
+        return StandInEntityTypes.is(entity, getOrCreateTag(spec.substring(1)));
     }
 }

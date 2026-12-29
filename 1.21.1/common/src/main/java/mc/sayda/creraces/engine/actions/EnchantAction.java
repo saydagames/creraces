@@ -17,13 +17,15 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.enchantment.Enchantment;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
+import net.minecraft.world.item.enchantment.ItemEnchantments;
 
 import javax.annotation.Nullable;
+import java.util.List;
 
 /**
- * Changes an enchantment on the item in "slot" (default mainhand): "operation" set (default) or add
- * "level", or remove it. "enchantment" is an id, or "custom:&lt;key&gt;" to read the id from the
- * caster's customization.
+ * Sets, adds or removes an enchantment on the item in "slot". "enchantment" is an id, or
+ * "custom:&lt;key&gt;" to read it from a customization. Without one it changes every enchantment on
+ * the item. Levels of 0 or lower remove it.
  */
 @SuppressWarnings("null")
 public class EnchantAction implements ActionRegistry.RaceAction {
@@ -31,13 +33,14 @@ public class EnchantAction implements ActionRegistry.RaceAction {
 
     private enum Operation { SET, ADD, REMOVE }
 
+    @Nullable
     private final String enchantmentId;
     private final ScalingValue level;
     private final String slot;
     private final Operation operation;
     private final EntitySelector entity;
 
-    private EnchantAction(String enchantmentId, ScalingValue level, String slot, Operation operation,
+    private EnchantAction(@Nullable String enchantmentId, ScalingValue level, String slot, Operation operation,
             EntitySelector entity) {
         this.enchantmentId = enchantmentId;
         this.level = level;
@@ -54,6 +57,11 @@ public class EnchantAction implements ActionRegistry.RaceAction {
         if (stack.isEmpty()) {
             return true;
         }
+        int amount = (int) level.evaluate(player, target, abilitySlot, interactPos);
+        if (enchantmentId == null) {
+            changeAll(stack, amount);
+            return true;
+        }
 
         String idText = enchantmentId;
         if (enchantmentId.startsWith(CUSTOM_PREFIX)) {
@@ -64,23 +72,33 @@ public class EnchantAction implements ActionRegistry.RaceAction {
             }
         }
         ResourceLocation id = ResourceLocation.tryParse(idText);
-        // Enchantments live in a datapack registry in 1.21, so they resolve off the level.
+        // Enchantments are data, so look them up in the level
         Holder<Enchantment> enchantment = id == null ? null : player.level().registryAccess()
                 .registryOrThrow(Registries.ENCHANTMENT).getHolder(id).orElse(null);
         if (enchantment == null) {
-            CreRaces.LOGGER.error("EnchantAction: unknown enchantment '{}'", idText);
+            CreRaces.LOGGER.error("Unknown enchantment '{}' in an enchant action", idText);
             return true;
         }
 
-        int amount = (int) level.evaluate(player, target, abilitySlot, interactPos);
+        EnchantmentHelper.updateEnchantments(stack, enchantments -> change(enchantments, enchantment, amount));
+        return true;
+    }
+
+    private void changeAll(ItemStack stack, int amount) {
         EnchantmentHelper.updateEnchantments(stack, enchantments -> {
-            switch (operation) {
-                case SET -> enchantments.set(enchantment, amount);
-                case ADD -> enchantments.set(enchantment, enchantments.getLevel(enchantment) + amount);
-                case REMOVE -> enchantments.removeIf(e -> e.equals(enchantment));
+            for (Holder<Enchantment> enchantment : List.copyOf(enchantments.keySet())) {
+                change(enchantments, enchantment, amount);
             }
         });
-        return true;
+    }
+
+    // Removes it at level 0 or lower
+    private void change(ItemEnchantments.Mutable enchantments, Holder<Enchantment> enchantment, int amount) {
+        switch (operation) {
+            case SET -> enchantments.set(enchantment, amount);
+            case ADD -> enchantments.set(enchantment, enchantments.getLevel(enchantment) + amount);
+            case REMOVE -> enchantments.removeIf(e -> e.equals(enchantment));
+        }
     }
 
     public static void register() {
@@ -90,9 +108,10 @@ public class EnchantAction implements ActionRegistry.RaceAction {
                 case "set" -> Operation.SET;
                 case "add" -> Operation.ADD;
                 case "remove" -> Operation.REMOVE;
-                default -> throw new IllegalArgumentException("unknown operation '" + operationName + "' (set, add, remove)");
+                default -> throw new IllegalArgumentException("unknown operation '" + operationName
+                        + "' (set, add, remove)");
             };
-            return new EnchantAction(GsonHelper.getAsString(json, "enchantment"),
+            return new EnchantAction(GsonHelper.getNullableString(json, "enchantment", null),
                     ScalingValue.fromJson(json, "level", 1.0),
                     GsonHelper.getAsString(json, "slot", "mainhand"),
                     operation,

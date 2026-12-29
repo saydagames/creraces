@@ -1,0 +1,26 @@
+{
+  "parent": "creraces:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:kelp"
+    },
+    "title": {
+      "translate": "advancements.creraces.naiad.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.naiad.description"
+    },
+    "frame": "task",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "chosen": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:naiad"
+      }
+    }
+  }
+}

@@ -11,6 +11,13 @@
     "creraces:resource_type": "mana",
     "creraces:gstate": "female",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 1,
+        "crowd_control": 3,
+        "mobility": 2,
+        "utility": 2
+    },
     "creraces:can_breathe_on_land": true,
     "creraces:starting_abilities": [
         "creraces:tidal_wave",
@@ -90,13 +97,5 @@
         { "type": "creraces:addon", "addon": "naiad_body" }
     ],
     "creraces:wiki_page": "Naiad",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": 7,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 179,
-    "creraces:name_tex_x": 51,
-    "creraces:name_tex_y": -38,
-    "creraces:name_tex_w": 72,
-    "creraces:name_tex_h": 24,
     "creraces:bg_texture": "creraces:textures/screens/selection_water_bg.png"
 }

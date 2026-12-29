@@ -11,16 +11,14 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** S2C: the player's team roster, friendly-fire setting and pending invite. */
+/** S2C: the player's team, its friendly fire setting and a pending invite. */
 public class TeamUpdatePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "team_update");
 
-    // Fixed protocol limits rather than the config, so a client with stricter settings than the
-    // server still decodes the packet.
+    // Not from the config, which can differ between client and server
     private static final int MAX_MEMBERS = 1024;
     private static final int NAME_MAX_LEN = 256;
 
@@ -54,7 +52,7 @@ public class TeamUpdatePacket {
         for (MemberInfo member : members) {
             buf.writeUUID(member.uuid());
             buf.writeUtf(member.name());
-            buf.writeEnum(Objects.requireNonNull(member.role()));
+            buf.writeEnum(member.role());
         }
         buf.writeBoolean(friendlyFire);
         buf.writeUtf(invitedTeamName);

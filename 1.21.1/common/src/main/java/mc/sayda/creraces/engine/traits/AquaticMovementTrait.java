@@ -4,7 +4,7 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.util.GsonHelper;
 
-/** Water movement settings read by AquaticMovementHandler. */
+/** Settings for AquaticMovementHandler. */
 public class AquaticMovementTrait implements TraitRegistry.RaceTrait {
     private final boolean neutralBuoyancy;
 

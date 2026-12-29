@@ -12,11 +12,14 @@ import mc.sayda.creraces.engine.GState;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.network.SetRacePacket;
 import mc.sayda.creraces.race.Race;
+import mc.sayda.creraces.race.RaceRatings;
 import mc.sayda.creraces.race.RaceRegistry;
 import mc.sayda.creraces.util.DocCache;
 import mc.sayda.creraces.util.RemoteDocFetcher;
 import mc.sayda.creraces.util.WikiUtils;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.GuiGraphics;
+import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.ConfirmLinkScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
@@ -25,30 +28,46 @@ import net.minecraft.util.Mth;
 
 import javax.annotation.Nonnull;
 import javax.annotation.Nullable;
+import java.util.ArrayList;
 import java.util.List;
 
-/**
- * One race's page: its art and difficulty, a Select button while the player has no race yet, and
- * a paged info panel covering the description, the passive and each starting ability.
- */
+/** A race's page with its description, passive and abilities, and the skill wheel behind the Traits button. */
 @SuppressWarnings("null")
 public class RaceDetailsScreen extends Screen {
-    @Nonnull
     private static final ResourceLocation SELECTION_TITLE = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/screens/selection_title.png");
-    @Nonnull
-    private static final ResourceLocation INFO_ICON = ResourceLocation.fromNamespaceAndPath("creraces", "textures/screens/info.png");
-    @Nonnull
+    private static final ResourceLocation INFO_ICON = ResourceLocation.fromNamespaceAndPath("creraces",
+            "textures/screens/info.png");
     private static final ResourceLocation REFRESH_ICON = ResourceLocation.fromNamespaceAndPath("creraces",
             "textures/screens/refresh.png");
 
-    // Info panel pages: the description, the passive, then one page per starting ability.
+    // A 100 pixel wheel in a 150 pixel frame
+    private static final ResourceLocation WHEEL_BACKDROP = ResourceLocation.fromNamespaceAndPath("creraces",
+            "textures/screens/wheel_bg.png");
+    private static final ResourceLocation WHEEL_BORDER = ResourceLocation.fromNamespaceAndPath("creraces",
+            "textures/screens/wheel_border.png");
+    private static final ResourceLocation WHEEL_FACE = ResourceLocation.fromNamespaceAndPath("creraces",
+            "textures/screens/wheel_gui_bg.png");
+    private static final ResourceLocation WHEEL_HUB = ResourceLocation.fromNamespaceAndPath("creraces",
+            "textures/screens/wheel_gui.png");
+    private static final int WHEEL_FRAME_X = 183;
+    private static final int WHEEL_FRAME_Y = -31;
+    private static final int WHEEL_FRAME_SIZE = 150;
+    private static final int WHEEL_X = WHEEL_FRAME_X + 26;
+    private static final int WHEEL_Y = WHEEL_FRAME_Y + 28;
+    private static final int WHEEL_SIZE = 100;
+
+    // Pages: description, passive, then the abilities
     private static final int DESCRIPTION_PAGE = 0;
     private static final int PASSIVE_PAGE = 1;
     private static final int FIRST_ABILITY_PAGE = 2;
+    private static final int INFO_PANEL_LEFT = -140;
     private static final int INFO_PANEL_WIDTH = 110;
     private static final int INFO_PANEL_HEIGHT = 170;
     private static final int SCROLL_SPEED = 12;
+    // < and > with the page number between them
+    private static final int PAGER_Y = 175;
+    private static final int PAGER_BUTTON_SIZE = 20;
 
     private final Screen parent;
     private final Race race;
@@ -57,6 +76,10 @@ public class RaceDetailsScreen extends Screen {
     private int infoPage = 0;
     private int infoPageCount = 1;
     private double scrollAmount = 0;
+    /** Static, to stay open between races. */
+    private static boolean skillWheelShown;
+    private Button previousPage;
+    private Button nextPage;
 
     public RaceDetailsScreen(Screen parent, Race race) {
         super(race != null ? race.name() : Component.translatable("gui.creraces.race_info.unknown_race"));
@@ -82,8 +105,9 @@ public class RaceDetailsScreen extends Screen {
                 this.addRenderableWidget(new GenericRaceButton(this.leftPos - 41, this.topPos - 35, 48, 20,
                         Component.translatable("gui.creraces.button.select"), btn -> {
                             ClientAccess.isWaitingForRaceSelection = true;
-                            vars.setHasChosenRace(true); // Optimistic update
-                            BoundaryHandler.sendSetRace(new SetRacePacket(race.id(), ModKeyMappings.boundAbilitySlots()));
+                            vars.setHasChosenRace(true); // Before the server confirms it
+                            BoundaryHandler.sendSetRace(new SetRacePacket(race.id(),
+                                    ModKeyMappings.boundAbilitySlots()));
                             if (this.minecraft != null && this.minecraft.player != null) {
                                 this.minecraft.player.closeContainer();
                                 this.minecraft.setScreen(null);
@@ -92,14 +116,21 @@ public class RaceDetailsScreen extends Screen {
             }
         });
 
-        int pagerX = this.leftPos - 110;
-        int pagerY = this.topPos + 175;
-        this.addRenderableWidget(RaceMenuArt.textureButton(pagerX - 40, pagerY, 40, 20, 0, 0, 20,
-                RaceMenuArt.ARROW_LEFT, 40, 60, btn -> turnInfoPage(-1)));
-        this.addRenderableWidget(RaceMenuArt.textureButton(pagerX + 40, pagerY, 40, 20, 0, 0, 20,
-                RaceMenuArt.ARROW_RIGHT, 40, 60, btn -> turnInfoPage(1)));
+        if (race != null && !race.ratings().isEmpty()) {
+            this.addRenderableWidget(new GenericRaceButton(this.leftPos + 165, this.topPos - 35, 48, 20,
+                    Component.translatable("gui.creraces.button.traits"), btn -> skillWheelShown = !skillWheelShown));
+        }
 
-        // The wiki and refresh buttons only make sense for races with a linked wiki page.
+        int pagerLeft = this.leftPos + INFO_PANEL_LEFT;
+        int pagerTop = this.topPos + PAGER_Y;
+        this.previousPage = this.addRenderableWidget(Button.builder(Component.literal("<"), btn -> turnInfoPage(-1))
+                .bounds(pagerLeft, pagerTop, PAGER_BUTTON_SIZE, PAGER_BUTTON_SIZE).build());
+        this.nextPage = this.addRenderableWidget(Button.builder(Component.literal(">"), btn -> turnInfoPage(1))
+                .bounds(pagerLeft + INFO_PANEL_WIDTH - PAGER_BUTTON_SIZE, pagerTop, PAGER_BUTTON_SIZE,
+                        PAGER_BUTTON_SIZE).build());
+        updatePagerButtons();
+
+        // Only for races with a wiki page
         if (race != null && RaceRegistry.getRemoteDoc(race.id()) != null) {
             this.addRenderableWidget(RaceMenuArt.textureButton(this.leftPos + 2, this.topPos - 2, 16, 16, 0, 0, 16,
                     INFO_ICON, 16, 32, btn -> ConfirmLinkScreen.confirmLinkNow(this, currentPageWikiUrl(), true)));
@@ -116,10 +147,17 @@ public class RaceDetailsScreen extends Screen {
         if (next >= 0 && next < infoPageCount) {
             infoPage = next;
             scrollAmount = 0;
+            updatePagerButtons();
         }
     }
 
-    /** The wiki page for whatever the info panel shows: the race itself, or the current ability. */
+    /** Disables < on the first page and > on the last. */
+    private void updatePagerButtons() {
+        this.previousPage.active = infoPage > 0;
+        this.nextPage.active = infoPage < infoPageCount - 1;
+    }
+
+    /** The page of the race or the ability shown. */
     private String currentPageWikiUrl() {
         if (infoPage < FIRST_ABILITY_PAGE) {
             return WikiUtils.getRaceUrl(race.name());
@@ -148,8 +186,14 @@ public class RaceDetailsScreen extends Screen {
             renderGenderIndicator(graphics, mouseX, mouseY);
         }
         renderInfoPanel(graphics);
+        if (isSkillWheelShown()) {
+            renderSkillWheel(graphics);
+        }
 
         super.render(graphics, mouseX, mouseY, partialTick);
+        if (isSkillWheelShown()) {
+            renderSkillWheelTooltip(graphics, mouseX, mouseY);
+        }
         RenderSystem.disableBlend();
     }
 
@@ -177,6 +221,66 @@ public class RaceDetailsScreen extends Screen {
         graphics.blit(difficulty, this.leftPos + 41, this.topPos + 179, 0, 0, 93, 12, 93, 12);
     }
 
+    private boolean isSkillWheelShown() {
+        return skillWheelShown && !race.ratings().isEmpty();
+    }
+
+    /** Green for the start, purple for the potential. */
+    private void renderSkillWheel(GuiGraphics graphics) {
+        // Text turns blending off
+        RaceMenuArt.withBlending();
+        int frameX = this.leftPos + WHEEL_FRAME_X;
+        int frameY = this.topPos + WHEEL_FRAME_Y;
+        for (ResourceLocation layer : List.of(WHEEL_BACKDROP, WHEEL_BORDER, WHEEL_FACE)) {
+            graphics.blit(layer, frameX, frameY, 0, 0, WHEEL_FRAME_SIZE, WHEEL_FRAME_SIZE,
+                    WHEEL_FRAME_SIZE, WHEEL_FRAME_SIZE);
+        }
+
+        drawWheelLayer(graphics, WHEEL_HUB);
+        for (RaceRatings.Category category : RaceRatings.Category.values()) {
+            RaceRatings.Rating rating = race.ratings().get(category);
+            if (rating.grows()) {
+                drawWheelLayer(graphics, sliceTexture(category, rating.potential(), true));
+            }
+            if (rating.base() > 0) {
+                drawWheelLayer(graphics, sliceTexture(category, rating.base(), false));
+            }
+        }
+    }
+
+    private void drawWheelLayer(GuiGraphics graphics, ResourceLocation texture) {
+        graphics.blit(texture, this.leftPos + WHEEL_X, this.topPos + WHEEL_Y, 0, 0, WHEEL_SIZE, WHEEL_SIZE,
+                WHEEL_SIZE, WHEEL_SIZE);
+    }
+
+    /** For example wheel_gui_damage_2.png, with _2 for the potential. */
+    private static ResourceLocation sliceTexture(RaceRatings.Category category, int rating, boolean potential) {
+        String name = category == RaceRatings.Category.CROWD_CONTROL ? "cc" : category.key();
+        return ResourceLocation.fromNamespaceAndPath("creraces",
+                "textures/screens/wheel_gui_" + name + "_" + rating + (potential ? "_2" : "") + ".png");
+    }
+
+    private void renderSkillWheelTooltip(GuiGraphics graphics, int mouseX, int mouseY) {
+        int x = this.leftPos + WHEEL_X;
+        int y = this.topPos + WHEEL_Y;
+        if (mouseX < x || mouseX >= x + WHEEL_SIZE || mouseY < y || mouseY >= y + WHEEL_SIZE) {
+            return;
+        }
+
+        List<Component> lines = new ArrayList<>();
+        for (RaceRatings.Category category : RaceRatings.Category.values()) {
+            RaceRatings.Rating rating = race.ratings().get(category);
+            Component name = Component.translatable("gui.creraces.race_info.rating." + category.key());
+            Component base = Component.literal(String.valueOf(rating.base())).withStyle(ChatFormatting.GREEN);
+            Component potential = Component.literal(String.valueOf(rating.potential()))
+                    .withStyle(ChatFormatting.LIGHT_PURPLE);
+            lines.add(rating.grows()
+                    ? Component.translatable("gui.creraces.race_info.rating_grows", name, base, potential)
+                    : Component.translatable("gui.creraces.race_info.rating", name, base));
+        }
+        graphics.renderComponentTooltip(this.font, lines, mouseX, mouseY);
+    }
+
     private void renderGenderIndicator(GuiGraphics graphics, int mouseX, int mouseY) {
         int x = this.leftPos - 142;
         int y = this.topPos - 35;
@@ -193,7 +297,7 @@ public class RaceDetailsScreen extends Screen {
     }
 
     private void renderInfoPanel(GuiGraphics graphics) {
-        int x = this.leftPos - 140;
+        int x = this.leftPos + INFO_PANEL_LEFT;
         int y = this.topPos;
 
         Component title;
@@ -204,8 +308,9 @@ public class RaceDetailsScreen extends Screen {
                     race.description());
         } else if (infoPage == PASSIVE_PAGE) {
             title = Component.translatable("gui.creraces.race_info.passive");
-            body = RemoteDocFetcher.getRemotePassive(race.id(), RaceRegistry.getRemotePassive(race.id()),
-                    Component.translatable("gui.creraces.race_info.no_passive"));
+            Component ownPassive = race.passive() != null ? race.passive()
+                    : Component.translatable("gui.creraces.race_info.no_passive");
+            body = RemoteDocFetcher.getRemotePassive(race.id(), RaceRegistry.getRemotePassive(race.id()), ownPassive);
         } else {
             int abilityIndex = infoPage - FIRST_ABILITY_PAGE;
             List<ResourceLocation> abilities = race.startingAbilities();
@@ -226,11 +331,13 @@ public class RaceDetailsScreen extends Screen {
         graphics.drawString(this.font, title, x, y - 15, 0xFFFFFF, true);
         renderScrollingBody(graphics, body, x, y);
 
+        // In line with the buttons
         String counter = (infoPage + 1) + "/" + infoPageCount;
-        graphics.drawCenteredString(this.font, counter, this.leftPos - 110, this.topPos + 180, 0xFFFFFF);
+        graphics.drawCenteredString(this.font, counter, x + INFO_PANEL_WIDTH / 2,
+                this.topPos + PAGER_Y + (PAGER_BUTTON_SIZE - 8) / 2, 0xFFFFFF);
     }
 
-    /** The full remote write-up when there is one, otherwise the short remote description. */
+    /** The remote text if there is one. */
     private static Component abilityDescription(ResourceLocation abilityId, Ability ability) {
         var fullDoc = AbilityRegistry.getRemoteFullDoc(abilityId);
         if (fullDoc != null) {
@@ -268,7 +375,7 @@ public class RaceDetailsScreen extends Screen {
         return true;
     }
 
-    // Esc opens the pause menu instead while the player still has to pick a race.
+    // Opens the pause menu if a race still has to be picked
     @Override
     public void onClose() {
         CreRacesClient.closeRaceMenu(this.minecraft);
@@ -279,7 +386,7 @@ public class RaceDetailsScreen extends Screen {
         return true;
     }
 
-    // Drawn at the top of render() instead, so Screen.render() does not blur over the panel.
+    // Drawn in render(), or it would blur the panel
     @Override
     public void renderBackground(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

@@ -21,10 +21,9 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 
 /**
- * Runs the action "template" (see TemplateManager) with "args" filled into its placeholders.
- * A list entry that is only a placeholder takes a list argument's entries, so callers can add
- * their own actions into a template. The filled template is built on first use and again after
- * every data reload.
+ * Runs the action "template" with "args" (see TemplateManager). If an entry of a list is only a
+ * placeholder for a list, its entries are added, so templates can take actions. Built on first use
+ * and again after a reload.
  */
 public class TemplateAction implements ActionRegistry.RaceAction {
     private static final Pattern PLACEHOLDER = Pattern.compile("\\$\\(([a-z0-9_]+)\\)");
@@ -43,7 +42,7 @@ public class TemplateAction implements ActionRegistry.RaceAction {
     @Override
     public boolean execute(Player player, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             @Nullable BlockPos interactPos) {
-        // Built once per reload; a missing template is reported once rather than on every use.
+        // Only log a missing template once per reload
         if (builtFor != TemplateManager.generation()) {
             actions = build();
             builtFor = TemplateManager.generation();
@@ -60,7 +59,7 @@ public class TemplateAction implements ActionRegistry.RaceAction {
         }
         JsonObject filled = new JsonObject();
         try {
-            filled.add("actions", fill(template.get("actions")));
+            filled.add("actions", fill(template.get("actions"), args));
         } catch (IllegalArgumentException e) {
             CreRaces.LOGGER.error("Template '{}': {}", templateId, e.getMessage());
             return null;
@@ -68,19 +67,20 @@ public class TemplateAction implements ActionRegistry.RaceAction {
         return ActionRegistry.listFromJson(filled, "actions");
     }
 
-    private JsonElement fill(JsonElement element) {
+    /** Copies {@code element} with every "$(name)" replaced. Throws if an argument is missing. */
+    public static JsonElement fill(JsonElement element, JsonObject args) {
         if (element.isJsonObject()) {
             JsonObject copy = new JsonObject();
             for (Map.Entry<String, JsonElement> entry : element.getAsJsonObject().entrySet()) {
-                copy.add(entry.getKey(), fill(entry.getValue()));
+                copy.add(entry.getKey(), fill(entry.getValue(), args));
             }
             return copy;
         }
         if (element.isJsonArray()) {
             JsonArray copy = new JsonArray();
             for (JsonElement child : element.getAsJsonArray()) {
-                JsonElement filled = fill(child);
-                // A list entry that is just "$(name)" with a list argument splices the list in.
+                JsonElement filled = fill(child, args);
+                // Insert the entries of a list argument
                 if (isWholePlaceholder(child) && filled.isJsonArray()) {
                     copy.addAll(filled.getAsJsonArray());
                 } else {
@@ -93,12 +93,13 @@ public class TemplateAction implements ActionRegistry.RaceAction {
             String text = element.getAsString();
             Matcher whole = PLACEHOLDER.matcher(text);
             if (whole.matches()) {
-                return argument(whole.group(1)).deepCopy();
+                return argument(args, whole.group(1)).deepCopy();
             }
             Matcher matcher = PLACEHOLDER.matcher(text);
             StringBuilder result = new StringBuilder();
             while (matcher.find()) {
-                matcher.appendReplacement(result, Matcher.quoteReplacement(argument(matcher.group(1)).getAsString()));
+                matcher.appendReplacement(result, Matcher.quoteReplacement(argument(args, matcher.group(1))
+                        .getAsString()));
             }
             matcher.appendTail(result);
             return new JsonPrimitive(result.toString());
@@ -111,7 +112,7 @@ public class TemplateAction implements ActionRegistry.RaceAction {
                 && PLACEHOLDER.matcher(element.getAsString()).matches();
     }
 
-    private JsonElement argument(String name) {
+    private static JsonElement argument(JsonObject args, String name) {
         if (!args.has(name)) {
             throw new IllegalArgumentException("no argument \"" + name + "\" given");
         }

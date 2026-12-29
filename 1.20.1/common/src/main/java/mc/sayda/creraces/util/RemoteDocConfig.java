@@ -4,7 +4,7 @@ import com.google.gson.JsonObject;
 
 import javax.annotation.Nonnull;
 
-/** Where and how to fetch a remote documentation page. */
+/** Where to find a remote documentation page. */
 public class RemoteDocConfig {
     private final String source;
     private final String selector;
@@ -29,7 +29,8 @@ public class RemoteDocConfig {
     }
 
     public static final String INFODOC_SELECTOR = "(?i)(?:\\|\\s*description\\s*=\\s*|==\\s*Description\\s*==[\\s\\r\\n]*)(.*?)(?=\\s*?\\|\\s*?\\w+\\s*=|\\s*\\}\\}|[\\s\\r\\n]+==|$)";
-    public static final String PASSIVE_SELECTOR = "(?i)==\\s*(?:Racial\\s+)?Passives?\\s*==[\\s\\r\\n]*(.*?)(?=[\\s\\r\\n]+==|$)";
+    public static final String PASSIVE_SELECTOR =
+            "(?i)==\\s*(?:Racial\\s+)?Passives?\\s*==[\\s\\r\\n]*(.*?)(?=[\\s\\r\\n]+==|$)";
     public static final String HEADERDOC_SELECTOR = "(?i)==\\s*Description\\s*==[\\s\\r\\n]*(.*?)(?=[\\s\\r\\n]+==|$)";
     public static final String RACE_DESCRIPTION_SELECTOR = INFODOC_SELECTOR;
 

@@ -1,21 +1,12 @@
 package mc.sayda.creraces.ability;
 
 public enum AbilityType {
-    /**
-     * Actively triggered by a keypress. Usually has a cooldown and cost.
-     */
+    /** Cast with its keybind. */
     ACTIVE,
-    /**
-     * Always active if the race is selected, but not necessarily a stat boost.
-     * e.g. Night Vision or Underwater Breathing.
-     */
+    /** Reruns its actions on a fixed interval while equipped, e.g. night vision. */
     INNATE,
-    /**
-     * Passive stat boosts or conditional triggers.
-     */
+    /** Like INNATE, but only while its condition holds; on_deactivate runs when it stops holding. */
     PASSIVE,
-    /**
-     * Special ability for transformations or unique mechanics.
-     */
+    /** Cast like ACTIVE; meant for transformations and other signature abilities. */
     ULTIMATE
 }

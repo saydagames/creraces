@@ -20,9 +20,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * What every event trait (on_hit, on_hurt, on_kill, ...) shares: "actions" run when the event
- * happens and "condition" holds, at most once per "cooldown" ticks. Traits whose event has another
- * entity also take "targets" to filter it.
+ * Base for event traits like on_hit. Runs "actions" if "condition" holds, at most every "cooldown"
+ * ticks. "targets" filters the other entity, for events that have one.
  */
 abstract class EventTrait implements TraitRegistry.RaceTrait {
     private final ResourceLocation id;
@@ -35,7 +34,7 @@ abstract class EventTrait implements TraitRegistry.RaceTrait {
     private final TargetFilter targets;
     private String traitId = "";
 
-    /** {@code defaultTargets} is null for events without another entity. */
+    /** {@code defaultTargets} is null if the event has no other entity. */
     EventTrait(JsonObject json, @Nullable Set<String> defaultTargets) {
         this.id = TraitIds.of(json);
         this.actions = ActionRegistry.listFromJson(json, "actions");
@@ -54,7 +53,7 @@ abstract class EventTrait implements TraitRegistry.RaceTrait {
         return traitId;
     }
 
-    /** Runs the actions with {@code target} and {@code pos} as the context, if everything allows it. */
+    /** Returns whether the actions ran and succeeded. */
     protected boolean fire(Player player, @Nullable LivingEntity target, @Nullable BlockPos pos, EventContext event) {
         if (targets != null && target != null && !targets.isValid(target, player)) {
             return false;
@@ -78,10 +77,14 @@ abstract class EventTrait implements TraitRegistry.RaceTrait {
         });
     }
 
-    /** Whether fire would run the actions now, without running them. Targets aren't checked. */
-    protected boolean couldFire(Player player, EventContext event) {
+    /** Whether fire would run the actions. Skips "targets" without a target. */
+    protected boolean allows(Player player, @Nullable LivingEntity target, @Nullable BlockPos pos,
+            EventContext event) {
+        if (targets != null && target != null && !targets.isValid(target, player)) {
+            return false;
+        }
         return event.call(() -> !onCooldown(player)
-                && (condition == null || condition.evaluate(player, null, null, null)));
+                && (condition == null || condition.evaluate(player, target, null, pos)));
     }
 
     private boolean onCooldown(Player player) {

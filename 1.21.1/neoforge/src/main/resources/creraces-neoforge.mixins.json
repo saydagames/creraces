@@ -5,12 +5,15 @@
     "compatibilityLevel": "JAVA_21",
     "minVersion": "0.8",
     "mixins": [
+        "LargeBucketLoaderMixin",
         "DedicatedServerConsoleAccessor",
+        "EntityFluidTypeAccessor",
         "FairyFluidTypeMixin",
         "FairySourceSplashMixin",
         "WaterEquivalentFluidMixin"
     ],
     "client": [
+        "SlotPredictionSnapshotMixin",
         "WorldOpenFlowsMixin"
     ],
     "injectors": {

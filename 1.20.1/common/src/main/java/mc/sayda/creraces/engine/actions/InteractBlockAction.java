@@ -16,7 +16,7 @@ import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 
-/** Right-clicks the block at "position" (the interacted block by default) with the main hand. */
+/** Right-clicks the block at "position" with the main hand. */
 @SuppressWarnings("null")
 public class InteractBlockAction implements ActionRegistry.RaceAction {
     private final Position position;

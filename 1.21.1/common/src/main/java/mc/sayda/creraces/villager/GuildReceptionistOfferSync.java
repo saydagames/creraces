@@ -10,11 +10,10 @@ import net.minecraft.world.item.trading.MerchantOffers;
 import java.util.Comparator;
 
 /**
- * Vanilla activates only Villager.TRADES_PER_LEVEL (2) random trades per villager level, so although all five
- * tier trades are registered at level 1 (see CreRacesForgeVillagerTrades / CreRacesFabricVillagerTrades), a
- * Guild Receptionist would only ever show two of them. Instead of patching Villager.updateTrades(), sync()
- * appends whichever tier offers are missing and sorts the list by tier. IncidentResolver calls it from its
- * INTERACT_ENTITY hook, so the full, ordered set is there the moment a player opens trades.
+ * Makes sure a Guild Receptionist has all five trades. Vanilla only picks two per level
+ * (Villager.TRADES_PER_LEVEL) of the ones from CreRacesNeoForgeVillagerTrades and
+ * CreRacesFabricVillagerTrades, so sync() adds the others and sorts them. Called when a player
+ * interacts with the villager, before the trade screen opens.
  */
 public final class GuildReceptionistOfferSync {
     private GuildReceptionistOfferSync() {
@@ -40,10 +39,9 @@ public final class GuildReceptionistOfferSync {
     }
 
     /**
-     * Both readers go through the QUEST_GRADE component when the cost has no CUSTOM_DATA left,
-     * which is the case for every offer restored from villager save data (ItemCost rebuilds its
-     * display stack from item/count/components). Without that fallback nothing here recognises
-     * an existing tier and sync() appends a second full set of 5 on the next interaction.
+     * Trades of saved villagers have no CUSTOM_DATA, since ItemCost only saves the item, count and
+     * components. getTier and getState use QUEST_GRADE for those, otherwise sync() would add all
+     * trades again.
      */
     private static boolean hasTierOffer(MerchantOffers offers, int tier) {
         for (MerchantOffer offer : offers) {

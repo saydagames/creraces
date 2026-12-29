@@ -21,7 +21,7 @@ import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.function.Supplier;
 
-/** C2S: player requests a chunk claim or unclaim from the territory map. */
+/** C2S: claims or unclaims a chunk on the territory map. */
 @SuppressWarnings("null")
 public class ClaimChunkPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "claim_chunk");
@@ -59,7 +59,7 @@ public class ClaimChunkPacket {
             ResourceLocation raceId = vars != null ? vars.getRace() : null;
             if (raceId == null || raceId.getPath().equals("none")) return;
 
-            // Prevent remote claiming: player must be within a reasonable radius.
+            // Too far away, a negative distance is no limit
             int maxDist = CreRacesConfig.TERRITORY_MAP_CLAIM_MAX_DISTANCE.get();
             if (maxDist >= 0 && (Math.abs(chunkX - player.chunkPosition().x) > maxDist
                     || Math.abs(chunkZ - player.chunkPosition().z) > maxDist)) {
@@ -68,7 +68,12 @@ public class ClaimChunkPacket {
             }
 
             Race race = RaceRegistry.get(raceId);
-            if (race != null && race.enableTerritory() && !FactionLeaderManager.isLeader(player)) {
+            if (race == null || !race.enableTerritory()) {
+                BoundaryHandler.sendClaimResponse(player, new ClaimResponsePacket(ClaimResultType.TERRITORY_DISABLED));
+                return;
+            }
+            FactionLeaderManager.electIfAbsent(player);
+            if (!FactionLeaderManager.isLeader(player)) {
                 BoundaryHandler.sendClaimResponse(player, new ClaimResponsePacket(ClaimResultType.NOT_LEADER));
                 return;
             }
@@ -88,16 +93,18 @@ public class ClaimChunkPacket {
         if (costPerChunk > 0 && vars.getCoins() < costPerChunk) {
             return ClaimResultType.INSUFFICIENT_COINS;
         }
-        if (race != null && !race.claimValidBiomes().isEmpty()) {
+        if (!race.claimValidBiomes().isEmpty()) {
             ServerLevel level = player.serverLevel();
             int sampleY = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
                     chunk.x * 16 + 8, chunk.z * 16 + 8);
-            if (!BiomeChecker.matchesChunk(level, chunk, sampleY, race.claimValidBiomes(), race.claimBiomeThreshold())) {
+            if (!BiomeChecker.matchesChunk(level, chunk, sampleY, race.claimValidBiomes(),
+                    race.claimBiomeThreshold())) {
                 return ClaimResultType.INVALID_BIOME;
             }
         }
 
-        ClaimResultType result = TerritoryManager.get().claimChunk(raceId, chunk, player.getUUID(), costPerChunk).type;
+        ClaimResultType result = TerritoryManager.get()
+                .claimChunk(player.level(), raceId, chunk, player.getUUID(), costPerChunk).type;
         if (result == ClaimResultType.SUCCESS && costPerChunk > 0) {
             vars.setCoins(Math.max(0, vars.getCoins() - costPerChunk));
             vars.sync(player);
@@ -108,7 +115,7 @@ public class ClaimChunkPacket {
     private static ClaimResultType unclaim(ServerPlayer player, IPlayerVariables vars, ResourceLocation raceId,
             ChunkPos chunk) {
         TerritoryManager tm = TerritoryManager.get();
-        ClaimData existing = tm.getClaimAt(chunk);
+        ClaimData existing = tm.getClaimAt(player.level(), chunk);
         if (existing == null || !existing.getRaceId().equals(raceId)) {
             return ClaimResultType.ENEMY_TERRITORY;
         }
@@ -117,7 +124,7 @@ public class ClaimChunkPacket {
         }
 
         int refund = existing.getPricePaid();
-        if (!tm.unclaimChunk(raceId, chunk)) {
+        if (!tm.unclaimChunk(player.level(), raceId, chunk)) {
             return ClaimResultType.ENEMY_TERRITORY;
         }
         if (refund > 0) {

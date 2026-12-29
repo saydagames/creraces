@@ -11,23 +11,34 @@ import net.minecraft.resources.ResourceLocation;
 import java.util.function.Supplier;
 
 /**
- * S2C: opens the mirror screen. It holds no slots, so it is a plain client screen rather than a
- * container menu, opened the same way as the other Open*ScreenPacket types.
+ * S2C: opens the mirror screen, with whether colours are locked by the server's config and whether
+ * it is forced (see MirrorAccess).
  */
 public class OpenMirrorScreenPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "open_mirror_screen");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "open_mirror_screen");
 
-    public OpenMirrorScreenPacket() {
+    private final boolean colorsLocked;
+    private final boolean forced;
+
+    public OpenMirrorScreenPacket(boolean colorsLocked, boolean forced) {
+        this.colorsLocked = colorsLocked;
+        this.forced = forced;
     }
 
     public OpenMirrorScreenPacket(FriendlyByteBuf buf) {
+        this.colorsLocked = buf.readBoolean();
+        this.forced = buf.readBoolean();
     }
 
     public void encode(FriendlyByteBuf buf) {
+        buf.writeBoolean(colorsLocked);
+        buf.writeBoolean(forced);
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         NetworkManager.PacketContext context = contextSupplier.get();
-        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () -> DynamicMirrorScreen.open()));
+        context.queue(() -> EnvExecutor.runInEnv(Env.CLIENT, () -> () ->
+                DynamicMirrorScreen.open(colorsLocked, forced)));
     }
 }

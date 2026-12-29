@@ -1,0 +1,23 @@
+{
+    "creraces:name": "ability.creraces.origins_bridge.launch_into_air.name",
+    "creraces:description": "Throws you high into the air, ready to spread your wings.",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:elytra",
+    "creraces:race": ["origins:elytrian"],
+    "creraces:cooldown": 600,
+    "creraces:actions": [
+        {
+            "type": "creraces:apply_velocity",
+            "mode": "vector",
+            "y": 2,
+            "entity": "self"
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:entity.parrot.fly",
+            "position": {
+                "from": "self"
+            }
+        }
+    ]
+}

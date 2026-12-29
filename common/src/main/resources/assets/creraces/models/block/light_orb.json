@@ -1,0 +1,8 @@
+{
+  "parent": "block/cross",
+  "textures": {
+    "cross": "creraces:block/light_orb",
+    "particle": "creraces:block/light_orb"
+  },
+  "render_type": "cutout"
+}

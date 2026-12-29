@@ -11,19 +11,18 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerPlayer;
 
-import java.util.Objects;
 import java.util.UUID;
 import java.util.function.Supplier;
 
-/** C2S: a team action from the team screen. */
+/** C2S: an action from the team screen. */
 public class TeamRequestPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "team_request");
 
     private static final int DATA_MAX_LEN = 256;
 
     private final Action action;
-    private String data; // Team name or player name
-    private UUID targetUuid; // Target player's UUID for role actions
+    private String data; // Team name for CREATE, player name for INVITE
+    private UUID targetUuid; // Target player for PROMOTE, DEMOTE and KICK
 
     public enum Action {
         CREATE, JOIN, LEAVE, INVITE, TOGGLE_FRIENDLY_FIRE, PROMOTE, DEMOTE, KICK
@@ -110,7 +109,7 @@ public class TeamRequestPacket {
             return;
         int nameMaxLen = CreRacesConfig.NETWORK_TEAM_NAME_MAX_LEN.get();
         if (data.length() > nameMaxLen) {
-            CreRaces.LOGGER.warn("Player {} tried to invite oversized name ({} chars)",
+            CreRaces.LOGGER.warn("Player {} tried to invite a player with an oversized name ({} chars)",
                     player.getName().getString(), data.length());
             data = data.substring(0, nameMaxLen);
         }
@@ -123,11 +122,11 @@ public class TeamRequestPacket {
             ResourceLocation inviterRace = DataUtils.getVariables(player).map(IPlayerVariables::getRace).orElse(null);
             ResourceLocation targetRace = DataUtils.getVariables(target).map(IPlayerVariables::getRace).orElse(null);
             if (inviterRace == null || !inviterRace.equals(targetRace)) {
-                player.sendSystemMessage(Objects.requireNonNull(
-                        Component.translatable("msg.creraces.team.different_race")));
+                player.sendSystemMessage(Component.translatable("msg.creraces.team.different_race"));
                 return;
             }
         }
-        RaceTeamManager.getPlayerTeam(player).ifPresent(team -> RaceTeamManager.invitePlayer(player, target, team.getId()));
+        RaceTeamManager.getPlayerTeam(player)
+                .ifPresent(team -> RaceTeamManager.invitePlayer(player, target, team.getId()));
     }
 }

@@ -12,10 +12,9 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 
-/**
- * Binds an ability to a specific slot, optionally saving the previously bound ability to a customization key.
- */
+/** Binds an ability to a slot. Can save the previous one in a customization. */
 public class BindAbilityAction implements ActionRegistry.RaceAction {
     private final AbilitySlot slot;
     private final ResourceLocation abilityId;
@@ -42,11 +41,11 @@ public class BindAbilityAction implements ActionRegistry.RaceAction {
         return true;
     }
 
-    /** Reads the "slot" field shared by bind and unbind (a1, a2, ...). */
+    /** Reads "slot" (a1, a2, ...). */
     static AbilitySlot parseSlot(JsonObject json) {
         String name = GsonHelper.getAsString(json, "slot");
         try {
-            return AbilitySlot.valueOf(name.toUpperCase());
+            return AbilitySlot.valueOf(name.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             throw new IllegalArgumentException("unknown ability slot '" + name + "'");
         }

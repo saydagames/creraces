@@ -1,0 +1,28 @@
+{
+    "creraces:name": "ability.creraces.origins_bridge.throw_ender_pearl.name",
+    "creraces:description": "Throws an ender pearl, as many times as you like, without the fall damage of landing.",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:ender_pearl",
+    "creraces:race": ["origins:enderian"],
+    "creraces:cooldown": 30,
+    "creraces:actions": [
+        {
+            "type": "creraces:launch_projectile",
+            "projectile": "minecraft:ender_pearl",
+            "speed": 1.5,
+            "inaccuracy": 1
+        },
+        {
+            "type": "creraces:modify_value",
+            "cooldown": "origins:pearl_flight",
+            "value": 100
+        },
+        {
+            "type": "creraces:play_sound",
+            "sound": "minecraft:entity.ender_pearl.throw",
+            "position": {
+                "from": "self"
+            }
+        }
+    ]
+}

@@ -4,30 +4,31 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import dev.architectury.utils.GameInstance;
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.compat.origins.OriginsBridge;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.ActionRegistry.RaceAction;
 import mc.sayda.creraces.engine.condition.Condition;
 import mc.sayda.creraces.engine.condition.ConditionRegistry;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.network.SyncAbilitiesPacket;
 import mc.sayda.creraces.util.GsonHelper;
 import mc.sayda.creraces.util.RemoteDocConfig;
 import mc.sayda.creraces.util.RemoteDocFetcher;
-import mc.sayda.creraces.network.SyncAbilitiesPacket;
+import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.packs.resources.ResourceManager;
 import net.minecraft.server.packs.resources.SimplePreparableReloadListener;
 import net.minecraft.util.profiling.ProfilerFiller;
-import net.minecraft.network.chat.Component;
-import net.minecraft.server.level.ServerPlayer;
 
 import javax.annotation.Nonnull;
 import java.util.ArrayList;
-import java.util.List;
-import java.util.Map;
 import java.util.HashMap;
-import java.util.Objects;
+import java.util.List;
+import java.util.Locale;
+import java.util.Map;
 
-/** Loads abilities from data/creraces/abilities/. */
+/** Loads abilities from data/<namespace>/abilities/ and sends them on to connected clients. */
 public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "abilities";
     private static final Map<ResourceLocation, JsonElement> RAW_DATA = new HashMap<>();
@@ -37,14 +38,14 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
     protected Map<ResourceLocation, JsonElement> prepare(@Nonnull ResourceManager resourceManager,
             @Nonnull ProfilerFiller profiler) {
         CreRaces.LOGGER.info("AbilityManager: Preparing data reload...");
-        Map<ResourceLocation, JsonElement> files = GsonHelper.getJsonFiles(resourceManager, FOLDER);
-        return files != null ? files : new HashMap<>();
+        return GsonHelper.getJsonFiles(resourceManager, FOLDER);
     }
 
     @Override
-    protected void apply(@Nonnull Map<ResourceLocation, JsonElement> data, @Nonnull ResourceManager resourceManager,
+    protected void apply(@Nonnull Map<ResourceLocation, JsonElement> files, @Nonnull ResourceManager resourceManager,
             @Nonnull ProfilerFiller profiler) {
-        CreRaces.LOGGER.info("AbilityManager: Applying data reload ({} files found)", data.size());
+        CreRaces.LOGGER.info("AbilityManager: Applying data reload ({} files found)", files.size());
+        Map<ResourceLocation, JsonElement> data = OriginsBridge.withAbilities(files);
         RAW_DATA.clear();
         RAW_DATA.putAll(data);
         RemoteDocFetcher.clearCache();
@@ -69,9 +70,12 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
     }
 
     private static Ability parseAbility(ResourceLocation id, JsonObject json) {
-        String path = Objects.requireNonNull(id.getPath());
-        String nameStr = Objects.requireNonNull(GsonHelper.getAsString(json, "creraces:name", path));
-        String descStr = GsonHelper.getAsString(json, "creraces:description", "");
+        Component name = GsonHelper.getAsText(json, "creraces:name", id.getPath());
+        Component description = GsonHelper.getAsText(json, "creraces:description", "");
+        // Remote docs use the description key, which only string descriptions have
+        String descStr = json.has("creraces:description") && json.get("creraces:description").isJsonPrimitive()
+                ? json.get("creraces:description").getAsString()
+                : "";
         String typeStr = GsonHelper.getAsString(json, "creraces:type", "ACTIVE");
         String iconStr = GsonHelper.getAsString(json, "creraces:icon", "minecraft:textures/item/barrier.png");
 
@@ -93,7 +97,7 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
 
         AbilityType type = AbilityType.ACTIVE;
         try {
-            type = AbilityType.valueOf(typeStr.toUpperCase());
+            type = AbilityType.valueOf(typeStr.toUpperCase(Locale.ROOT));
         } catch (IllegalArgumentException e) {
             CreRaces.LOGGER.warn("Ability {} has unknown type: {}", id, typeStr);
         }
@@ -110,12 +114,12 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
         List<OverlayBar> overlayBars = OverlayBar.listFromJson(json);
         boolean copiedByClones = GsonHelper.getAsBoolean(json, "creraces:copied_by_clones", true);
 
-        return new Ability(id, Component.translatable(nameStr), Component.translatable(descStr), type, icon,
+        return new Ability(id, name, description, type, icon,
                 cooldown, cost, persistent, allowedRaces, onActivate, onDeactivate, condition,
                 conditionFailMessage, overlayBars, copiedByClones);
     }
 
-    /** creraces:race is either a single race id or an array of them. */
+    /** creraces:race can be one race id or an array. */
     private static List<ResourceLocation> parseAllowedRaces(ResourceLocation id, JsonObject json) {
         List<ResourceLocation> allowedRaces = new ArrayList<>();
         if (!json.has("creraces:race"))
@@ -130,7 +134,7 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
         }
 
         for (JsonElement e : entries) {
-            String raceStr = Objects.requireNonNull(e.getAsString());
+            String raceStr = e.getAsString();
             ResourceLocation raceId = ResourceLocation.tryParse(raceStr);
             if (raceId != null)
                 allowedRaces.add(raceId);
@@ -160,14 +164,16 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
         }
 
         if (json.has("creraces:remote_description")) {
-            RemoteDocConfig remoteConfig = RemoteDocConfig.fromJson(json.getAsJsonObject("creraces:remote_description"));
+            RemoteDocConfig remoteConfig =
+                    RemoteDocConfig.fromJson(json.getAsJsonObject("creraces:remote_description"));
             if (remoteConfig != null) {
                 AbilityRegistry.registerRemoteDoc(id, remoteConfig);
             }
         }
 
         if (json.has("creraces:remote_full_description")) {
-            RemoteDocConfig remoteConfig = RemoteDocConfig.fromJson(json.getAsJsonObject("creraces:remote_full_description"));
+            RemoteDocConfig remoteConfig =
+                    RemoteDocConfig.fromJson(json.getAsJsonObject("creraces:remote_full_description"));
             if (remoteConfig != null) {
                 AbilityRegistry.registerRemoteFullDoc(id, remoteConfig);
             }
@@ -178,7 +184,7 @@ public class AbilityManager extends SimplePreparableReloadListener<Map<ResourceL
         internalApply(data);
     }
 
-    /** Builds the ability sync packet from the raw JSON of the last reload, e.g. for a joining player. */
+    /** Built from the raw JSON of the last reload. */
     public static SyncAbilitiesPacket createSyncPacket() {
         Map<ResourceLocation, String> stringData = new HashMap<>();
         RAW_DATA.forEach((id, element) -> stringData.put(id, element.toString()));

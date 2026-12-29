@@ -1,0 +1,10 @@
+{
+    "type": "minecraft:crafting_shapeless",
+    "category": "misc",
+    "ingredients": [
+        { "item": "minecraft:book" },
+        { "item": "minecraft:amethyst_shard" },
+        { "item": "minecraft:lapis_lazuli" }
+    ],
+    "result": { "id": "creraces:spellbook", "count": 1 }
+}

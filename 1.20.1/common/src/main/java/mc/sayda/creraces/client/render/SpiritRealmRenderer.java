@@ -1,12 +1,16 @@
 package mc.sayda.creraces.client.render;
 
 import com.mojang.blaze3d.systems.RenderSystem;
-import com.mojang.blaze3d.vertex.*;
+import com.mojang.blaze3d.vertex.BufferBuilder;
+import com.mojang.blaze3d.vertex.BufferUploader;
+import com.mojang.blaze3d.vertex.DefaultVertexFormat;
+import com.mojang.blaze3d.vertex.PoseStack;
+import com.mojang.blaze3d.vertex.Tesselator;
+import com.mojang.blaze3d.vertex.VertexFormat;
 import com.mojang.math.Axis;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.engine.SpiritMobilityHandler;
 import mc.sayda.creraces.registry.ModGameRules;
-
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
 import net.minecraft.client.renderer.GameRenderer;
@@ -36,8 +40,7 @@ public class SpiritRealmRenderer {
                 int width = mc.getWindow().getGuiScaledWidth();
                 int height = mc.getWindow().getGuiScaledHeight();
 
-                // GuiGraphics.fill() uses RenderType.gui() which already handles blending;
-                // manual RenderSystem blend calls here corrupt the GuiGraphics batch pipeline
+                // Uses RenderType.gui(), so don't touch the blend state here
                 graphics.fill(0, 0, width, height, 0x2240BFFF);
             }
         });
@@ -61,7 +64,7 @@ public class SpiritRealmRenderer {
         }
     }
 
-    /** Called from LevelRendererMixin in place of vanilla's sun and moon draws to render the spirit moons. */
+    /** Called by LevelRendererMixin instead of vanilla's sun and moon. */
     public static void renderSecondMoon(PoseStack poseStack, float partialTicks, boolean isMirror) {
         Minecraft mc = Minecraft.getInstance();
         if (mc.player == null || mc.level == null)
@@ -69,29 +72,26 @@ public class SpiritRealmRenderer {
 
         DataUtils.getVariables(mc.player).ifPresent(vars -> {
             if (vars.isInSpiritRealm()) {
+                // Leave depth writes off, or the dark plane below the horizon covers the world underground
                 RenderSystem.enableBlend();
                 RenderSystem.disableDepthTest();
-                RenderSystem.depthMask(false);
 
-                // The Anchor Moon follows the natural vanilla orbital path
+                // The normal moon
                 renderMoonUnit(poseStack, partialTicks, false, isMirror);
 
-                // The Spirit Moon follows the Main Moon's path, orbiting it and aligning on Day 9
+                // The spirit moon, lined up on the ninth night
                 renderMoonUnit(poseStack, partialTicks, true, isMirror);
 
-                RenderSystem.setShaderColor(1.0F, 1.0F, 1.0F, 1.0F);
+                RenderSystem.setShaderColor(1.0f, 1.0f, 1.0f, 1.0f);
                 RenderSystem.enableDepthTest();
-                RenderSystem.depthMask(true);
             }
         });
     }
 
     private static void renderMoonUnit(PoseStack poseStack, float partialTicks, boolean isSecond, boolean isMirror) {
         Minecraft mc = Minecraft.getInstance();
-        if (mc.level == null) return;
-
         double time = (double) mc.level.getDayTime() + partialTicks;
-        // 216,000 ticks = 9 Minecraft days
+        // 9 days
         double progress = (time % 216000.0) / 216000.0;
 
         RenderSystem.setShader(GameRenderer::getPositionTexShader);
@@ -99,28 +99,23 @@ public class SpiritRealmRenderer {
 
         poseStack.pushPose();
 
-        // Same celestial-arc rotation vanilla applies before drawing the sun/moon (see
-        // LevelRenderer.renderSky), so these moons travel across the sky with time of day instead
-        // of sitting fixed at the pole. Applied here rather than inherited from the caller:
-        // LevelRendererMixin hands over a fresh camera-only pose stack, not the one vanilla rotates.
+        // The same rotation as in LevelRenderer.renderSky, which LevelRendererMixin's pose doesn't have yet
         poseStack.mulPose(Axis.YP.rotationDegrees(-90.0f));
         poseStack.mulPose(Axis.XP.rotationDegrees(mc.level.getTimeOfDay(partialTicks) * 360.0f));
 
-        // Universal 180-degree texture rotation for Spirit Realm moons
+        // Turned 180 degrees from vanilla's
         poseStack.mulPose(Axis.YP.rotationDegrees(180));
 
         if (isSecond) {
-            // Align at 210,000 ticks: this is the Night 9 peak (Spirit Moon aligns here)
+            // Midnight of the ninth night
             double alignmentPoint = 210000.0 / 216000.0;
             double orbitAngle = (progress - alignmentPoint) * 360.0;
             double rad = Math.toRadians(orbitAngle);
 
             float radius = 25.0f;
-            // Shift the pivot so the orbit passes through (0,0) at angle 0
+            // Moves the orbit through (0,0) at angle 0
             float xOffset = (float) (Math.cos(rad) * radius - radius);
             float zOffset = (float) (Math.sin(rad) * radius);
-
-            // Translate on the celestial plane (XZ)
             poseStack.translate(xOffset, 0, zOffset);
 
             RenderSystem.setShaderColor(0.4f, 1.0f, 0.9f, MOON_ALPHA);
@@ -131,27 +126,27 @@ public class SpiritRealmRenderer {
         Matrix4f matrix = poseStack.last().pose();
         BufferBuilder bufferBuilder = Tesselator.getInstance().getBuilder();
 
-        // Same UV mapping as vanilla's 4x2 moon phase atlas
+        // Same UVs as vanilla's 4x2 moon texture
         int phase = mc.level.getMoonPhase();
         int column = phase % 4;
         int row = phase / 4 % 2;
-        float u1 = (float) column / 4.0F;
-        float v1 = (float) row / 2.0F;
-        float u2 = (float) (column + 1) / 4.0F;
-        float v2 = (float) (row + 1) / 2.0F;
+        float u1 = (float) column / 4.0f;
+        float v1 = (float) row / 2.0f;
+        float u2 = (float) (column + 1) / 4.0f;
+        float v2 = (float) (row + 1) / 2.0f;
 
-        // Follow vanilla celestial arch (Y = 100 for Sun-mirror, Y = -100 for Moon)
-        float yPos = isMirror ? 100.0F : -100.0F;
+        // The sun is at 100 and the moon at -100
+        float yPos = isMirror ? 100.0f : -100.0f;
 
         bufferBuilder.begin(VertexFormat.Mode.QUADS, DefaultVertexFormat.POSITION_TEX);
         if (isMirror) {
-            // Sun-pole winding (Y = 100): this order keeps the quad from being culled when seen from below
+            // Reversed, to be visible from below
             bufferBuilder.vertex(matrix, -MOON_SIZE, yPos, -MOON_SIZE).uv(u1, v1).endVertex();
             bufferBuilder.vertex(matrix, MOON_SIZE, yPos, -MOON_SIZE).uv(u2, v1).endVertex();
             bufferBuilder.vertex(matrix, MOON_SIZE, yPos, MOON_SIZE).uv(u2, v2).endVertex();
             bufferBuilder.vertex(matrix, -MOON_SIZE, yPos, MOON_SIZE).uv(u1, v2).endVertex();
         } else {
-            // Moon-pole winding (Y = -100): standard celestial order
+            // Vanilla's order
             bufferBuilder.vertex(matrix, -MOON_SIZE, yPos, MOON_SIZE).uv(u1, v2).endVertex();
             bufferBuilder.vertex(matrix, MOON_SIZE, yPos, MOON_SIZE).uv(u2, v2).endVertex();
             bufferBuilder.vertex(matrix, MOON_SIZE, yPos, -MOON_SIZE).uv(u2, v1).endVertex();

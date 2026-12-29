@@ -13,11 +13,7 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import javax.annotation.Nullable;
 import java.util.UUID;
 
-/**
- * An attribute modifier the engine keeps in sync with its JSON value and condition. The JSON is
- * kept for saving and change detection; the parsed Condition and ScalingValue are built once and
- * carried over by {@link #withNextCheck}.
- */
+/** An attribute modifier that is updated from its JSON value and condition. The JSON is kept for saving. */
 public final class ManagedModifier {
 
     private final UUID uuid;
@@ -69,26 +65,27 @@ public final class ManagedModifier {
         return ScalingValue.fromJson(wrapper, "value", 0.0);
     }
 
-    public UUID uuid()              { return uuid; }
+    public UUID uuid() { return uuid; }
     public ResourceLocation attributeId() { return attributeId; }
-    public JsonElement valueJson()  { return valueJson; }
+    public JsonElement valueJson() { return valueJson; }
     public AttributeModifier.Operation operation() { return operation; }
-    public String name()            { return name; }
+    public String name() { return name; }
     public JsonObject conditionJson() { return conditionJson; }
-    public boolean hasLifecycle()   { return hasLifecycle; }
-    public int interval()           { return interval; }
-    public long nextCheck()         { return nextCheck; }
+    public boolean hasLifecycle() { return hasLifecycle; }
+    public int interval() { return interval; }
+    public long nextCheck() { return nextCheck; }
 
-    public Condition getCondition()         { return cachedCondition; }
-    public ScalingValue getScalingValue()   { return cachedScalingValue; }
+    public Condition getCondition() { return cachedCondition; }
+    public ScalingValue getScalingValue() { return cachedScalingValue; }
 
-    public boolean shouldCheck(long currentTick) {
-        return currentTick >= nextCheck;
+    /** Uses the game time, since the player's tick count restarts on login. */
+    public boolean shouldCheck(long gameTime) {
+        return gameTime >= nextCheck;
     }
 
-    public ManagedModifier withNextCheck(long currentTick) {
+    public ManagedModifier withNextCheck(long gameTime) {
         return new ManagedModifier(uuid, attributeId, valueJson, operation, name, conditionJson, hasLifecycle,
-                interval, currentTick + interval, cachedCondition, cachedScalingValue);
+                interval, gameTime + interval, cachedCondition, cachedScalingValue);
     }
 
     public CompoundTag toNBT() {

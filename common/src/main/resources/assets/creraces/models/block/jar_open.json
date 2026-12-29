@@ -1,0 +1,9 @@
+{
+  "parent": "creraces:custom/jar_open",
+  "textures": {
+    "0": "minecraft:block/oak_planks",
+    "1": "minecraft:block/glass",
+    "particle": "minecraft:block/glass"
+  },
+  "render_type": "cutout"
+}

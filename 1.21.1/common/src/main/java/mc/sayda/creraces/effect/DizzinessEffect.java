@@ -5,7 +5,7 @@ import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.Vec3;
 
-/** Replaces the entity's horizontal movement with a random stagger every tick. */
+/** Makes the entity stagger around randomly. */
 public class DizzinessEffect extends MobEffect {
     public DizzinessEffect(MobEffectCategory category, int color) {
         super(category, color);
@@ -21,7 +21,7 @@ public class DizzinessEffect extends MobEffect {
 
         Vec3 currentMovement = entity.getDeltaMovement();
         entity.setDeltaMovement(randomX, currentMovement.y, randomZ);
-        entity.hurtMarked = true; // pushes the new velocity to the client
+        entity.hurtMarked = true; // sync to the client
         return true;
     }
 

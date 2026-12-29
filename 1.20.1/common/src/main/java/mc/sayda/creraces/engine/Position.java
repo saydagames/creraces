@@ -5,12 +5,15 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
-import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
@@ -18,20 +21,18 @@ import javax.annotation.Nullable;
 
 /**
  * A place in the world, read from a "position" object:
- * <pre>{ "from": "self" | "target" | "block" | "look" | "origin", "x": 0, "y": 0, "z": 0,
- *   "forward": 0, "range": 10, "adjacent": false, "math": "floor" }</pre>
- * Entities resolve to their feet, blocks to their corner coordinates (add 0.5 for the centre),
- * "block" is the interacted block, "look" the block under the crosshair within "range" ("adjacent"
- * takes the air block on the face that was hit) and "origin" is 0, 0, 0 for absolute coordinates.
- * The offsets are scaling values; "forward" moves along the caster's horizontal facing, and "math"
- * rounds the result when it is used as a block position. "Self" and "look" measure from the clone
- * while one repeats a cast (see CastSource).
+ * <pre>{ "from": "self" | "eyes" | "target" | "block" | "look" | "aim" | "origin" | "spawn", "x": 0, "y": 0, "z": 0,
+ *   "forward": 0, "right": 0, "range": 10, "adjacent": false, "math": "floor" }</pre>
+ * Entities use their feet and blocks their corner. "block" is the interacted block and "look" the
+ * one under the crosshair ("adjacent" for the space in front of it). "aim" is the exact spot looked
+ * at, or the end of the range. "origin" is 0, 0, 0. <p> Offsets are scaling values. "forward" and
+ * "right" are relative to the caster's horizontal facing.
  */
 @SuppressWarnings("null")
 public final class Position {
-    /** Where a position is measured from. AUTO is the default of some actions: the target, else the caster. */
+    /** Where a position starts from. AUTO is the target, or the caster without one. */
     public enum Source {
-        AUTO, SELF, TARGET, BLOCK, LOOK, ORIGIN
+        AUTO, SELF, EYES, TARGET, BLOCK, LOOK, AIM, ORIGIN, SPAWN
     }
 
     private static final double DEFAULT_LOOK_RANGE = 10.0;
@@ -41,17 +42,19 @@ public final class Position {
     private final ScalingValue y;
     private final ScalingValue z;
     private final ScalingValue forward;
+    private final ScalingValue right;
     private final ScalingValue range;
     private final boolean adjacent;
     private final ScalingValue.MathOp math;
 
     private Position(Source source, ScalingValue x, ScalingValue y, ScalingValue z, ScalingValue forward,
-            ScalingValue range, boolean adjacent, ScalingValue.MathOp math) {
+            ScalingValue right, ScalingValue range, boolean adjacent, ScalingValue.MathOp math) {
         this.source = source;
         this.x = x;
         this.y = y;
         this.z = z;
         this.forward = forward;
+        this.right = right;
         this.range = range;
         this.adjacent = adjacent;
         this.math = math;
@@ -61,10 +64,10 @@ public final class Position {
         return of(source, 0);
     }
 
-    /** {@code source} lifted by {@code yOffset}, e.g. particles a block above the feet. */
     public static Position of(Source source, double yOffset) {
         return new Position(source, ScalingValue.fixed(0), ScalingValue.fixed(yOffset), ScalingValue.fixed(0),
-                ScalingValue.fixed(0), ScalingValue.fixed(DEFAULT_LOOK_RANGE), false, ScalingValue.MathOp.FLOOR);
+                ScalingValue.fixed(0), ScalingValue.fixed(0), ScalingValue.fixed(DEFAULT_LOOK_RANGE), false,
+                ScalingValue.MathOp.FLOOR);
     }
 
     public static Position fromJson(JsonObject json, String key, Position fallback) {
@@ -83,6 +86,7 @@ public final class Position {
                 ScalingValue.fromJson(obj, "y", 0.0),
                 ScalingValue.fromJson(obj, "z", 0.0),
                 ScalingValue.fromJson(obj, "forward", 0.0),
+                ScalingValue.fromJson(obj, "right", 0.0),
                 ScalingValue.fromJson(obj, "range", DEFAULT_LOOK_RANGE),
                 GsonHelper.getAsBoolean(obj, "adjacent", false),
                 ScalingValue.parseMath(obj, ScalingValue.MathOp.FLOOR));
@@ -92,15 +96,18 @@ public final class Position {
     public static Source parseSource(String name) {
         return switch (name) {
             case "self" -> Source.SELF;
+            case "eyes" -> Source.EYES;
             case "target" -> Source.TARGET;
             case "block" -> Source.BLOCK;
             case "look" -> Source.LOOK;
+            case "aim" -> Source.AIM;
             case "origin" -> Source.ORIGIN;
+            case "spawn" -> Source.SPAWN;
             default -> null;
         };
     }
 
-    /** The exact point, or null when the source is missing (no target, no block, nothing in sight). */
+    /** Null if there is no target or block. */
     @Nullable
     public Vec3 resolve(Player caster, @Nullable LivingEntity target, @Nullable AbilitySlot slot,
             @Nullable BlockPos interactPos) {
@@ -108,12 +115,16 @@ public final class Position {
         if (base == null) {
             return null;
         }
-        Vec3 point = base.add(x.evaluate(caster, target, slot, interactPos), y.evaluate(caster, target, slot, interactPos),
+        Vec3 point = base.add(x.evaluate(caster, target, slot, interactPos),
+                y.evaluate(caster, target, slot, interactPos),
                 z.evaluate(caster, target, slot, interactPos));
         double ahead = forward.evaluate(caster, target, slot, interactPos);
-        if (ahead != 0) {
+        double aside = right.evaluate(caster, target, slot, interactPos);
+        if (ahead != 0 || aside != 0) {
             double yaw = Math.toRadians(CastSource.self(caster).getYRot());
-            point = point.add(-Math.sin(yaw) * ahead, 0, Math.cos(yaw) * ahead);
+            double sin = Math.sin(yaw);
+            double cos = Math.cos(yaw);
+            point = point.add(-sin * ahead - cos * aside, 0, cos * ahead - sin * aside);
         }
         return point;
     }
@@ -131,6 +142,7 @@ public final class Position {
         return switch (source) {
             case AUTO -> (target != null ? target : self).position();
             case SELF -> self.position();
+            case EYES -> self.getEyePosition();
             case TARGET -> target != null ? target.position() : null;
             case BLOCK -> interactPos != null ? Vec3.atLowerCornerOf(interactPos) : null;
             case LOOK -> {
@@ -141,11 +153,13 @@ public final class Position {
                 BlockPos block = adjacent ? hit.getBlockPos().relative(hit.getDirection()) : hit.getBlockPos();
                 yield Vec3.atLowerCornerOf(block);
             }
+            case AIM -> aimedAt(caster, self, range.evaluate(caster, target));
             case ORIGIN -> Vec3.ZERO;
+            case SPAWN -> Vec3.atLowerCornerOf(caster.level().getSharedSpawnPos());
         };
     }
 
-    /** The coordinates of a bare source, as the position(...) scaling value reads them. */
+    /** The position without offsets, for the position(...) scaling value. */
     @Nullable
     public static Vec3 base(Source source, Player caster, @Nullable LivingEntity target,
             @Nullable BlockPos interactPos) {
@@ -164,7 +178,32 @@ public final class Position {
         };
     }
 
-    /** Ray-traces block outlines (fluids ignored) along an entity's view, up to {@code range} blocks. */
+    /**
+     * What the viewer looks at within {@code range}: the feet of the first entity, or the point on
+     * a solid block, or the end of the range.
+     */
+    public static Vec3 aimedAt(Player caster, LivingEntity viewer, double range) {
+        Vec3 eye = viewer.getEyePosition();
+        Vec3 look = viewer.getViewVector(1f);
+        Vec3 end = eye.add(look.scale(range));
+        BlockHitResult wall = firstSolidBlock(viewer, eye, end);
+        if (wall.getType() != HitResult.Type.MISS) {
+            end = wall.getLocation();
+        }
+        AABB swept = viewer.getBoundingBox().expandTowards(look.scale(range)).inflate(1.0);
+        EntityHitResult hit = ProjectileUtil.getEntityHitResult(viewer.level(), viewer, eye, end, swept,
+                entity -> entity instanceof LivingEntity living && living != caster && living != viewer
+                        && living.isAlive() && !living.isSpectator());
+        return hit != null ? hit.getEntity().position() : end;
+    }
+
+    /** The first solid block between two points, or a miss. Goes through grass and flowers. */
+    public static BlockHitResult firstSolidBlock(Entity source, Vec3 start, Vec3 end) {
+        return source.level().clip(new ClipContext(start, end, ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE,
+                source));
+    }
+
+    /** Ignores fluids. */
     public static BlockHitResult raycast(Level level, Entity viewer, double range) {
         Vec3 eye = viewer.getEyePosition(1f);
         return level.clip(new ClipContext(eye, eye.add(viewer.getViewVector(1f).scale(range)),

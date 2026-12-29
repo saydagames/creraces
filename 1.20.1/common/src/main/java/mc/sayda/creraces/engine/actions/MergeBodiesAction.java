@@ -19,10 +19,9 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * Merges the caster's bodies within "radius" back into them, each adding its "state" and health,
- * as long as the caster's state stays at or under "max". Each of the "tallies", a customization
- * and state pair, is settled between them: the strongest side stays ahead by what it has over the
- * runner-up. Fails if no body could be merged.
+ * Merges the caster's bodies within "radius" into them, with their "state" (up to "max") and
+ * health. "tallies" are pairs of a customization and a state where the strongest side stays, minus
+ * the second. Fails if none could be merged.
  */
 public class MergeBodiesAction implements ActionRegistry.RaceAction {
     private final ResourceLocation state;

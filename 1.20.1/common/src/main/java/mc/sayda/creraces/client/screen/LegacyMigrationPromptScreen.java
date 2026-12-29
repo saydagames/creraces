@@ -9,9 +9,8 @@ import javax.annotation.Nonnull;
 import java.util.function.IntConsumer;
 
 /**
- * Asks what to do with a CreRaces Classic world before singleplayer loads it. LegacyWorldLoadGate
- * opens it before WorldOpenFlows.loadLevel runs, so the answer only decides whether loading goes
- * ahead; nothing waits on this screen, which keeps it clear of the integrated server's startup.
+ * Asks what to do with a CreRaces Classic world. LegacyWorldLoadGate opens this before the world
+ * starts to load, so nothing is waiting for the answer.
  */
 @SuppressWarnings("null")
 public class LegacyMigrationPromptScreen extends Screen {
@@ -24,7 +23,7 @@ public class LegacyMigrationPromptScreen extends Screen {
 
     private final IntConsumer onChoice;
 
-    /** @param onChoice receives the chosen option, 1 to 3 */
+    /** @param onChoice gets the option from 1 to 3 */
     public LegacyMigrationPromptScreen(IntConsumer onChoice) {
         super(Component.translatable("screen.creraces.legacy_migration.title"));
         this.onChoice = onChoice;
@@ -67,7 +66,7 @@ public class LegacyMigrationPromptScreen extends Screen {
         }
     }
 
-    /** Top of the whole block (title, body, options), centred vertically but never above y = 20. */
+    /** Centred, but never above y = 20. */
     private int layoutStartY() {
         int totalHeight = titleHeight() + TITLE_GAP + bodyHeight() + SECTION_GAP;
         for (int option = 1; option <= OPTION_COUNT; option++) {
@@ -80,7 +79,7 @@ public class LegacyMigrationPromptScreen extends Screen {
         return layoutStartY() + titleHeight() + TITLE_GAP + bodyHeight() + SECTION_GAP;
     }
 
-    /** One option's button, its wrapped description and the gap before the next option. */
+    /** Height of the button, its description and the gap below. */
     private int optionBlockHeight(int option) {
         int descriptionLines = Math.max(1, this.font.split(Component.translatable(descriptionKey(option)),
                 CONTENT_WIDTH).size());

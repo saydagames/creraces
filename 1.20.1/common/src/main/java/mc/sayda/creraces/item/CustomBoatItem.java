@@ -34,12 +34,13 @@ public class CustomBoatItem extends Item {
         Vec3 viewVec = player.getViewVector(1.0F);
         for (Entity entity : level.getEntities(player,
                 player.getBoundingBox().expandTowards(viewVec.scale(5.0D)).inflate(1.0D))) {
-            if (entity.isPickable() && entity.getBoundingBox().inflate(entity.getPickRadius()).contains(player.getEyePosition())) {
+            if (entity.isPickable() && entity.getBoundingBox().inflate(entity.getPickRadius())
+                    .contains(player.getEyePosition())) {
                 return InteractionResultHolder.pass(itemStack);
             }
         }
         if (hitResult.getType() == HitResult.Type.BLOCK) {
-            // Built on both sides, like vanilla, so the client also refuses a spot where the boat won't fit
+            // On both sides like vanilla, so the client also sees if it doesn't fit
             Boat boat = entityType.get().create(level);
             if (boat != null) {
                 Vec3 loc = hitResult.getLocation();

@@ -13,14 +13,14 @@ import net.minecraft.world.item.ItemStack;
 import java.util.EnumSet;
 import java.util.UUID;
 
-/** Points a servant at the target its owner marked with the staff in attack mode. */
+/** Makes a servant attack the target its owner marked with the staff. */
 public class ServantAttackGoal extends Goal {
     private final Mob mob;
     private Player owner;
 
     public ServantAttackGoal(Mob mob) {
         this.mob = mob;
-        // TARGET only, so MeleeAttackGoal keeps the MOVE and LOOK flags it needs to reach the target.
+        // Leave MOVE and LOOK for MeleeAttackGoal
         this.setFlags(EnumSet.of(Goal.Flag.TARGET));
     }
 
@@ -52,7 +52,7 @@ public class ServantAttackGoal extends Goal {
 
         UUID targetId = tag.getUUID(CommandingStaffItem.TAG_COMMAND_TARGET);
         Entity target = mob.level() instanceof ServerLevel serverLevel ? serverLevel.getEntity(targetId) : null;
-        // Never turn on the owner, even if they marked themselves.
+        // Never the owner
         if (target instanceof LivingEntity livingTarget && livingTarget.isAlive() && livingTarget != owner) {
             mob.setTarget(livingTarget);
         } else {

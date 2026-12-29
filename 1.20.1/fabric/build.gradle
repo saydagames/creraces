@@ -10,48 +10,33 @@ architectury {
     fabric()
 }
 
-// The JSON engine game tests. Kept out of main so they never ship.
-sourceSets {
-    gametest {
-        compileClasspath += sourceSets.main.compileClasspath + sourceSets.main.output
-        runtimeClasspath += sourceSets.main.runtimeClasspath + sourceSets.main.output
-    }
-}
-
 loom {
     mixin {
         defaultRefmapName = "creraces-fabric.refmap.json"
     }
     accessWidenerPath = project(":1.20.1:common").file("src/main/resources/creraces.accesswidener")
     runs {
-        // Fabric's dev client otherwise picks a fresh random offline username (and
-        // therefore a new player UUID) on every launch, orphaning anything keyed to
-        // the player's UUID (e.g. commanded servants) between runs. Pin it like Forge's
-        // dev runs already do, so the same offline player persists across restarts.
+        // Keeps the same player between runs
         client {
             programArgs "--username", "Dev"
         }
-        // Headless test server: fails the build if a test fails. See src/gametest.
-        gametest {
-            server()
-            name "Game Tests"
-            source sourceSets.gametest
-            runDir "build/gametest"
-            vmArg "-Dfabric-api.gametest"
-            vmArg "-Dfabric-api.gametest.report-file=${layout.buildDirectory.get()}/gametest-report.xml"
-        }
-        // A second dev client with its own name and folder, to join a dev server beside the first.
+        // A second client for testing multiplayer
         client2 {
             client()
             name "Client 2"
             programArgs "--username", "Dev2"
             runDir "run-client2"
         }
-        // Its own folder, so a dev server can run beside the dev client without sharing logs or config.
+        // Separate folder, so it can run next to the client
         server {
             runDir "run-server"
         }
     }
+}
+
+// Local test setup, not in the repository
+if (file("gametest.gradle").exists()) {
+    apply from: "gametest.gradle"
 }
 
 configurations {
@@ -70,38 +55,38 @@ dependencies {
     common(project(path: ":1.20.1:common", configuration: "namedElements")) { transitive = false }
     shadowCommon(project(path: ":1.20.1:common", configuration: "transformProductionFabric")) { transitive = false }
     implementation "com.google.code.findbugs:jsr305:3.0.2"
+    // Forge's config system for Fabric
+    modImplementation group: "fuzs.forgeconfigapiport", name: "forgeconfigapiport-fabric",
+            version: rootProject.property('1_20_1_forge_config_api_port_version')
 
-    // Twilight Lib - Direct File Dependency
+    // Built from source next to this repository, see the README
     modImplementation files("${rootProject.projectDir.parentFile}/twilight-lib/1.20.1/fabric/build/libs/twilight_lib-1.20.1-fabric-${rootProject.twilight_lib_version}.jar")
 
-    // Cardinal Components API
+    // Trinkets only has these as nested jars, which don't work for compiling
     modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-base:5.2.3"
     modImplementation "dev.onyxstudios.cardinal-components-api:cardinal-components-entity:5.2.3"
     modImplementation "curse.maven:pehkui-319596:4684391"
+    // Required by Pehkui
     modImplementation "com.github.Virtuoel:KanosConfig:0.4.1"
-    // Fabric Loader only ships MixinExtras from 0.15 on, so the jar carries its own for older loaders.
+    // Fabric Loader has MixinExtras since 0.15, older ones need it in the jar
     modRuntimeOnly "io.github.llamalad7:mixinextras-fabric:0.5.3"
     include "io.github.llamalad7:mixinextras-fabric:0.5.3"
     modRuntimeOnly "mezz.jei:jei-1.20.1-fabric:15.2.0.27"
+    // Profiler for dev runs, needs Kotlin. 1.12.3 is the last Kotlin version for Fabric Loader 0.16.5.
+    modRuntimeOnly("maven.modrinth:observable:4.4.2+fabric") { exclude group: "net.fabricmc", module: "fabric-loader" }
+    modRuntimeOnly("net.fabricmc:fabric-language-kotlin:1.12.3+kotlin.2.0.21") { exclude group: "net.fabricmc", module: "fabric-loader" }
     modImplementation "curse.maven:terrablender-fabric-565956:6290449"
-    // TerraBlender-Fabric jar-in-jars NightConfig (core+toml 3.6.7) for its own config file, but
-    // curse.maven jars don't carry Maven metadata for Loom to extract nested jars in dev runs.
-    // Declared directly so the classes are guaranteed to be on the runtime classpath.
+    // Nested in the TerraBlender jar, but dev runs don't load them from there
     implementation "com.electronwill.night-config:core:3.6.7"
     implementation "com.electronwill.night-config:toml:3.6.7"
     modImplementation "curse.maven:trinkets-341284:5173501"
-    // JourneyMap's Fabric build declares a Loom version this project's (outdated) Loom plugin
-    // refuses to process at configure time, so it is not pulled in here for local dev-testing the
-    // way it is on the NeoForge/Forge modules. The integration itself only needs the compile-time
-    // API dependency in common/build.gradle and works fully for any player with JourneyMap installed.
+    // JourneyMap isn't added for dev runs, its Fabric jar needs a newer Loom
 }
 
 processResources {
     inputs.property "version", project.version
 
-    // Fabric Loader reads the accessWidener file from this mod's own resource root at
-    // runtime (unlike Forge, which bakes AW into bytecode at build time), so the shared
-    // file from :1.20.1:common has to be physically copied in here too.
+    // Fabric Loader reads the access widener from the mod jar
     from(project(":1.20.1:common").file("src/main/resources/creraces.accesswidener"))
 
     filesMatching("fabric.mod.json") {

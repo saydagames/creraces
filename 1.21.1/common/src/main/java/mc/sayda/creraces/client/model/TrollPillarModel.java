@@ -10,10 +10,7 @@ import net.minecraft.client.model.geom.builders.*;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.Entity;
 
-/**
- * The Troll Pillar, ported from Classic's ModelTrollPillar2 (Blockbench 4.2.5, 1.17-1.18 format).
- * Texture: {@code creraces:textures/entities/black_stone_bricks.png}
- */
+/** Ported from Classic's ModelTrollPillar2 (Blockbench 4.2.5). */
 public class TrollPillarModel<T extends Entity> extends EntityModel<T> {
 
     public static final ModelLayerLocation LAYER_LOCATION = new ModelLayerLocation(
@@ -178,7 +175,7 @@ public class TrollPillarModel<T extends Entity> extends EntityModel<T> {
     @Override
     public void setupAnim(T entity, float limbSwing, float limbSwingAmount, float ageInTicks,
             float netHeadYaw, float headPitch) {
-        // Stationary entity - no animation
+        // Doesn't move
     }
 
     @Override

@@ -9,7 +9,7 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Removes the target from the world without killing it. Players are never removed. */
+/** Removes the target without killing it. Doesn't work on players. */
 public class RemoveEntityAction implements ActionRegistry.RaceAction {
 
     @Override

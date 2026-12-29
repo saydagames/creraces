@@ -6,8 +6,8 @@ import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * Troll sunlight penalty. Pins movement speed to zero here; PlayerMixin also blocks attacking and
- * interacting and LivingEntityMixin blocks jumping while it is active.
+ * Turns trolls to stone in sunlight. Also blocks attacking and interacting (PlayerMixin) and
+ * jumping (LivingEntityMixin).
  */
 public class FrozenEffect extends SimpleEffect {
     public FrozenEffect(MobEffectCategory category, int color) {

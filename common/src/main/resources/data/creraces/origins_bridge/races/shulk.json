@@ -1,0 +1,110 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.shulk.name",
+    "creraces:description": "Shulks carry a shell of armor and a pocket of storage, but shields are useless to them and they tire quickly.",
+    "creraces:icon": "minecraft:shulker_shell",
+    "creraces:portrait": "minecraft:shulker_shell",
+    "creraces:difficulty": 1,
+    "creraces:index": 1104,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "creraces:starting_abilities": [
+        "origins:shulker_inventory"
+    ],
+    "shulker_inventory": [
+        {
+            "id": "origins:shulker_inventory/0",
+            "type": "creraces:inventory",
+            "inventory": "origins:shulker_inventory",
+            "title": "container.creraces.origins_bridge.shulker_inventory",
+            "columns": 3,
+            "rows": 3
+        }
+    ],
+    "natural_armor": [
+        {
+            "id": "origins:natural_armor/0",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.armor",
+            "value": 8,
+            "operation": "add_value"
+        }
+    ],
+    "no_shield": [
+        {
+            "id": "origins:no_shield/0",
+            "type": "creraces:item_interaction",
+            "item": "minecraft:shield",
+            "actions": [
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:and",
+                        "conditions": []
+                    },
+                    "if_true": []
+                }
+            ]
+        }
+    ],
+    "more_exhaustion": [
+        {
+            "id": "origins:more_exhaustion/0",
+            "type": "creraces:passives",
+            "creraces:exhaustion_multiplier": 1.6
+        }
+    ],
+    "strong_arms": [
+        {
+            "id": "origins:strong_arms/0",
+            "type": "creraces:mining",
+            "harvest": true,
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    {
+                        "type": "creraces:block",
+                        "block": "#minecraft:base_stone_overworld",
+                        "position": {
+                            "from": "block"
+                        }
+                    },
+                    {
+                        "type": "creraces:block",
+                        "block": "#minecraft:base_stone_nether",
+                        "position": {
+                            "from": "block"
+                        }
+                    },
+                    {
+                        "type": "creraces:block",
+                        "block": "minecraft:sandstone",
+                        "position": {
+                            "from": "block"
+                        }
+                    },
+                    {
+                        "type": "creraces:block",
+                        "block": "minecraft:smooth_sandstone",
+                        "position": {
+                            "from": "block"
+                        }
+                    },
+                    {
+                        "type": "creraces:block",
+                        "block": "minecraft:red_sandstone",
+                        "position": {
+                            "from": "block"
+                        }
+                    },
+                    {
+                        "type": "creraces:block",
+                        "block": "minecraft:smooth_red_sandstone",
+                        "position": {
+                            "from": "block"
+                        }
+                    }
+                ]
+            }
+        }
+    ]
+}

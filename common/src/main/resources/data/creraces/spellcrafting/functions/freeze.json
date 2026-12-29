@@ -1,0 +1,13 @@
+{
+    "name": "spellcraft.creraces.function.freeze",
+    "target": "area",
+    "actions": [
+        {
+            "type": "creraces:convert_blocks",
+            "conversions": [
+                { "from": "minecraft:water", "state": { "level": "0" }, "to": "minecraft:ice" },
+                { "from": "minecraft:lava", "state": { "level": "0" }, "to": "minecraft:obsidian" }
+            ]
+        }
+    ]
+}

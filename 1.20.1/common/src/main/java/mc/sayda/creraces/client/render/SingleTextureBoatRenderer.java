@@ -9,9 +9,7 @@ import net.minecraft.client.renderer.entity.EntityRendererProvider;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.world.entity.vehicle.Boat;
 
-/**
- * Base for boat renderers that swap only the OAK-slot texture for a single custom skin.
- */
+/** A boat with one texture. Mod boats always have the oak type, so only that entry is replaced. */
 public abstract class SingleTextureBoatRenderer extends BoatRenderer {
     private final ResourceLocation activeTexture;
 

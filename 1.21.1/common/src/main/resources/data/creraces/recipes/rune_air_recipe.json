@@ -1,0 +1,23 @@
+{
+  "type": "creraces:runic_altar_shaped",
+  "pattern": [
+    "WWW",
+    "S S",
+    "SRS"
+  ],
+  "key": {
+    "W": {
+      "tag": "minecraft:wool"
+    },
+    "S": {
+      "item": "minecraft:string"
+    },
+    "R": {
+      "item": "creraces:rune_clear"
+    }
+  },
+  "result": {
+    "id": "creraces:rune_air",
+    "count": 1
+  }
+}

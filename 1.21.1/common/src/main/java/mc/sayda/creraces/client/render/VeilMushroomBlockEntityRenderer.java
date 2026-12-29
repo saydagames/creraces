@@ -24,18 +24,18 @@ public class VeilMushroomBlockEntityRenderer implements BlockEntityRenderer<Veil
         renderStaticModel(entity, stack, bufferSource, LightTexture.FULL_BRIGHT);
     }
 
-    /** Draws the block's own baked model through the block entity pass, at the given light. */
+    /** Draws the block's model from a block entity renderer. */
     static void renderStaticModel(BlockEntity entity, PoseStack stack, MultiBufferSource bufferSource, int light) {
         BlockState state = entity.getBlockState();
         Minecraft mc = Minecraft.getInstance();
         BakedModel model = mc.getBlockRenderer().getBlockModel(state);
         mc.getBlockRenderer().getModelRenderer().renderModel(
-            stack.last(),
-            bufferSource.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS)),
-            state,
-            model,
-            1.0f, 1.0f, 1.0f,
-            light,
-            OverlayTexture.NO_OVERLAY);
+                stack.last(),
+                bufferSource.getBuffer(RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS)),
+                state,
+                model,
+                1.0f, 1.0f, 1.0f,
+                light,
+                OverlayTexture.NO_OVERLAY);
     }
 }

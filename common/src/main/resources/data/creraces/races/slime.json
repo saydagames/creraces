@@ -1,5 +1,6 @@
 {
     "creraces:name": "race.creraces.slime.name",
+    "creraces:state": "experimental",
     "creraces:index": 19,
     "creraces:description": "race.creraces.slime.description",
     "creraces:icon": "creraces:textures/screens/slime_icon.png",
@@ -7,9 +8,16 @@
     "creraces:portrait": "creraces:textures/screens/slime_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/slime_text.png",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": { "base": 1, "potential": 2 },
+        "toughness": { "base": 1, "potential": 3 },
+        "crowd_control": 1,
+        "mobility": { "base": 1, "potential": 3 },
+        "utility": { "base": 2, "potential": 3 }
+    },
     "creraces:gstate": "female",
     "creraces:scale": { "base": { "base": 0, "scales_with": "state:mass", "factor": 1, "min": 0.25 } },
-    "creraces:starting_abilities": ["creraces:dash","creraces:divide", "creraces:mini_build"],
+    "creraces:starting_abilities": ["creraces:dash", "creraces:divide", "creraces:mini_build"],
     "creraces:customization": [
         { "id": "slime_element", "type": "property", "hidden": true }
     ],
@@ -29,9 +37,9 @@
             "value": { "base": -20, "scales_with": "state:mass", "factor": 24, "min": -14 }
         },
         {
-            "id": "tiny_at_smallest",
+            "id": "mini_at_smallest",
             "type": "creraces:passives",
-            "creraces:is_tiny": true,
+            "creraces:is_mini": true,
             "condition": { "type": "creraces:compare", "value": "state:mass", "operator": "<=", "to": 0.25 }
         },
         {
@@ -58,13 +66,37 @@
             "type": "creraces:item_interaction",
             "item": "creraces:essence_bucket",
             "consume": true,
-            "condition": { "type": "creraces:compare", "value": "state:mass", "operator": "<", "to": 2 },
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:compare", "value": "state:mass", "operator": "<", "to": 2 },
+                    { "type": "creraces:compare", "value": "total_state:mass", "operator": "<", "to": 4 }
+                ]
+            },
             "actions": [
                 { "type": "creraces:modify_value", "state": "mass", "operation": "add", "value": 0.25, "persistent": true },
                 { "type": "creraces:refresh_stats" },
                 { "type": "creraces:heal", "entity": "self", "amount": 6 },
                 { "type": "creraces:give_item", "item": "minecraft:bucket" },
                 { "type": "creraces:play_sound", "sound": "minecraft:entity.generic.drink", "volume": 1, "pitch": 0.8 }
+            ]
+        },
+        {
+            "id": "eat_slimeball",
+            "type": "creraces:item_interaction",
+            "item": "minecraft:slime_ball",
+            "consume": true,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    { "type": "creraces:compare", "value": "state:mass", "operator": "<", "to": 2 },
+                    { "type": "creraces:compare", "value": "total_state:mass", "operator": "<", "to": 4 }
+                ]
+            },
+            "actions": [
+                { "type": "creraces:modify_value", "state": "mass", "value": { "base": 0.1, "scales_with": "state:mass", "factor": 1, "max": 2 }, "persistent": true },
+                { "type": "creraces:refresh_stats" },
+                { "type": "creraces:play_sound", "sound": "minecraft:entity.slime.squish_small", "volume": 1, "pitch": 1 }
             ]
         }
     ],
@@ -407,12 +439,5 @@
             "condition": { "type": "creraces:customization", "customization": "slime_element", "values": ["time"] }
         }
     ],
-    "creraces:wiki_page": "Slime",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": -20,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 200,
-    "creraces:name_tex_x": 47,
-    "creraces:name_tex_w": 77,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Slime"
 }

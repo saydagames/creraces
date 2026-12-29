@@ -27,11 +27,12 @@ import java.util.UUID;
 import java.util.function.Supplier;
 
 /**
- * C2S: client requests a territory data snapshot centered on their position.
- * Server responds with TerritoryDataPacket and TerrainSamplePacket.
+ * C2S: asks for the territory around the player. The server replies with a TerritoryDataPacket and
+ * a TerrainSamplePacket.
  */
 public class RequestTerritoryDataPacket {
-    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "request_territory_data");
+    public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
+            "request_territory_data");
 
     public RequestTerritoryDataPacket() {}
     public RequestTerritoryDataPacket(FriendlyByteBuf buf) {}
@@ -46,13 +47,13 @@ public class RequestTerritoryDataPacket {
         });
     }
 
-    /** Sends the claim grid and the terrain colours the territory map draws underneath it. */
+    /** Sends the claims and the terrain colours below them. */
     public static void sendSnapshot(ServerPlayer player) {
         BoundaryHandler.sendTerritoryData(player, buildFor(player));
         BoundaryHandler.sendTerrainSample(player, TerrainSamplePacket.buildFor(player));
     }
 
-    /** Builds a TerritoryDataPacket covering the same chunk area as TerrainSamplePacket (RADIUS around the player). */
+    /** Covers the same chunks as TerrainSamplePacket, RADIUS around the player. */
     public static TerritoryDataPacket buildFor(ServerPlayer player) {
         TerritoryManager tm = TerritoryManager.get();
 
@@ -63,17 +64,18 @@ public class RequestTerritoryDataPacket {
             return new TerritoryDataPacket(List.of(), List.of());
         }
 
-        int pCX = player.chunkPosition().x;
-        int pCZ = player.chunkPosition().z;
+        int playerCx = player.chunkPosition().x;
+        int playerCz = player.chunkPosition().z;
         int radius = TerrainSamplePacket.RADIUS;
 
         Map<UUID, String> ownerNames = new HashMap<>();
         List<TerritoryDataPacket.ChunkInfo> list = new ArrayList<>();
-        for (Map.Entry<Long, ClaimData> entry : tm.getClaims().entrySet()) {
-            long key = entry.getKey();
-            int cx = (int) key;
-            int cz = (int) (key >> 32);
-            if (Math.abs(cx - pCX) > radius || Math.abs(cz - pCZ) > radius) continue;
+        for (Map.Entry<TerritoryManager.ClaimPos, ClaimData> entry : tm.getClaims().entrySet()) {
+            if (!entry.getKey().dimension().equals(player.level().dimension())) continue;
+            ChunkPos chunk = new ChunkPos(entry.getKey().chunk());
+            int cx = chunk.x;
+            int cz = chunk.z;
+            if (Math.abs(cx - playerCx) > radius || Math.abs(cz - playerCz) > radius) continue;
 
             ClaimData claim = entry.getValue();
             ResourceLocation claimRace = claim.getRaceId();
@@ -96,11 +98,11 @@ public class RequestTerritoryDataPacket {
                     factionDisplayName(claimRace), ownerName));
         }
 
-        List<Long> biomeClaimable = buildBiomeClaimable(player, myRace, tm, pCX, pCZ, radius);
+        List<Long> biomeClaimable = buildBiomeClaimable(player, myRace, tm, playerCx, playerCz, radius);
         return new TerritoryDataPacket(list, biomeClaimable);
     }
 
-    /** Claims are labelled with the owning race's id path, capitalised. */
+    /** The capitalised path of the race's id. */
     private static String factionDisplayName(ResourceLocation raceId) {
         String path = raceId.getPath();
         if (path.isEmpty()) {
@@ -119,7 +121,7 @@ public class RequestTerritoryDataPacket {
     }
 
     private static List<Long> buildBiomeClaimable(ServerPlayer player, ResourceLocation raceId, TerritoryManager tm,
-            int pCX, int pCZ, int radius) {
+            int playerCx, int playerCz, int radius) {
         Race race = RaceRegistry.get(raceId);
         if (race == null || !race.biomePreview() || race.claimValidBiomes().isEmpty()) return List.of();
 
@@ -130,10 +132,10 @@ public class RequestTerritoryDataPacket {
 
         for (int dx = -radius; dx <= radius; dx++) {
             for (int dz = -radius; dz <= radius; dz++) {
-                int cx = pCX + dx;
-                int cz = pCZ + dz;
+                int cx = playerCx + dx;
+                int cz = playerCz + dz;
                 ChunkPos chunk = new ChunkPos(cx, cz);
-                if (tm.getClaimAt(chunk) != null) continue;
+                if (tm.getClaimAt(level, chunk) != null) continue;
 
                 BlockPos center = new BlockPos(cx * 16 + 8, 64, cz * 16 + 8);
                 if (!level.isLoaded(center)) continue;

@@ -1,0 +1,17 @@
+{
+    "name": "spellcraft.creraces.function.conjure",
+    "timed": true,
+    "can_last_forever": true,
+    "target": "area",
+    "toggles": {
+        "powered": { "name": "spellcraft.creraces.toggle.powered", "label": "⚡" }
+    },
+    "actions": [
+        {
+            "type": "creraces:place_block",
+            "block": "creraces:conjured_block",
+            "state": { "powered": "$(powered)" },
+            "lifetime": "$(duration_ticks)"
+        }
+    ]
+}

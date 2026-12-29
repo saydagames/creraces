@@ -1,0 +1,12 @@
+{
+  "model": {
+    "type": "minecraft:model",
+    "model": "creraces:item/fire_essence_vortex",
+    "tints": [
+      {
+        "type": "creraces:essence",
+        "essence": "fire"
+      }
+    ]
+  }
+}

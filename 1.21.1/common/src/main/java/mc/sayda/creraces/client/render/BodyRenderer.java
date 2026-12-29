@@ -26,12 +26,9 @@ import net.minecraft.world.phys.Vec3;
 import java.util.UUID;
 
 /**
- * Draws a body as its owner, without armour or held items, since a body has none. The owner's own
- * renderer does the drawing, so skin and Twilight Lib addons match, with everything about how the
- * body moves lent to the owner for that one draw: facing, leg swing, pose, swimming lean and hurt
- * flash. The addons take the body's own tints, which the server works out from its own states. The
- * body's own Pehkui scale sizes it. A body whose owner this client can't see is drawn
- * as a plain player model in the owner's skin.
+ * Draws a body with its owner's renderer, without armour and held items. The body's pose and
+ * movement are copied to the owner for the draw. Without the owner around it is a plain player
+ * model with their skin.
  */
 @SuppressWarnings("null")
 public class BodyRenderer extends LivingEntityRenderer<BodyEntity, PlayerModel<BodyEntity>> {
@@ -63,7 +60,7 @@ public class BodyRenderer extends LivingEntityRenderer<BodyEntity, PlayerModel<B
         }
     }
 
-    /** Crouching lowers a player's model, so the owner's renderer is asked, in the body's pose. */
+    /** Asks the owner's renderer in the body's pose, since crouching moves the model. */
     @Override
     public Vec3 getRenderOffset(BodyEntity body, float partialTick) {
         Player owner = body.owner();
@@ -89,7 +86,7 @@ public class BodyRenderer extends LivingEntityRenderer<BodyEntity, PlayerModel<B
         return info != null ? info.getSkin().texture() : DefaultPlayerSkin.get(owner).texture();
     }
 
-    /** How an entity is moving, as far as its renderer reads it, so a body's can be lent to its owner. */
+    /** The movement values a renderer reads from an entity. */
     private record Motion(CloneRenderer.Facing facing, float walkSpeedOld, float walkSpeed, float walkPosition,
             float swimAmountO, float swimAmount, float attackAnimO, float attackAnim) {
         static Motion of(LivingEntity entity) {
@@ -114,7 +111,7 @@ public class BodyRenderer extends LivingEntityRenderer<BodyEntity, PlayerModel<B
         }
     }
 
-    /** What the owner wears and holds, set aside for the moment a body is drawn. */
+    /** The owner's equipment, put aside while the body is drawn. */
     private record Gear(ItemStack[] armor, ItemStack mainHand, ItemStack offhand) {
         static Gear takeFrom(Player owner) {
             Inventory inventory = owner.getInventory();

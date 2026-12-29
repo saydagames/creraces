@@ -28,9 +28,8 @@ import java.util.Locale;
 import java.util.function.Supplier;
 
 /**
- * Drag-and-drop editor for the race HUD. Every change is pushed straight into the CreRacesConfig
- * suppliers so RaceOverlay previews it live; Done saves the config, Escape restores the values the
- * editor opened with.
+ * Drag and drop editor for the race HUD. Changes apply to the config right away as a preview. Done
+ * saves them, Escape restores the old layout.
  */
 public class HUDEditorScreen extends Screen {
     private static final String[] LABEL_MODES = { "name_value", "name", "value", "hidden" };
@@ -39,7 +38,7 @@ public class HUDEditorScreen extends Screen {
     private static final double MIN_SCALE = 0.1;
     private static final double MAX_SCALE = 5.0;
 
-    /** Draggable parts of the HUD. The anchor moves all of them and is grabbed from empty space. */
+    /** The anchor moves all the others and is dragged from empty space. */
     private enum Group {
         PORTRAIT(0xFF88AAFF, 0x554466CC, "gui.creraces.hud_editor.group.portrait"),
         ABILITIES(0xFF88FFAA, 0x5544CC66, "gui.creraces.hud_editor.group.abilities"),
@@ -67,7 +66,7 @@ public class HUDEditorScreen extends Screen {
 
     private final HudLayout saved = HudLayout.fromConfig();
     private HudLayout layout = saved.copy();
-    /** One-step undo: Undo swaps this with the live layout, so pressing it again redoes. */
+    /** Undo swaps this with the current layout, so a second press redoes. */
     @Nullable
     private HudLayout history;
 
@@ -106,7 +105,7 @@ public class HUDEditorScreen extends Screen {
         addToggleable(Button.builder(Component.translatable("gui.creraces.hud_editor.btn.load_preset"),
                 btn -> loadPreset()).bounds(122, row0Y, 110, 20).build());
 
-        // Typed as a plain multiplier, 1.0 being 100%.
+        // 1.0 is 100%
         scaleBox = new EditBox(this.font, 236, row0Y, 40, 20, Component.literal("Scale"));
         scaleBox.setMaxLength(7);
         scaleBox.setValue(formatScale(layout.hudScale));
@@ -122,7 +121,7 @@ public class HUDEditorScreen extends Screen {
                 () -> layout.slotLabelOrientation = nextInCycle(SLOT_LABEL_MODES, layout.slotLabelOrientation))
                 .bounds(256, row1Y, 120, 20).build());
 
-        // Row 2: bar label and time format, then undo, reset and done
+        // Row 2: labels, time format, undo, reset and done
         labelModeButton = addToggleable(layoutButton(this::labelModeLabel,
                 () -> layout.labelMode = nextInCycle(LABEL_MODES, layout.labelMode)).bounds(8, row2Y, 120, 20).build());
         timeButton = addToggleable(layoutButton(this::timeLabel,
@@ -136,13 +135,13 @@ public class HUDEditorScreen extends Screen {
         addToggleable(Button.builder(Component.translatable("gui.creraces.hud_editor.btn.done"),
                 btn -> saveAndClose()).bounds(334, row2Y, 50, 20).build());
 
-        // Always visible, so the hidden controls can be brought back.
+        // Always visible
         this.addRenderableWidget(Button.builder(Component.literal("T"), btn -> {
             widgetsVisible = !widgetsVisible;
             applyWidgetVisibility();
         }).bounds(this.width - 18, 4, 14, 14).build());
 
-        // Re-applied on every init so a resize keeps the controls hidden.
+        // Keeps the controls hidden after a resize
         applyWidgetVisibility();
     }
 
@@ -156,7 +155,7 @@ public class HUDEditorScreen extends Screen {
         toggleableWidgets.forEach(widget -> widget.visible = widgetsVisible);
     }
 
-    /** A button that changes one layout setting, recording undo history and relabelling itself. */
+    /** Changes one setting, records the undo and updates its label. */
     private Button.Builder layoutButton(Supplier<Component> label, Runnable change) {
         return Button.builder(label.get(), btn -> {
             saveSnapshot();
@@ -170,7 +169,7 @@ public class HUDEditorScreen extends Screen {
     public void render(GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
         resetBlendState();
         graphics.fill(0, 0, this.width, this.height, 0x55000000);
-        // fill() switches blending off when it flushes, so restore it before RaceOverlay blits.
+        // fill() turns blending off
         resetBlendState();
 
         RaceOverlay.render(graphics, partialTick);
@@ -202,10 +201,7 @@ public class HUDEditorScreen extends Screen {
         RenderSystem.defaultBlendFunc();
     }
 
-    /**
-     * The bars zone stays empty until a real bar has a value, so an example bar previews where it
-     * goes, scaled around the anchor the same way RaceOverlay scales the HUD.
-     */
+    /** Shows where bars will go while there are none. */
     private void renderExampleBar(GuiGraphics graphics) {
         graphics.pose().pushPose();
         if (layout.hudScale != 1.0) {
@@ -217,7 +213,7 @@ public class HUDEditorScreen extends Screen {
         graphics.pose().popPose();
     }
 
-    /** A group's outline in screen space, which is also its drag handle. */
+    /** Also the area to drag it by. */
     private Box groupBox(Group group) {
         int x = toScreenX(layout.anchorX + groupX(group));
         int y = toScreenY(layout.anchorY + groupY(group));
@@ -239,7 +235,7 @@ public class HUDEditorScreen extends Screen {
         };
     }
 
-    /** Matches RaceOverlay's spacing between vertically stacked ability slots. */
+    /** Same spacing as in RaceOverlay. */
     private int abilitySlotStep() {
         return switch (layout.slotLabelOrientation) {
             case "side", "left" -> 25;
@@ -277,7 +273,7 @@ public class HUDEditorScreen extends Screen {
 
     @Override
     public boolean mouseClicked(double mouseX, double mouseY, int button) {
-        // Buttons first, so clicking one never starts a drag.
+        // Buttons go first
         if (super.mouseClicked(mouseX, mouseY, button)) {
             return true;
         }
@@ -307,7 +303,7 @@ public class HUDEditorScreen extends Screen {
     @Override
     public boolean mouseDragged(double mouseX, double mouseY, int button, double dx, double dy) {
         if (button == 0 && dragging != null) {
-            // Group offsets are in HUD space, so the mouse delta is unscaled; the anchor is in screen space.
+            // Offsets are scaled, the anchor isn't
             double deltaX = mouseX - dragStartMouseX;
             double deltaY = mouseY - dragStartMouseY;
             if (dragging == Group.ANCHOR) {
@@ -331,7 +327,7 @@ public class HUDEditorScreen extends Screen {
 
     @Override
     public boolean keyPressed(int keyCode, int scanCode, int modifiers) {
-        // While the scale box has focus it gets the keys, so the cursor and delete keys work.
+        // Let the box have cursor and delete keys
         if (scaleBox.isFocused()) {
             if (keyCode == GLFW.GLFW_KEY_ENTER || keyCode == GLFW.GLFW_KEY_KP_ENTER) {
                 applyScaleFromBox();
@@ -373,7 +369,7 @@ public class HUDEditorScreen extends Screen {
             layout.hudScale = Math.max(MIN_SCALE, Math.min(MAX_SCALE, value));
             layout.pushToConfig();
         } catch (NumberFormatException ignored) {
-            // Unparseable input: the box is reset to the current scale below.
+            // Not a number, reset below
         }
         scaleBox.setValue(formatScale(layout.hudScale));
     }
@@ -448,7 +444,7 @@ public class HUDEditorScreen extends Screen {
             saveSnapshot();
             applyLayout(loaded);
         } catch (Exception e) {
-            // Hand-edited presets can fail in many ways (bad JSON, wrong value types); none should crash.
+            // Presets can be edited by hand, so anything may be wrong
             CreRaces.LOGGER.warn("Failed to load HUD preset", e);
         }
     }
@@ -480,7 +476,7 @@ public class HUDEditorScreen extends Screen {
                 Component.translatable("gui.creraces.hud_editor.slot_label." + layout.slotLabelOrientation));
     }
 
-    /** The mode after the current one, or the first mode if the current one is not in the list. */
+    /** Falls back to the first mode. */
     private static String nextInCycle(String[] modes, String current) {
         int index = Arrays.asList(modes).indexOf(current);
         return modes[(index + 1) % modes.length];
@@ -490,7 +486,7 @@ public class HUDEditorScreen extends Screen {
         return String.format(Locale.ROOT, "%.4f", scale);
     }
 
-    // HUD offsets are scaled around the anchor; these convert them to and from screen space.
+    // Offsets are scaled around the anchor
     private int toScreenX(int hudX) {
         return (int) Math.round((hudX - layout.anchorX) * layout.hudScale + layout.anchorX);
     }
@@ -512,7 +508,7 @@ public class HUDEditorScreen extends Screen {
         return false;
     }
 
-    /** Every setting the editor changes, so the saved, live and undo states share one shape. */
+    /** Everything the editor can change. */
     private static final class HudLayout {
         int anchorX, anchorY;
         int portraitX, portraitY;
@@ -542,7 +538,7 @@ public class HUDEditorScreen extends Screen {
             return layout;
         }
 
-        /** The same values CreRacesConfig starts with. */
+        /** Same as in CreRacesConfig. */
         static HudLayout defaults() {
             HudLayout layout = new HudLayout();
             layout.anchorX = -12;
@@ -562,7 +558,7 @@ public class HUDEditorScreen extends Screen {
             return layout;
         }
 
-        /** Preset keys missing from the file keep the fallback's values. */
+        /** Missing keys keep the fallback's values. */
         static HudLayout fromJson(JsonObject json, HudLayout fallback) {
             HudLayout layout = fallback.copy();
             layout.anchorX = intOr(json, "hud_anchor_x", layout.anchorX);
@@ -622,7 +618,7 @@ public class HUDEditorScreen extends Screen {
             return copy;
         }
 
-        /** Points the config suppliers at a snapshot of this layout, which RaceOverlay then draws. */
+        /** Makes RaceOverlay draw this layout. */
         void pushToConfig() {
             HudLayout snapshot = copy();
             CreRacesConfig.HUD_ANCHOR_X = () -> snapshot.anchorX;

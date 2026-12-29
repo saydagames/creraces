@@ -5,7 +5,11 @@ import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.race.MirrorAccess;
+import mc.sayda.creraces.shop.Shop;
+import mc.sayda.creraces.shop.ShopManager;
 import mc.sayda.creraces.util.GsonHelper;
+import mc.sayda.creraces.world.inventory.ShopMenu;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
@@ -15,6 +19,7 @@ import net.minecraft.world.SimpleMenuProvider;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.inventory.ChestMenu;
+import net.minecraft.world.inventory.ContainerLevelAccess;
 import net.minecraft.world.inventory.CraftingMenu;
 import net.minecraft.world.inventory.PlayerEnderChestContainer;
 import net.minecraft.world.level.Level;
@@ -36,24 +41,26 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * Opens a screen for the caster. The crafting grid and ender chest open anywhere; container types
- * ("chest", "furnace", "anvil", ...) open the interacted block if it matches, or else the nearest
- * matching block within "radius" (default 4). The mod's own screens ("race_selection", "skill_wheel",
- * "team_menu", "mirror", "debug") are opened client-side.
+ * Opens a screen for the caster. "crafting_table" and "ender_chest" work anywhere. Containers need
+ * the interacted block, or one within "radius" if there was none. The mod's own screens open on the
+ * client. "shop" is the id of a data shop.
  */
 @SuppressWarnings("null")
 public class OpenGUIAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("open_gui");
     private static final List<String> GUIS = List.of("crafting_table", "ender_chest", "chest", "barrel", "furnace",
             "smoker", "blast_furnace", "loom", "cartography", "grindstone", "stonecutter", "anvil", "race_selection",
-            "skill_wheel", "team_menu", "mirror", "debug");
+            "skill_wheel", "team_menu", "mirror", "debug", "shop");
 
     private final String guiId;
     private final ScalingValue radius;
+    @Nullable
+    private final ResourceLocation shopId;
 
-    public OpenGUIAction(String guiId, ScalingValue radius) {
+    public OpenGUIAction(String guiId, ScalingValue radius, @Nullable ResourceLocation shopId) {
         this.guiId = guiId;
         this.radius = radius;
+        this.shopId = shopId;
     }
 
     @Override
@@ -81,19 +88,30 @@ public class OpenGUIAction implements ActionRegistry.RaceAction {
                 yield true;
             }
             case "mirror" -> {
-                BoundaryHandler.sendOpenMirror(serverPlayer);
+                MirrorAccess.open(serverPlayer, true);
                 yield true;
             }
             case "debug" -> {
                 BoundaryHandler.sendOpenDebug(serverPlayer);
                 yield true;
             }
-            // Unknown ids are rejected when the JSON loads.
+            case "shop" -> openShop(serverPlayer, interactPos);
+            // Already checked on load
             default -> false;
         };
     }
 
-    /** The caster's own ender chest inventory, as if they had opened an ender chest block. */
+    /** Shops load after this, so the id can't be checked earlier. */
+    private boolean openShop(ServerPlayer player, @Nullable BlockPos interactPos) {
+        Shop shop = ShopManager.get(shopId);
+        if (shop == null) {
+            CreRaces.LOGGER.warn("[OpenGUIAction] No shop '{}' is loaded.", shopId);
+            return false;
+        }
+        ShopMenu.open(player, shop, interactPos);
+        return true;
+    }
+
     private static boolean openEnderChest(ServerPlayer player) {
         PlayerEnderChestContainer enderChest = player.getEnderChestInventory();
         player.openMenu(new SimpleMenuProvider((syncId, inventory, p) -> ChestMenu.threeRows(syncId, inventory,
@@ -101,10 +119,16 @@ public class OpenGUIAction implements ActionRegistry.RaceAction {
         return true;
     }
 
-    /** A 3x3 crafting grid that works anywhere, with no crafting table required. */
+    /** Works without a crafting table. */
     private static boolean openCraftingGrid(ServerPlayer player) {
-        player.openMenu(new SimpleMenuProvider((syncId, inventory, p) -> new CraftingMenu(syncId, inventory),
-                Component.translatable("container.crafting")));
+        // Without a level the menu makes nothing, and keeps its items when closed
+        ContainerLevelAccess here = ContainerLevelAccess.create(player.level(), player.blockPosition());
+        player.openMenu(new SimpleMenuProvider((syncId, inventory, p) -> new CraftingMenu(syncId, inventory, here) {
+            @Override
+            public boolean stillValid(Player user) {
+                return true;
+            }
+        }, Component.translatable("container.crafting")));
         return true;
     }
 
@@ -115,7 +139,7 @@ public class OpenGUIAction implements ActionRegistry.RaceAction {
 
         BlockPos best = null;
         if (interactPos != null) {
-            // An interacted block that isn't the right container means nothing opens; there is no fallback scan.
+            // Clicked something else, don't search nearby
             if (isMatchingContainer(level.getBlockState(interactPos))) {
                 best = interactPos;
             }
@@ -170,7 +194,15 @@ public class OpenGUIAction implements ActionRegistry.RaceAction {
             if (!GUIS.contains(gui)) {
                 throw new IllegalArgumentException("unknown gui '" + gui + "'; known: " + String.join(", ", GUIS));
             }
-            return new OpenGUIAction(gui, ScalingValue.fromJson(json, "radius", 4.0));
+            ResourceLocation shop = null;
+            if (gui.equals("shop")) {
+                String shopText = GsonHelper.getAsString(json, "shop");
+                shop = ResourceLocation.tryParse(shopText);
+                if (shop == null) {
+                    throw new IllegalArgumentException("malformed shop id '" + shopText + "'");
+                }
+            }
+            return new OpenGUIAction(gui, ScalingValue.fromJson(json, "radius", 4.0), shop);
         });
     }
 }

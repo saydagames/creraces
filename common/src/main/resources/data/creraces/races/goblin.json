@@ -1,0 +1,128 @@
+{
+    "creraces:name": "race.creraces.goblin.name",
+    "creraces:index": 20,
+    "creraces:scale": { "base": 1, "height": 0.7, "width": 0.7 },
+    "creraces:description": "race.creraces.goblin.description",
+    "creraces:icon": "creraces:textures/screens/goblin_icon.png",
+    "creraces:splash": "creraces:textures/screens/goblin_splash.png",
+    "creraces:portrait": "creraces:textures/screens/goblin_portrait.png",
+    "creraces:name_texture": "creraces:textures/screens/goblin_text.png",
+    "creraces:resource_type": "energy",
+    "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 1,
+        "crowd_control": 2,
+        "mobility": 2,
+        "utility": 3
+    },
+    "creraces:starting_abilities": [
+        "creraces:goblin_taint",
+        "creraces:goblin_rush",
+        "creraces:coin_shield"
+    ],
+    "creraces:starting_items": ["creraces:turret_crate", "creraces:goblin_hammer"],
+    "creraces:can_control_turrets": true,
+    "creraces:can_tinker": true,
+    "base_stats": [
+        {
+            "id": "goblin_health",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.max_health",
+            "value": -6
+        },
+        {
+            "id": "goblin_luck",
+            "type": "creraces:attribute_modifier",
+            "attribute": "minecraft:generic.luck",
+            "value": 10
+        }
+    ],
+    "snatch": [
+        {
+            "type": "creraces:on_hit",
+            "targets": ["players", "!allies"],
+            "actions": [
+                {
+                    "type": "creraces:conditional",
+                    "chance": 0.7,
+                    "condition": {
+                        "type": "creraces:compare",
+                        "value": { "scales_with": "resource:coins", "entity": "target" },
+                        "operator": ">=",
+                        "to": 1
+                    },
+                    "if_true": [
+                        { "type": "creraces:modify_value", "entity": "target", "resource": "coins", "operation": "add", "value": -1 },
+                        { "type": "creraces:modify_value", "resource": "coins", "operation": "add", "value": 1 },
+                        { "type": "creraces:play_sound", "sound": "creraces:coin_pickup_2", "position": { "from": "self" } },
+                        { "type": "creraces:message", "text": "msg.creraces.goblin.snatched", "actionbar": true },
+                        {
+                            "type": "creraces:message",
+                            "entity": "target",
+                            "text": "msg.creraces.goblin.snatched_from_you",
+                            "actionbar": true
+                        }
+                    ]
+                }
+            ]
+        }
+    ],
+    "taint_strike": [
+        {
+            "type": "creraces:on_hit",
+            "condition": { "type": "creraces:compare", "value": "state:goblin_taint", "to": 1 },
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "state": "taint_roll",
+                    "value": { "base": 0, "scales_with": "random", "factor": 6, "math": "floor" }
+                },
+                {
+                    "type": "creraces:modify_value",
+                    "state": "taint_strength",
+                    "value": { "base": 0, "scales_with": "random", "factor": 3, "math": "floor" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 0, "effect": "minecraft:slowness" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 1, "effect": "minecraft:blindness" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 2, "effect": "minecraft:hunger" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 3, "effect": "minecraft:wither" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 4, "effect": "minecraft:poison" }
+                },
+                {
+                    "type": "creraces:template",
+                    "template": "creraces:goblin/taint_effect",
+                    "args": { "roll": 5, "effect": "minecraft:nausea" }
+                },
+                { "type": "creraces:modify_value", "state": "goblin_taint", "value": 0 },
+                { "type": "creraces:modify_value", "cooldown": "creraces:goblin_taint", "value": 520 },
+                { "type": "creraces:play_sound", "sound": "minecraft:entity.witch.throw", "position": { "from": "self" } },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:witch",
+                    "count": 12,
+                    "spread": 0.4
+                }
+            ]
+        }
+    ]
+}

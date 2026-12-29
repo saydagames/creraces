@@ -14,9 +14,8 @@ import java.util.UUID;
 
 public class CombatUtils {
     /**
-     * Resolves the player ultimately responsible for an entity: the entity itself if it is a
-     * player, otherwise the owner of a tame, a projectile or a claimed servant, followed through
-     * nested owners (e.g. an arrow shot by a tame wolf).
+     * The player behind an entity: itself, or the owner of a pet, projectile or servant. Also works
+     * for nested ones, like an arrow of a servant skeleton.
      */
     @Nullable
     public static Player getRootOwner(@Nullable Entity entity) {
@@ -36,7 +35,6 @@ public class CombatUtils {
             if (owner instanceof Player player) {
                 return player;
             }
-            // Recurse in case of nested owners (e.g. projectile shot by a tame)
             if (owner != null && owner != entity) {
                 return getRootOwner(owner, depth + 1);
             }
@@ -47,7 +45,6 @@ public class CombatUtils {
             if (owner instanceof Player player) {
                 return player;
             }
-            // Recurse for projectiles shot by tames/servants
             if (owner != null && owner != entity) {
                 return getRootOwner(owner, depth + 1);
             }
@@ -62,7 +59,7 @@ public class CombatUtils {
                         return le.level().getPlayerByUUID(ownerUuid);
                     }
                 } catch (IllegalArgumentException ignored) {
-                    // Wrong-length UUID array: the servant just has no resolvable owner.
+                    // Not a valid UUID, so no owner
                 }
             }
         }

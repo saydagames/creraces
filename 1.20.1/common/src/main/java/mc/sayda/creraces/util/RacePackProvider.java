@@ -1,6 +1,8 @@
 package mc.sayda.creraces.util;
 
 import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.compat.origins.OriginsAddonFiles;
+import net.minecraft.SharedConstants;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.packs.FilePackResources;
 import net.minecraft.server.packs.PackType;
@@ -8,22 +10,24 @@ import net.minecraft.server.packs.PathPackResources;
 import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackSource;
 import net.minecraft.server.packs.repository.RepositorySource;
+import net.minecraft.world.flag.FeatureFlagSet;
 
 import javax.annotation.Nonnull;
 import java.io.File;
 import java.io.IOException;
+import java.util.Locale;
 import java.util.function.Consumer;
 import java.util.zip.ZipFile;
 
 /**
- * Finds race packs: folders or .zip files in the mods folder with a pack.mcmeta. Each one is added
- * as both a data pack and a resource pack.
+ * Loads folders and .zip files with a pack.mcmeta from the mods folder, both as data and resource
+ * pack. Also Origins addons that nothing else loads (see OriginsAddonFiles).
  */
 public class RacePackProvider implements RepositorySource {
-    /** Resolved against the game directory. */
+    /** Relative to the game directory. */
     private static final String SCAN_DIR = "mods";
 
-    // Labels these packs in the pack selection UI.
+    // Shown in the pack selection
     public static final PackSource RACE_PACK_SOURCE = new PackSource() {
         @Override
         @Nonnull
@@ -45,44 +49,52 @@ public class RacePackProvider implements RepositorySource {
 
     @Override
     public void loadPacks(@Nonnull Consumer<Pack> consumer) {
-        File dir = new File(SCAN_DIR);
-        if (!dir.exists() || !dir.isDirectory()) {
-            return;
-        }
-
-        File[] files = dir.listFiles();
+        File[] files = new File(SCAN_DIR).listFiles();
         if (files == null)
             return;
 
         for (File file : files) {
             boolean isZip = file.isFile() && file.getName().endsWith(".zip");
-            // Mod jars are never considered, and folders or zips without a pack.mcmeta aren't packs.
-            if (!(isZip || file.isDirectory()) || !hasPackMeta(file)) {
+            boolean isPack = (isZip || file.isDirectory()) && hasPackMeta(file);
+            // Other files only if they are Origins addons
+            boolean isOriginsAddon = !isPack && OriginsAddonFiles.shouldMount(file);
+            if (!isPack && !isOriginsAddon) {
                 continue;
             }
 
             String fileName = file.getName();
             String baseName = fileName.contains(".") ? fileName.substring(0, fileName.lastIndexOf('.')) : fileName;
-            String id = "creraces_" + baseName.toLowerCase().replaceAll("[^a-z0-9_]", "_");
+            // No double prefix
+            String cleanName = baseName.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_]", "_");
+            String id = cleanName.startsWith("creraces_") ? cleanName : "creraces_" + cleanName;
 
-            Pack.ResourcesSupplier resourcesSupplier = (name) -> isZip
+            Pack.ResourcesSupplier resourcesSupplier = (name) -> file.isFile()
                 ? new FilePackResources(id, file, false)
                 : new PathPackResources(id, file.toPath(), false);
 
-            Pack pack = Pack.readMetaAndCreate(
-                    id,
-                    Component.literal(file.getName()),
-                    true, // required - forces it to be enabled and "fixed" in the UI
-                    resourcesSupplier,
-                    this.packType,
-                    Pack.Position.TOP,
-                    RACE_PACK_SOURCE);
+            // Required, so it's always enabled
+            Pack pack = isPack
+                ? Pack.readMetaAndCreate(id, Component.literal(file.getName()), true, resourcesSupplier,
+                        this.packType, Pack.Position.TOP, RACE_PACK_SOURCE)
+                : Pack.create(id, Component.literal(file.getName()), true, resourcesSupplier,
+                        originsAddonInfo(file, this.packType), this.packType, Pack.Position.TOP, false,
+                        RACE_PACK_SOURCE);
 
             if (pack != null) {
-                CreRaces.LOGGER.info("Discovered Race Pack ({}): {}", this.packType, id);
+                String kind = isPack ? "Race Pack" : "Origins addon";
+                CreRaces.LOGGER.info("Discovered {} ({}): {}", kind, this.packType, id);
                 consumer.accept(pack);
             }
         }
+    }
+
+    /**
+     * Uses the current pack format. Origins addons can have a pack.mcmeta for another version, but
+     * only their data, lang files and tags are used.
+     */
+    private static Pack.Info originsAddonInfo(File file, PackType packType) {
+        return new Pack.Info(Component.literal("Origins addon: " + file.getName()),
+                SharedConstants.getCurrentVersion().getPackVersion(packType), FeatureFlagSet.of());
     }
 
     private boolean hasPackMeta(File file) {
@@ -92,7 +104,7 @@ public class RacePackProvider implements RepositorySource {
             try (ZipFile zipFile = new ZipFile(file)) {
                 return zipFile.getEntry("pack.mcmeta") != null;
             } catch (IOException e) {
-                // An unreadable zip can't be loaded as a pack either.
+                // Not readable, so not a pack
                 return false;
             }
         }

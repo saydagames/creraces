@@ -15,9 +15,11 @@ import net.minecraft.world.level.block.entity.BellBlockEntity;
 
 public class ToriiBellRenderer extends BellRenderer {
 
-    private static final ResourceLocation TEXTURE = ResourceLocation.fromNamespaceAndPath("creraces", "textures/entity/bell/torii_bell.png");
-    private static final ResourceLocation WEATHERED_TEXTURE = ResourceLocation.fromNamespaceAndPath("creraces", "textures/entity/bell/weathered_torii_bell.png");
-    // BellRenderer keeps its bellBody private, so bake our own copy of the same vanilla part
+    private static final ResourceLocation TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("creraces", "textures/entity/bell/torii_bell.png");
+    private static final ResourceLocation WEATHERED_TEXTURE =
+            ResourceLocation.fromNamespaceAndPath("creraces", "textures/entity/bell/weathered_torii_bell.png");
+    // BellRenderer's own bellBody is private
     private final ModelPart bellBody;
 
     public ToriiBellRenderer(BlockEntityRendererProvider.Context context) {
@@ -46,8 +48,6 @@ public class ToriiBellRenderer extends BellRenderer {
 
         boolean weathered = entity.getBlockState().is(ModBlocks.WEATHERED_TORII_BELL.get());
         VertexConsumer consumer = buffer.getBuffer(RenderType.entitySolid(weathered ? WEATHERED_TEXTURE : TEXTURE));
-        poseStack.pushPose();
         this.bellBody.render(poseStack, consumer, light, overlay);
-        poseStack.popPose();
     }
 }

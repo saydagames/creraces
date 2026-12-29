@@ -1,0 +1,4 @@
+{
+    "name": "spellcraft.creraces.function.exchange",
+    "actions": [{ "type": "creraces:swap_places" }]
+}

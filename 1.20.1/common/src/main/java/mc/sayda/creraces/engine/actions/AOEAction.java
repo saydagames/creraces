@@ -15,9 +15,8 @@ import java.util.List;
 import java.util.Set;
 
 /**
- * The engine's only area action: finds the entities around "position" (see AreaSearch for every key)
- * and runs "actions" once per entity with that entity as the target. Each entity's chain runs on its
- * own, so one failing doesn't stop the others. With "fail_if_empty", finding nobody fails the action.
+ * creraces:aoe runs "actions" on every entity in an area (see AreaSearch). A failed action only
+ * stops the chain for that entity. "fail_if_empty" makes it fail without any entities.
  */
 public class AOEAction implements ActionRegistry.RaceAction {
     public static final ResourceLocation ID = CreRaces.id("aoe");

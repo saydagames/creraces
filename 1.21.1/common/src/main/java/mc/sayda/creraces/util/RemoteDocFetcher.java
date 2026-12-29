@@ -1,13 +1,15 @@
 package mc.sayda.creraces.util;
 
+import mc.sayda.creraces.config.CreRacesConfig;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.contents.TranslatableContents;
 import net.minecraft.resources.ResourceLocation;
 
 import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentHashMap;
 
-/** Fetches remote documentation and caches it, in memory and on disk, as UI Components. */
+/** Fetches remote documentation and caches it, on disk and as Components. */
 public class RemoteDocFetcher {
     private static final Map<ResourceLocation, Component> FETCHED_CACHE = new ConcurrentHashMap<>();
     private static final Map<ResourceLocation, Component> PASSIVE_CACHE = new ConcurrentHashMap<>();
@@ -22,20 +24,19 @@ public class RemoteDocFetcher {
     }
 
     /**
-     * The remote description for a race or ability: the cached text if there is any, otherwise a
-     * "loading" placeholder while a fetch runs in the background, or {@code fallback} when the
-     * config has no source.
+     * Returns the cached text, or a "loading" text while it's being fetched. Returns
+     * {@code fallback} if there is no source or remote docs are off.
      */
     public static Component getRemoteDescription(ResourceLocation id, RemoteDocConfig config, Component fallback) {
         return getRemote(id, config, fallback, FETCHED_CACHE, "");
     }
 
-    /** As {@link #getRemoteDescription}, for the passives section. */
+    /** Same as {@link #getRemoteDescription}, for passives. */
     public static Component getRemotePassive(ResourceLocation id, RemoteDocConfig config, Component fallback) {
         return getRemote(id, config, fallback, PASSIVE_CACHE, "_passive");
     }
 
-    /** As {@link #getRemoteDescription}, for the full description. */
+    /** Same as {@link #getRemoteDescription}, for the full description. */
     public static Component getRemoteFullDescription(ResourceLocation id, RemoteDocConfig config, Component fallback) {
         return getRemote(id, config, fallback, FULL_CACHE, "_full");
     }
@@ -44,13 +45,16 @@ public class RemoteDocFetcher {
             Map<ResourceLocation, Component> cache, String cacheSuffix) {
         if (config == null || config.source().isEmpty())
             return fallback;
+        if (CreRacesConfig.DISABLE_REMOTE_DOCS.get()) {
+            return isMissing(fallback) ? Component.translatable("gui.creraces.docs_off") : fallback;
+        }
 
         Component memoryCached = cache.get(id);
         if (memoryCached != null) {
             return memoryCached;
         }
 
-        // Each section is stored on disk under its own suffixed id.
+        // Each part has its own cache entry
         ResourceLocation cacheId = cacheSuffix.isEmpty() ? id
                 : ResourceLocation.fromNamespaceAndPath(id.getNamespace(), id.getPath() + cacheSuffix);
         String diskCached = DocCache.get(cacheId);
@@ -67,7 +71,7 @@ public class RemoteDocFetcher {
                             if (result != null && !result.isEmpty()) {
                                 DocCache.store(cacheId, result);
                                 cache.put(id, WikitextUtil.toComponent(result));
-                            } else if (config.fallback() != null && !config.fallback().isEmpty()) {
+                            } else if (!config.fallback().isEmpty()) {
                                 cache.put(id, Component.translatable(config.fallback()));
                             } else {
                                 cache.put(id, fallback);
@@ -80,5 +84,12 @@ public class RemoteDocFetcher {
         }
 
         return Component.translatable("gui.creraces.loading");
+    }
+
+    /** Whether it's empty or has no translation, for example if it's only on the wiki. */
+    private static boolean isMissing(Component text) {
+        String shown = text.getString();
+        return shown.isEmpty() || !shown.contains(" ")
+                && text.getContents() instanceof TranslatableContents contents && shown.equals(contents.getKey());
     }
 }

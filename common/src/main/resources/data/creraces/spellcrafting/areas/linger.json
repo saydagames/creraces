@@ -1,0 +1,44 @@
+{
+    "name": "spellcraft.creraces.area.linger",
+    "preview": "linger",
+    "size": { "default": 5, "step": 1, "min": 2, "max": 30 },
+    "origin_height": 0,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": { "from": "block", "x": 0.5, "z": 0.5 }, "shape": "circle", "radius": 3, "height": 2 },
+    "actions": [
+        {
+            "type": "creraces:repeat",
+            "anchor": "$(origin)",
+            "times": "$(size)",
+            "interval": 20,
+            "actions": [
+                {
+                    "type": "creraces:aoe",
+                    "position": { "from": "block", "x": 0.5, "z": 0.5 },
+                    "shape": "circle",
+                    "radius": 3,
+                    "height": 2,
+                    "targets": ["all", "!self"],
+                    "actions": "$(entity_functions)"
+                },
+                {
+                    "type": "creraces:spawn_particles",
+                    "particle": "minecraft:witch",
+                    "position": { "from": "block", "x": 0.5, "y": 0.1, "z": 0.5 },
+                    "shape": "circle",
+                    "radius": 3,
+                    "spacing": 0.5
+                },
+                "$(block_functions)"
+            ]
+        }
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "disc",
+        "radius": 3,
+        "spacing": 0.5
+    }
+}

@@ -18,10 +18,7 @@ import net.minecraft.world.level.Level;
 
 import javax.annotation.Nullable;
 
-/**
- * The Ratkin's moving poison emitter: it follows its owner, who can also ride it. Pulses Ratvenom
- * exactly like {@link PoisonEmitterEntity}.
- */
+/** A poison emitter that follows its owner and can be ridden. Otherwise works like {@link PoisonEmitterEntity}. */
 @SuppressWarnings("null")
 public class PoisonEmitterMobileEntity extends TamableAnimal {
 
@@ -31,7 +28,6 @@ public class PoisonEmitterMobileEntity extends TamableAnimal {
         super(type, level);
         this.setMaxUpStep(0.6f);
         this.xpReward = 0;
-        this.setNoAi(false);
     }
 
     public static AttributeSupplier.Builder createAttributes() {

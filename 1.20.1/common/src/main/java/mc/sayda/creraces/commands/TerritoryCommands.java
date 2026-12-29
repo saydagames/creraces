@@ -17,10 +17,11 @@ import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.ResourceLocationArgument;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceLocation;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.level.ChunkPos;
 
-/** /creraces territory (the map, plus op-only claim tools) and /creraces clan. */
+/** /creraces territory, with the map and operator tools for claims, and /creraces clan. */
 @SuppressWarnings("null")
 final class TerritoryCommands {
     private TerritoryCommands() {
@@ -98,25 +99,27 @@ final class TerritoryCommands {
     private static int unclaimChunk(CommandSourceStack source, int chunkX, int chunkZ) {
         ChunkPos chunkPos = new ChunkPos(chunkX, chunkZ);
         TerritoryManager tm = TerritoryManager.get();
-        ClaimData claim = tm.getClaimAt(chunkPos);
+        ServerLevel level = source.getLevel();
+        ClaimData claim = tm.getClaimAt(level, chunkPos);
         if (claim == null) {
             source.sendFailure(Component.literal("Chunk [" + chunkX + ", " + chunkZ + "] is not claimed."));
             return 0;
         }
-        // unclaimChunk refuses anchor chunks, which an admin still needs to be able to clear
-        if (tm.unclaimChunk(claim.getRaceId(), chunkPos)) {
+        // unclaimChunk skips anchor chunks, but admins should be able to clear them
+        if (tm.unclaimChunk(level, claim.getRaceId(), chunkPos)) {
             source.sendSuccess(() -> Component.literal("Unclaimed chunk [" + chunkX + ", " + chunkZ + "].")
                     .withStyle(ChatFormatting.GREEN), true);
         } else {
-            tm.forceUnclaimChunk(chunkPos);
-            source.sendSuccess(() -> Component.literal("Force-unclaimed chunk [" + chunkX + ", " + chunkZ + "] (was anchor).")
+            tm.forceUnclaimChunk(level, chunkPos);
+            source.sendSuccess(() -> Component.literal("Force-unclaimed chunk [" + chunkX + ", " + chunkZ
+                    + "] (was anchor).")
                     .withStyle(ChatFormatting.YELLOW), true);
         }
         return 1;
     }
 
     private static int chunkInfo(CommandSourceStack source, int chunkX, int chunkZ) {
-        ClaimData claim = TerritoryManager.get().getClaimAt(new ChunkPos(chunkX, chunkZ));
+        ClaimData claim = TerritoryManager.get().getClaimAt(source.getLevel(), new ChunkPos(chunkX, chunkZ));
         if (claim == null) {
             source.sendSuccess(() -> Component.literal("Chunk [" + chunkX + ", " + chunkZ + "] is unclaimed.")
                     .withStyle(ChatFormatting.GRAY), false);

@@ -1,0 +1,190 @@
+{
+    "climbing": {
+        "name": "Climbing",
+        "description": "Climbs walls by walking into them, and holds on while sneaking."
+    },
+    "master_of_webs": {
+        "name": "Master of Webs",
+        "description": "Traps whatever it hits in a cobweb, moves through webs freely and can craft cobwebs from string."
+    },
+    "carnivore": {
+        "name": "Carnivore",
+        "description": "Can only eat meat and fish."
+    },
+    "fragile": {
+        "name": "Fragile",
+        "description": "Has three fewer hearts."
+    },
+    "slow_falling": {
+        "name": "Featherweight",
+        "description": "Falls slowly and takes no fall damage, unless sneaking."
+    },
+    "fresh_air": {
+        "name": "Fresh Air",
+        "description": "Can only sleep in a bed high up, at Y 86 or above."
+    },
+    "tailwind": {
+        "name": "Tailwind",
+        "description": "Moves a fifth faster."
+    },
+    "vegetarian": {
+        "name": "Vegetarian",
+        "description": "Can't eat meat or fish."
+    },
+    "fire_immunity": {
+        "name": "Fire Immunity",
+        "description": "Fire and lava don't hurt."
+    },
+    "nether_spawn": {
+        "name": "Nether Inhabitant",
+        "description": "Starts out in the Nether."
+    },
+    "burning_wrath": {
+        "name": "Burning Wrath",
+        "description": "Hits deal 3 more damage while on fire."
+    },
+    "hotblooded": {
+        "name": "Hotblooded",
+        "description": "Immune to poison and hunger."
+    },
+    "water_vulnerability": {
+        "name": "Hydrophobia",
+        "description": "Hurt by water and rain."
+    },
+    "elytra": {
+        "name": "Winged",
+        "description": "Glides like an elytra without wearing one."
+    },
+    "aerial_combatant": {
+        "name": "Aerial Combatant",
+        "description": "Deals double damage while flying."
+    },
+    "light_armor": {
+        "name": "Need for Mobility",
+        "description": "Can't wear armor heavier than iron's lightest pieces."
+    },
+    "claustrophobia": {
+        "name": "Claustrophobia",
+        "description": "Grows weak and slow with a block right overhead."
+    },
+    "more_kinetic_damage": {
+        "name": "Brittle Bones",
+        "description": "Takes half again as much damage from falling and flying into walls."
+    },
+    "throw_ender_pearl": {
+        "name": "Teleportation",
+        "description": "Lands ender pearls without taking damage."
+    },
+    "pumpkin_hate": {
+        "name": "Scared of Gourds",
+        "description": "Won't eat pumpkin pie."
+    },
+    "launch_into_air": {
+        "name": "Gift of the Winds",
+        "description": "Can launch high into the air every 30 seconds."
+    },
+    "extra_reach": {
+        "name": "Slender Body",
+        "description": "Reaches a block and a half farther."
+    },
+    "shulker_inventory": {
+        "name": "Hoarder",
+        "description": "Carries nine slots of storage of its own, which death doesn't empty."
+    },
+    "fall_immunity": {
+        "name": "Acrobatics",
+        "description": "Never takes fall damage."
+    },
+    "sprint_jump": {
+        "name": "Strong Ankles",
+        "description": "Jumps higher while sprinting."
+    },
+    "nine_lives": {
+        "name": "Nine Lives",
+        "description": "Has one heart less."
+    },
+    "scare_creepers": {
+        "name": "Catlike Appearance",
+        "description": "Creepers leave them alone."
+    },
+    "cat_vision": {
+        "name": "Nocturnal",
+        "description": "Sees in the dark when out of water."
+    },
+    "water_breathing": {
+        "name": "Gills",
+        "description": "Breathes underwater and in rain, but not in dry air."
+    },
+    "water_vision": {
+        "name": "Wet Eyes",
+        "description": "Sees clearly underwater, and in the dark while submerged."
+    },
+    "aqua_affinity": {
+        "name": "Aqua Affinity",
+        "description": "Mines underwater as fast as on land."
+    },
+    "swim_speed": {
+        "name": "Fins",
+        "description": "Swims much faster."
+    },
+    "like_water": {
+        "name": "Like Water",
+        "description": "Doesn't sink in water unless swimming down."
+    },
+    "phantomize": {
+        "name": "Phantom Form",
+        "description": "Can leave the body, while not too hungry."
+    },
+    "translucent": {
+        "name": "Translucent",
+        "description": "Its body is slightly see-through."
+    },
+    "phasing": {
+        "name": "Phasing",
+        "description": "Passes through blocks out of its body; sneak to sink through the floor."
+    },
+    "invisibility": {
+        "name": "Invisibility",
+        "description": "Unseen while out of its body."
+    },
+    "burn_in_daylight": {
+        "name": "Photoallergic",
+        "description": "Catches fire in sunlight unless invisible."
+    },
+    "hunger_over_time": {
+        "name": "Fast Metabolism",
+        "description": "Grows hungry while out of its body."
+    },
+    "natural_armor": {
+        "name": "Sturdy Skin",
+        "description": "Has eight points of armor of its own."
+    },
+    "no_shield": {
+        "name": "Unwieldy",
+        "description": "Can't use shields."
+    },
+    "more_exhaustion": {
+        "name": "Large Appetite",
+        "description": "Grows hungry faster."
+    },
+    "like_air": {
+        "name": "Like Air",
+        "description": "Whatever speeds up or slows down your walking does the same in the air."
+    },
+    "lay_eggs": {
+        "name": "Oviparous",
+        "description": "You lay an egg each time you wake up."
+    },
+    "velvet_paws": {
+        "name": "Velvet Paws",
+        "description": "Your steps make no vibrations for sculk to pick up."
+    },
+    "weak_arms": {
+        "name": "Weak Arms",
+        "description": "Without Strength you can't dig out natural stone that has more than two natural stone blocks around it."
+    },
+    "strong_arms": {
+        "name": "Strong Arms",
+        "description": "You can break natural stone, and keep it, without a pickaxe."
+    }
+}

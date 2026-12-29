@@ -1,0 +1,158 @@
+{
+  "parent": "creraces:root",
+  "display": {
+    "icon": {
+      "id": "minecraft:armor_stand"
+    },
+    "title": {
+      "translate": "advancements.creraces.identity_crisis.title"
+    },
+    "description": {
+      "translate": "advancements.creraces.identity_crisis.description"
+    },
+    "frame": "challenge",
+    "show_toast": true,
+    "announce_to_chat": true,
+    "hidden": false
+  },
+  "criteria": {
+    "human": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:human"
+      }
+    },
+    "undead": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:undead"
+      }
+    },
+    "dwarf": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:dwarf"
+      }
+    },
+    "harpy": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:harpy"
+      }
+    },
+    "mermaid": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:mermaid"
+      }
+    },
+    "siren": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:siren"
+      }
+    },
+    "spring_fairy": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:spring_fairy"
+      }
+    },
+    "summer_fairy": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:summer_fairy"
+      }
+    },
+    "autumn_fairy": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:autumn_fairy"
+      }
+    },
+    "winter_fairy": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:winter_fairy"
+      }
+    },
+    "oread": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:oread"
+      }
+    },
+    "naiad": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:naiad"
+      }
+    },
+    "dryad": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:dryad"
+      }
+    },
+    "aurai": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:aurai"
+      }
+    },
+    "lycan": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:lycan"
+      }
+    },
+    "giant": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:giant"
+      }
+    },
+    "elf": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:elf"
+      }
+    },
+    "velox": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:velox"
+      }
+    },
+    "ratkin": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:ratkin"
+      }
+    },
+    "troll": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:troll"
+      }
+    },
+    "orc": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:orc"
+      }
+    },
+    "kitsune": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:kitsune"
+      }
+    },
+    "slime": {
+      "trigger": "creraces:race_chosen",
+      "conditions": {
+        "race": "creraces:slime"
+      }
+    }
+  }
+}

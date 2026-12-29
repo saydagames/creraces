@@ -1,0 +1,26 @@
+{
+  "type": "creraces:runic_altar_shaped",
+  "pattern": [
+    "FNF",
+    "I I",
+    "NRN"
+  ],
+  "key": {
+    "F": {
+      "item": "minecraft:flint"
+    },
+    "N": {
+      "item": "minecraft:iron_nugget"
+    },
+    "I": {
+      "item": "minecraft:iron_ingot"
+    },
+    "R": {
+      "item": "creraces:rune_clear"
+    }
+  },
+  "result": {
+    "item": "creraces:rune_fire",
+    "count": 1
+  }
+}

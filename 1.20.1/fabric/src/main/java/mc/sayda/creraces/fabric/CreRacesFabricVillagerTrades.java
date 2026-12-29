@@ -5,8 +5,8 @@ import mc.sayda.creraces.villager.GuildReceptionistTrades;
 import net.fabricmc.fabric.api.object.builder.v1.trade.TradeOfferHelper;
 
 /**
- * All 5 tier trades are registered at level 1, mirroring CreRacesForgeVillagerTrades, so a
- * fresh Guild Receptionist accepts every tier immediately without needing to level up first.
+ * All five trades are at level 1, so the Guild Receptionist never has to level up. Same as
+ * CreRacesForgeVillagerTrades.
  */
 public final class CreRacesFabricVillagerTrades {
     private CreRacesFabricVillagerTrades() {

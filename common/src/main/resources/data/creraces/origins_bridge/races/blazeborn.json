@@ -1,0 +1,151 @@
+{
+    "creraces:name": "race.creraces.origins_bridge.blazeborn.name",
+    "creraces:description": "Blazeborn come from the Nether. Fire can't hurt them and burning makes them hit harder, but water and rain scald them.",
+    "creraces:icon": "minecraft:blaze_powder",
+    "creraces:portrait": "minecraft:blaze_powder",
+    "creraces:difficulty": 3,
+    "creraces:index": 1301,
+    "creraces:gstate": "BOTH",
+    "creraces:resource_type": "NONE",
+    "fire_immunity": [
+        {
+            "id": "origins:fire_immunity/0",
+            "type": "creraces:damage_multiplier",
+            "multiplier": 0,
+            "condition": {
+                "type": "creraces:damage_type",
+                "damage_type": "#minecraft:is_fire"
+            }
+        }
+    ],
+    "nether_spawn": [
+        {
+            "id": "origins:nether_spawn/0",
+            "type": "creraces:on_select",
+            "actions": [
+                {
+                    "type": "creraces:teleport",
+                    "dimension": "minecraft:the_nether",
+                    "position": {
+                        "from": "origin",
+                        "x": 0.5,
+                        "y": 70,
+                        "z": 0.5
+                    },
+                    "safety": "up"
+                }
+            ]
+        }
+    ],
+    "burning_wrath": [
+        {
+            "id": "origins:burning_wrath/0",
+            "type": "creraces:on_hit",
+            "targets": [
+                "all"
+            ],
+            "condition": {
+                "type": "creraces:burning",
+                "entity": "self"
+            },
+            "actions": [
+                {
+                    "type": "creraces:damage",
+                    "amount": 3,
+                    "source": "self",
+                    "entity": "target"
+                }
+            ]
+        }
+    ],
+    "hotblooded": [
+        {
+            "id": "origins:hotblooded/0",
+            "type": "creraces:passives",
+            "creraces:negate_effects": [
+                "minecraft:poison",
+                "minecraft:hunger"
+            ]
+        }
+    ],
+    "water_vulnerability": [
+        {
+            "id": "origins:water_vulnerability/0",
+            "type": "creraces:on_tick",
+            "interval": 20,
+            "condition": {
+                "type": "creraces:or",
+                "conditions": [
+                    {
+                        "type": "creraces:in_water",
+                        "entity": "self"
+                    },
+                    {
+                        "type": "creraces:exposed_to_rain",
+                        "entity": "self"
+                    }
+                ]
+            },
+            "actions": [
+                {
+                    "type": "creraces:damage",
+                    "amount": 2,
+                    "damage_type": "minecraft:drown",
+                    "source": "none",
+                    "entity": "self"
+                }
+            ]
+        }
+    ],
+    "flame_particles": [
+        {
+            "id": "origins:flame_particles/0",
+            "type": "creraces:ambient_particles",
+            "particle": "minecraft:flame",
+            "interval": 4,
+            "spread_x": 0.25,
+            "spread_y": 0.5,
+            "spread_z": 0.25,
+            "speed": 0
+        }
+    ],
+    "damage_from_snowballs": [
+        {
+            "id": "origins:damage_from_snowballs/0",
+            "type": "creraces:damage_multiplier",
+            "add": 3,
+            "condition": {
+                "type": "creraces:and",
+                "conditions": [
+                    {
+                        "type": "creraces:damage_type",
+                        "damage_type": "#minecraft:is_projectile"
+                    },
+                    {
+                        "type": "creraces:damage_source",
+                        "entity_type": "minecraft:snowball"
+                    }
+                ]
+            }
+        }
+    ],
+    "damage_from_potions": [
+        {
+            "id": "origins:damage_from_potions/0",
+            "type": "creraces:on_item_use",
+            "condition": {
+                "type": "creraces:event_item",
+                "item": "minecraft:potion"
+            },
+            "actions": [
+                {
+                    "type": "creraces:damage",
+                    "amount": 2,
+                    "damage_type": "minecraft:drown",
+                    "source": "none",
+                    "entity": "self"
+                }
+            ]
+        }
+    ]
+}

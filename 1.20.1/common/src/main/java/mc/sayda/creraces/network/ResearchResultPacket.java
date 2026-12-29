@@ -10,7 +10,7 @@ import net.minecraft.sounds.SoundSource;
 
 import java.util.function.Supplier;
 
-/** S2C: outcome of a research attempt, answered on the client with a success or failure sound. */
+/** S2C: whether research succeeded, for the sound. */
 public class ResearchResultPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "research_result");
 
@@ -35,9 +35,11 @@ public class ResearchResultPacket {
             double y = minecraft.player.getY();
             double z = minecraft.player.getZ();
             if (success) {
-                minecraft.level.playLocalSound(x, y, z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS, 0.5f, 1.2f, false);
+                minecraft.level.playLocalSound(x, y, z, SoundEvents.PLAYER_LEVELUP, SoundSource.PLAYERS,
+                        0.5f, 1.2f, false);
             } else {
-                minecraft.level.playLocalSound(x, y, z, SoundEvents.VILLAGER_NO, SoundSource.PLAYERS, 0.4f, 0.8f, false);
+                minecraft.level.playLocalSound(x, y, z, SoundEvents.VILLAGER_NO, SoundSource.PLAYERS,
+                        0.4f, 0.8f, false);
             }
         });
     }

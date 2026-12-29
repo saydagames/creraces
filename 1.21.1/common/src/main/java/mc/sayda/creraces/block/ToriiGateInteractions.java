@@ -19,10 +19,8 @@ import net.minecraft.world.level.Level;
 import javax.annotation.Nullable;
 
 /**
- * Sneak-clicks on a finished torii gate: a held Spirit Compass binds to it (any race), otherwise a
- * kitsune opens their waypoint editor. Vanilla skips a block's own use handler entirely while a
- * player sneaks with anything in hand, so this has to hook the click event itself rather than the
- * block or the item. A sneak-click that matches neither case passes through untouched.
+ * Sneak-clicks on a torii gate: a Spirit Compass binds to it, and kitsune can edit the waypoint.
+ * Uses the click event because vanilla skips the block when a sneaking player holds something.
  */
 public final class ToriiGateInteractions {
 
@@ -34,8 +32,8 @@ public final class ToriiGateInteractions {
     }
 
     private static EventResult onRightClickBlock(Player player, InteractionHand hand, BlockPos pos, Direction face) {
-        // The event fires once per hand; handle it on the main-hand pass and look at both hands.
-        if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown()) {
+        // Fires once per hand, check both on the first
+        if (hand != InteractionHand.MAIN_HAND || !player.isShiftKeyDown() || player.isSpectator()) {
             return EventResult.pass();
         }
         Level level = player.level();

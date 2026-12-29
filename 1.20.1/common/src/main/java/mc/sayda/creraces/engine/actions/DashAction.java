@@ -13,11 +13,11 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
+import java.util.Locale;
 
 /**
- * Launches the caster with "strength" in a "direction": forward (along the view, the default),
- * backward, up, down, toward_target or away_from_target. The target directions fall back to
- * forward when there is no target. With "glide_animation" the caster shows the elytra gliding pose until they land.
+ * Launches the caster forward, backward, up, down, toward_target or away_from_target. Without a
+ * target those go forward. "glide_animation" shows the elytra pose until they land.
  */
 @SuppressWarnings("null")
 public class DashAction implements ActionRegistry.RaceAction {
@@ -25,9 +25,9 @@ public class DashAction implements ActionRegistry.RaceAction {
 
     private final ScalingValue strength;
     private final Direction direction;
-    /** Scales the vertical part of forward and backward dashes; 0 keeps them flat. */
+    /** Scales the vertical part, except for up and down. */
     private final ScalingValue yMultiplier;
-    /** Flat vertical boost added on top of any dash. */
+    /** Added to any dash. */
     private final ScalingValue yBoost;
     private final boolean resetFall;
     private final boolean glideAnimation;
@@ -53,8 +53,10 @@ public class DashAction implements ActionRegistry.RaceAction {
             case BACKWARD -> look.reverse();
             case UP -> new Vec3(0, 1, 0);
             case DOWN -> new Vec3(0, -1, 0);
-            case TOWARD_TARGET -> target != null ? bodyCenter(target).subtract(player.getEyePosition()).normalize() : look;
-            case AWAY_FROM_TARGET -> target != null ? player.getEyePosition().subtract(bodyCenter(target)).normalize() : look;
+            case TOWARD_TARGET -> target != null ? bodyCenter(target).subtract(player.getEyePosition())
+                    .normalize() : look;
+            case AWAY_FROM_TARGET -> target != null ? player.getEyePosition().subtract(bodyCenter(target))
+                    .normalize() : look;
             case FORWARD -> look;
         };
         boolean vertical = direction == Direction.UP || direction == Direction.DOWN;
@@ -81,7 +83,7 @@ public class DashAction implements ActionRegistry.RaceAction {
             String directionName = GsonHelper.getAsString(json, "direction", "forward");
             Direction direction;
             try {
-                direction = Direction.valueOf(directionName.toUpperCase());
+                direction = Direction.valueOf(directionName.toUpperCase(Locale.ROOT));
             } catch (IllegalArgumentException e) {
                 throw new IllegalArgumentException("unknown direction '" + directionName
                         + "' (forward, backward, up, down, toward_target, away_from_target)");

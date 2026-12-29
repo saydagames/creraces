@@ -24,7 +24,7 @@ public class SunProtectionEnchantment extends Enchantment {
         return 1;
     }
 
-    // Like Mending: from librarians and loot, never the enchanting table.
+    // Like Mending, not from the enchanting table
     @Override
     public boolean isTreasureOnly() {
         return true;

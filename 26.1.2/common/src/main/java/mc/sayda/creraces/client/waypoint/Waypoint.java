@@ -1,0 +1,91 @@
+package mc.sayda.creraces.client.waypoint;
+
+import net.minecraft.client.resources.language.I18n;
+import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
+
+import java.util.UUID;
+
+/** A torii gate in the local kitsune's list. Only exists on the client, sharing sends a {@code SharedGate} instead. */
+public class Waypoint {
+    // Not the Torii Bell, this one is grey and takes the marker colour better
+    public static final Identifier DEFAULT_ICON = Identifier.fromNamespaceAndPath("creraces", "old_bell");
+    public static final int DEFAULT_COLOR = 0xFFE0A0FF;
+
+    private final UUID id;
+    private String name;
+    private final String dimension;
+    private final BlockPos pos;
+    private final Identifier icon;
+    private int color;
+    private boolean stale;
+
+    public Waypoint(UUID id, String name, String dimension, BlockPos pos, Identifier icon, int color) {
+        this.id = id;
+        this.name = name;
+        this.dimension = dimension;
+        this.pos = pos;
+        this.icon = icon;
+        this.color = color;
+    }
+
+    public static Waypoint discovered(String dimension, BlockPos pos) {
+        return new Waypoint(UUID.randomUUID(), defaultName(pos), dimension, pos, DEFAULT_ICON, DEFAULT_COLOR);
+    }
+
+    // Resolved once, players can edit it afterwards
+    private static String defaultName(BlockPos pos) {
+        return I18n.get("gui.creraces.waypoint.default_name", pos.getX(), pos.getY(), pos.getZ());
+    }
+
+    public UUID id() {
+        return id;
+    }
+
+    public String name() {
+        return name;
+    }
+
+    public void setName(String name) {
+        this.name = name;
+    }
+
+    /** With a mark once the gate's bell is gone. */
+    public String displayName() {
+        return stale ? I18n.get("gui.creraces.waypoint.gone", name) : name;
+    }
+
+    public String dimension() {
+        return dimension;
+    }
+
+    public BlockPos pos() {
+        return pos;
+    }
+
+    public Identifier icon() {
+        return icon;
+    }
+
+    public int color() {
+        return color;
+    }
+
+    public void setColor(int color) {
+        this.color = color;
+    }
+
+    /** True if the bell was gone the last time the block at {@link #pos()} was loaded. */
+    public boolean isStale() {
+        return stale;
+    }
+
+    public void setStale(boolean stale) {
+        this.stale = stale;
+    }
+
+    /** Same dimension and position. */
+    public boolean sameGate(String dimension, BlockPos pos) {
+        return this.dimension.equals(dimension) && this.pos.equals(pos);
+    }
+}

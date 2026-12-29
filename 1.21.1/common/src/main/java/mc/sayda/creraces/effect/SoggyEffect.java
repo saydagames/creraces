@@ -2,7 +2,7 @@ package mc.sayda.creraces.effect;
 
 import net.minecraft.world.effect.MobEffectCategory;
 
-/** Marker for a waterlogged fairy: FlightTrait grounds it and Fairy Dust stops working until it dries off. */
+/** A marker for wet fairies. Blocks flight through blocked_by_effects and stops Fairy Dust. */
 public class SoggyEffect extends SimpleEffect {
     public SoggyEffect() {
         super(MobEffectCategory.HARMFUL, 0x4682B4);

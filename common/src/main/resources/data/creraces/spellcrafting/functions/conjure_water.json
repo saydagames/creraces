@@ -1,0 +1,5 @@
+{
+    "name": "spellcraft.creraces.function.conjure_water",
+    "target": "area",
+    "actions": [{ "type": "creraces:place_block", "block": "minecraft:water" }]
+}

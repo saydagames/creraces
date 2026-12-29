@@ -14,10 +14,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import javax.annotation.Nullable;
 
-/**
- * Mobs never count a player whose race they respect as a combat target. Besides attacks and
- * retaliation, this covers goat rams and fleeing (AvoidEntityGoal), which pick targets the same way.
- */
+/** Mobs don't target players they respect. Also covers goats and fleeing (AvoidEntityGoal). */
 @Mixin(TargetingConditions.class)
 public abstract class TargetingConditionsMixin {
     @Shadow

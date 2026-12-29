@@ -11,7 +11,6 @@ import net.minecraft.world.entity.player.Player;
 
 import javax.annotation.Nullable;
 
-/** Resets every ability cooldown of the caster. */
 public class ClearCooldownsAction implements ActionRegistry.RaceAction {
 
     @Override

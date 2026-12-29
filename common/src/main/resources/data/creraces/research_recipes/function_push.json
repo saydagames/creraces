@@ -1,0 +1,9 @@
+{
+  "function": "creraces:push",
+  "pattern": [
+    { "q":  0, "r":  0, "essence": "arcane" },
+    { "q":  1, "r":  0, "essence": "air" },
+    { "q":  2, "r":  0, "essence": "air" },
+    { "q":  3, "r":  0, "essence": "air" }
+  ]
+}

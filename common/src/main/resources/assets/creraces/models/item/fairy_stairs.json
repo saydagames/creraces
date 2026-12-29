@@ -1,0 +1,11 @@
+{
+  "parent": "creraces:block/fairy_stairs",
+  "overrides": [
+    {
+      "predicate": {
+        "creraces:left": 1
+      },
+      "model": "creraces:item/fairy_stairs_left"
+    }
+  ]
+}

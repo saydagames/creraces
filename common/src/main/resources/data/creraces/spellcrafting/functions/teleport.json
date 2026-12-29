@@ -1,0 +1,12 @@
+{
+    "name": "spellcraft.creraces.function.teleport",
+    "strength": { "default": 8, "step": 2, "min": 2, "max": 64 },
+    "actions": [
+        {
+            "type": "creraces:teleport",
+            "entity": "target",
+            "position": { "from": "target", "forward": "$(strength)" },
+            "safety": "up"
+        }
+    ]
+}

@@ -5,9 +5,9 @@ import mc.sayda.creraces.registry.ModGameRules;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -31,27 +31,27 @@ public class VolcanicRockBlock extends Block {
     }
 
     @Override
-    public void onPlace(@Nonnull BlockState blockstate, @Nonnull Level world, @Nonnull BlockPos pos,
-            @Nonnull BlockState oldState, boolean moving) {
-        super.onPlace(blockstate, world, pos, oldState, moving);
-        world.scheduleTick(pos, this, 200); // Cools after 10 seconds
+    public void onPlace(@Nonnull BlockState state, @Nonnull Level level, @Nonnull BlockPos pos,
+            @Nonnull BlockState oldState, boolean isMoving) {
+        super.onPlace(state, level, pos, oldState, isMoving);
+        level.scheduleTick(pos, this, 200); // 10 seconds
     }
 
     @Override
-    public void tick(@Nonnull BlockState blockstate, @Nonnull ServerLevel world, @Nonnull BlockPos pos,
+    public void tick(@Nonnull BlockState state, @Nonnull ServerLevel level, @Nonnull BlockPos pos,
             @Nonnull RandomSource random) {
-        super.tick(blockstate, world, pos, random);
-        if (world.getGameRules().getBoolean(ModGameRules.RULE_RACEGRIEFING)) {
-            world.setBlock(pos, ModBlocks.VOLCANIC_ROCK_HARDENED.get().defaultBlockState(), Block.UPDATE_ALL);
+        super.tick(state, level, pos, random);
+        if (level.getGameRules().getBoolean(ModGameRules.RULE_RACEGRIEFING)) {
+            level.setBlock(pos, ModBlocks.VOLCANIC_ROCK_HARDENED.get().defaultBlockState(), Block.UPDATE_ALL);
         } else {
-            world.destroyBlock(pos, false);
+            level.destroyBlock(pos, false);
         }
     }
 
     @Override
-    public void stepOn(@Nonnull Level world, @Nonnull BlockPos pos, @Nonnull BlockState blockstate,
+    public void stepOn(@Nonnull Level level, @Nonnull BlockPos pos, @Nonnull BlockState state,
             @Nonnull Entity entity) {
-        super.stepOn(world, pos, blockstate, entity);
+        super.stepOn(level, pos, state, entity);
         if (!(entity instanceof LivingEntity livingEntity && livingEntity.hasEffect(MobEffects.FIRE_RESISTANCE))) {
             entity.setSecondsOnFire(3);
         }

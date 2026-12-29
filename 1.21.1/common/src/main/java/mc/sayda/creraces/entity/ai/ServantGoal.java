@@ -19,9 +19,8 @@ import java.util.EnumSet;
 import java.util.UUID;
 
 /**
- * Carries out the owner's staff command for a claimed servant: follow the owner, walk to the
- * commanded spot, or hold that spot in attack mode while no target is picked. Free mode leaves
- * the mob's own AI in charge, and chasing a picked target is ServantAttackGoal's job.
+ * Follows the owner, walks to a spot or waits there, depending on the staff's mode.
+ * ServantAttackGoal handles attacking, and in free mode the mob uses its own AI.
  */
 public class ServantGoal extends Goal {
     private static final double LEASH_DISTANCE_SQ = 32.0 * 32.0;
@@ -39,10 +38,7 @@ public class ServantGoal extends Goal {
         this.setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.TARGET));
     }
 
-    /**
-     * The player this servant answers to, or null if it is unclaimed, the owner is not in the
-     * mob's level, or the stored UUID is unreadable.
-     */
+    /** Null if there is no valid owner in the same level. */
     @Nullable
     static Player findOwner(Mob mob) {
         CompoundTag data = ((IPersistentDataAccessor) mob).creraces$getPersistentData();
@@ -51,7 +47,7 @@ public class ServantGoal extends Goal {
         try {
             ownerId = DataUtils.loadUUID(data, CommandingStaffItem.SERVANT_OF);
         } catch (IllegalArgumentException e) {
-            // An int array of the wrong length; treat the mob as unowned instead of breaking its AI.
+            // Wrong length, treat the mob as unowned
             CreRaces.LOGGER.debug("Unreadable servant owner on {}: {}", mob, e.getMessage());
             return null;
         }
@@ -66,7 +62,7 @@ public class ServantGoal extends Goal {
         CompoundTag tag = CommandingStaffItem.commandData(staff);
         String mode = tag.getString(CommandingStaffItem.TAG_COMMAND_MODE);
         if ("free".equals(mode)) return false;
-        // A picked attack target hands control to ServantAttackGoal.
+        // ServantAttackGoal takes over
         if ("attack".equals(mode) && tag.contains(CommandingStaffItem.TAG_COMMAND_TARGET)) return false;
         this.owner = player;
         return true;
@@ -103,12 +99,6 @@ public class ServantGoal extends Goal {
                 if (!tag.contains(CommandingStaffItem.TAG_COMMAND_TARGET)
                         && tag.contains(CommandingStaffItem.TAG_COMMAND_POS)) {
                     holdCommandPos(tag.getCompound(CommandingStaffItem.TAG_COMMAND_POS));
-                }
-            }
-            case "free" -> {
-                // The mob's own AI runs as normal; it just may never turn on its owner.
-                if (mob.getTarget() == owner) {
-                    mob.setTarget(null);
                 }
             }
             case "move" -> {
@@ -148,7 +138,7 @@ public class ServantGoal extends Goal {
         }
     }
 
-    /** Drops a dead target, or the owner if the mob somehow picked them. */
+    /** Clears a target that is dead or the owner. */
     private void clearInvalidTarget() {
         LivingEntity target = mob.getTarget();
         if (target == null || target == owner || !target.isAlive()) {
@@ -160,7 +150,7 @@ public class ServantGoal extends Goal {
         BlockPos center = owner.blockPosition();
         Level level = mob.level();
 
-        // An airborne owner needs solid ground somewhere below to land the servant on.
+        // Look for ground below an owner in the air
         boolean foundGround = owner.onGround();
         if (!foundGround) {
             for (int y = 0; y < 16; y++) {
@@ -172,7 +162,7 @@ public class ServantGoal extends Goal {
                 }
             }
         }
-        // Nothing to stand on (e.g. the owner is flying high): wait instead of dropping the servant mid-air.
+        // Nothing to stand on, so wait
         if (!foundGround) return;
 
         for (int i = 0; i < 10; ++i) {

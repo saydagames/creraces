@@ -12,8 +12,8 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
 
 /**
- * The tiered shields. A shield's level (amplifier + 1) is its HP, which soaks damage before armor:
- * SHIELD blocks everything, AP_SHIELD only magic damage and AD_SHIELD only physical damage.
+ * Shields with as much HP as their level, used up before armor. AP_SHIELD only blocks magic damage
+ * and AD_SHIELD only physical.
  */
 public class ShieldEffect extends SimpleEffect {
     public ShieldEffect(MobEffectCategory category, int color) {
@@ -21,8 +21,8 @@ public class ShieldEffect extends SimpleEffect {
     }
 
     /**
-     * The damage left once the victim's shields have soaked what they can. LivingEntityMixin and
-     * PlayerMixin call this as damage is applied, since Player replaces that step with its own.
+     * The damage left after shields. Called by both LivingEntityMixin and PlayerMixin, since Player
+     * overrides that method.
      */
     public static float absorb(LivingEntity victim, DamageSource source, float amount) {
         if (amount <= 0 || victim.level().isClientSide())
@@ -38,7 +38,7 @@ public class ShieldEffect extends SimpleEffect {
         return damage;
     }
 
-    /** Soaks damage with one shield, which loses that much HP and breaks at 0. */
+    /** Takes the damage from one shield's HP. */
     private static float soak(LivingEntity victim, MobEffect shield, float damage) {
         if (damage <= 0)
             return damage;

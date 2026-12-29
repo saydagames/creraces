@@ -15,7 +15,7 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.function.Supplier;
 
-/** S2C: pushes diplomacy state for the player's race (triggers ClanManagementScreen.update). */
+/** S2C: the clan of the player's race, for ClanManagementScreen. */
 @SuppressWarnings("null")
 public class ClanUpdatePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "clan_update");

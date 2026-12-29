@@ -1,0 +1,89 @@
+apply plugin: 'com.gradleup.shadow'
+
+architectury {
+    platformSetupLoomIde()
+    fabric()
+}
+
+loom {
+    runs {
+        // Keeps the same player between runs
+        client {
+            programArgs "--username", "Dev"
+        }
+        // A second client for testing multiplayer
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
+        }
+        // Separate folder, so it can run next to the client
+        server {
+            runDir "run-server"
+        }
+    }
+}
+
+// Local test setup, not in the repository
+if (file("gametest.gradle").exists()) {
+    apply from: "gametest.gradle"
+}
+
+configurations {
+    common
+    shadowCommon
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentFabric.extendsFrom common
+}
+
+dependencies {
+    implementation "net.fabricmc:fabric-loader:${rootProject.fabric_loader_version}"
+    api "net.fabricmc.fabric-api:fabric-api:${rootProject.fabric_api_version}"
+    api "dev.architectury:architectury-fabric:${rootProject.architectury_version}"
+
+    common(project(path: ":common")) { transitive = false }
+    shadowCommon(project(path: ":common", configuration: "transformProductionFabric")) { transitive = false }
+    // NeoForge's config system for Fabric
+    implementation "fuzs.forgeconfigapiport:forgeconfigapiport-fabric:${rootProject.forge_config_api_port_version}"
+
+    // Built from source next to this repository, see the README
+    implementation files("${rootProject.projectDir.parentFile.parentFile}/twilight-lib/26.1.2/fabric/build/libs/twilight_lib-26.1.2-fabric-${rootProject.twilight_lib_version}.jar")
+    implementation "curse.maven:pehkui-rebuilt-1639070:${rootProject.pehkui_fabric_file}"
+    implementation "com.github.glitchfiend:TerraBlender-fabric:${rootProject.terrablender_version}"
+    implementation "maven.modrinth:trinkets-updated:${rootProject.trinkets_version}"
+    runtimeOnly "mezz.jei:jei-${rootProject.minecraft_version}-fabric:${rootProject.jei_version}"
+}
+
+processResources {
+    inputs.property "version", project.version
+
+    filesMatching("fabric.mod.json") {
+        expand "version": project.version
+    }
+}
+
+jar {
+    archiveClassifier = "raw"
+}
+
+shadowJar {
+    exclude "architectury.common.json"
+
+    dependsOn jar
+    mainSpec.sourcePaths.clear()
+    from(zipTree(jar.archiveFile))
+    configurations = [project.configurations.shadowCommon]
+    archiveClassifier = null
+}
+
+assemble.dependsOn shadowJar
+
+sourcesJar {
+    def commonSources = project(":common").sourcesJar
+    dependsOn commonSources
+    from commonSources.archiveFile.map { zipTree(it) }
+}
+
+shadow.addShadowVariantIntoJavaComponent = false

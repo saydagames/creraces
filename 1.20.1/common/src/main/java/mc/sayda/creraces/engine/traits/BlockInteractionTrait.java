@@ -9,10 +9,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.block.state.BlockState;
 
-/**
- * Runs when the player right-clicks a "block" (an id or #tag), with that block as the "block"
- * position. A completed run takes over the click.
- */
+/** Runs when the player right-clicks "block". Cancels the click if the actions succeed. */
 public class BlockInteractionTrait extends EventTrait {
     private final String block;
 

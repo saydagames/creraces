@@ -1,0 +1,13 @@
+{
+    "creraces:name": "ability.creraces.origins_bridge.shulker_inventory.name",
+    "creraces:description": "Opens a pocket of nine slots that you carry everywhere and keep when you die.",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:shulker_shell",
+    "creraces:race": ["origins:shulk"],
+    "creraces:actions": [
+        {
+            "type": "creraces:open_inventory",
+            "inventory": "origins:shulker_inventory"
+        }
+    ]
+}

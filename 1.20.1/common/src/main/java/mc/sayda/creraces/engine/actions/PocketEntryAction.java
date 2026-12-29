@@ -23,19 +23,15 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructurePlaceSettings;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.phys.Vec3;
 
 import javax.annotation.Nullable;
 
 /**
- * Moves the caster into their pocket dimension plot, or back to where they came from when already
- * inside. The first entry claims a new plot and builds its starting structure.
+ * Moves the caster to their pocket dimension, or back out. The first time it claims a plot and
+ * builds the starting room.
  */
 public class PocketEntryAction implements ActionRegistry.RaceAction {
-    /** Plots are laid out on a grid this many blocks apart, this many plots per row, at this height. */
-    private static final int PLOT_SPACING = 1000;
-    private static final int PLOTS_PER_ROW = 1000;
-    private static final int PLOT_Y = 128;
-
     private final ResourceLocation dimension;
     private final ResourceLocation structure;
     private final ScalingValue spawnOffsetX;
@@ -93,7 +89,6 @@ public class PocketEntryAction implements ActionRegistry.RaceAction {
                 return;
             }
 
-            // Any entry prerequisite comes from the JSON condition, not from race-specific code.
             if (condition != null && !condition.evaluate(player, target, slot, interactPos)) {
                 serverPlayer.displayClientMessage(Component.translatable(
                         blockedMessage != null ? blockedMessage : "msg.creraces.pocket.entry_blocked"), true);
@@ -116,12 +111,12 @@ public class PocketEntryAction implements ActionRegistry.RaceAction {
 
     private void createPocket(ServerPlayer player, ServerLevel pocketWorld, IPlayerVariables vars,
             @Nullable LivingEntity target, @Nullable AbilitySlot slot) {
-        // A fresh index every time, even for a player who had a pocket before a race reset.
+        // Always a new index, even after a race reset
         vars.setPocketIndex(PocketManager.getNextIndex());
-        int index = vars.getPocketIndex();
-        double x = PLOT_SPACING * (index % PLOTS_PER_ROW);
-        double y = PLOT_Y;
-        double z = PLOT_SPACING * (index / PLOTS_PER_ROW);
+        Vec3 corner = PocketManager.plotCorner(vars.getPocketIndex());
+        double x = corner.x;
+        double y = corner.y;
+        double z = corner.z;
         vars.setPocketX(x);
         vars.setPocketY(y);
         vars.setPocketZ(z);
@@ -139,13 +134,13 @@ public class PocketEntryAction implements ActionRegistry.RaceAction {
                 Block.UPDATE_ALL);
         vars.setHasPocket(true);
 
-        // The spawn point is fixed once, so later entries always land in the same place.
+        // Only set once
         vars.setPocketSpawnX(x + spawnOffsetX.evaluate(player, target, slot) + structureX);
         vars.setPocketSpawnY(y + spawnOffsetY.evaluate(player, target, slot) + structureY);
         vars.setPocketSpawnZ(z + spawnOffsetZ.evaluate(player, target, slot) + structureZ);
     }
 
-    /** Teleports to a stored dimension, or to the overworld spawn when that dimension no longer exists. */
+    /** Falls back to the overworld's spawn if the dimension is gone. */
     private static void teleport(ServerPlayer player, String dimension, double x, double y, double z) {
         ResourceLocation dimensionId = ResourceLocation.tryParse(
                 dimension == null || dimension.isEmpty() ? "minecraft:overworld" : dimension);

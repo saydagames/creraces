@@ -22,21 +22,19 @@ import org.jetbrains.annotations.Nullable;
 
 import java.util.Optional;
 
-/**
- * Shared behaviour of the mod's spring fluids (eterveil, fairy source): they flow, sound and drip like
- * water, but form no new source blocks unless a fluid allows it.
- */
+/** Fluids that flow like water but don't form new sources by default. */
 public abstract class WaterlikeFluid extends FlowingFluid {
 
     @Override
-    public boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, Fluid fluid, Direction direction) {
+    public boolean canBeReplacedWith(FluidState state, BlockGetter level, BlockPos pos, Fluid fluid,
+            Direction direction) {
         return !isSame(fluid);
     }
 
     @Override
     protected boolean canConvertToSource(Level level) { return false; }
 
-    /** Washed-away blocks drop their loot the same way vanilla water breaks them. */
+    /** Drops the block's loot, like water. */
     @Override
     protected void beforeDestroyingBlock(LevelAccessor level, BlockPos pos, BlockState state) {
         BlockEntity blockEntity = state.hasBlockEntity() ? level.getBlockEntity(pos) : null;
@@ -60,7 +58,7 @@ public abstract class WaterlikeFluid extends FlowingFluid {
         return fluid == getSource() || fluid == getFlowing();
     }
 
-    /** Mirrors vanilla WaterFluid.animateTick: ambient sound while flowing, bubble particle at the surface. */
+    /** Same as in WaterFluid. */
     @Override
     public void animateTick(Level level, BlockPos pos, FluidState state, RandomSource random) {
         if (!state.isSource() && !state.getValue(FALLING)) {
@@ -71,7 +69,8 @@ public abstract class WaterlikeFluid extends FlowingFluid {
             }
         } else if (random.nextInt(10) == 0) {
             level.addParticle(ParticleTypes.UNDERWATER,
-                    pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(), pos.getZ() + random.nextDouble(),
+                    pos.getX() + random.nextDouble(), pos.getY() + random.nextDouble(),
+                    pos.getZ() + random.nextDouble(),
                     0.0D, 0.0D, 0.0D);
         }
     }

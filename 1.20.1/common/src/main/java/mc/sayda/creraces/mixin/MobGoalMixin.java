@@ -1,21 +1,22 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.entity.ai.ServantGoal;
 import mc.sayda.creraces.entity.ai.ServantAttackGoal;
+import mc.sayda.creraces.entity.ai.ServantGoal;
+import mc.sayda.creraces.util.IPersistentDataAccessor;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.GoalSelector;
-import net.minecraft.nbt.CompoundTag;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
-import mc.sayda.creraces.util.IPersistentDataAccessor;
 
+/** Adds the servant goals once a mob is a servant. */
 @Mixin(Mob.class)
 public abstract class MobGoalMixin {
-    @Shadow public GoalSelector goalSelector;
+    @Shadow
+    public GoalSelector goalSelector;
 
     @Unique
     private boolean creraces$servantGoalAdded = false;
@@ -23,17 +24,16 @@ public abstract class MobGoalMixin {
     @Inject(method = "aiStep", at = @At("HEAD"))
     private void creraces$checkServantGoal(CallbackInfo ci) {
         Mob mob = (Mob) (Object) this;
-        if (mob.level().isClientSide) return;
+        if (mob.level().isClientSide || creraces$servantGoalAdded)
+            return;
 
-        if (!creraces$servantGoalAdded) {
-            CompoundTag nbt = ((IPersistentDataAccessor) mob).creraces$getPersistentData();
-            // NoAi mobs (e.g. Remains) never get servant AI, even if they carry the tag.
-            if (!mob.isNoAi() && nbt.contains("creraces:servant_of")) {
-                // Priority 0 so commands override the mob's own goals.
-                this.goalSelector.addGoal(0, new ServantGoal(mob));
-                this.goalSelector.addGoal(0, new ServantAttackGoal(mob));
-                creraces$servantGoalAdded = true;
-            }
+        // Not for mobs without AI, like Remains
+        if (!mob.isNoAi()
+                && ((IPersistentDataAccessor) mob).creraces$getPersistentData().contains("creraces:servant_of")) {
+            // Above the mob's own goals
+            this.goalSelector.addGoal(0, new ServantGoal(mob));
+            this.goalSelector.addGoal(0, new ServantAttackGoal(mob));
+            creraces$servantGoalAdded = true;
         }
     }
 }

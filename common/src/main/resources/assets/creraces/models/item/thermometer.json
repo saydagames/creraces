@@ -1,0 +1,32 @@
+{
+  "parent": "item/generated",
+  "textures": {
+    "layer0": "creraces:item/thermometer_1"
+  },
+  "overrides": [
+    {
+      "predicate": {
+        "creraces:temperature": 0.25
+      },
+      "model": "creraces:item/thermometer_2"
+    },
+    {
+      "predicate": {
+        "creraces:temperature": 0.5
+      },
+      "model": "creraces:item/thermometer_3"
+    },
+    {
+      "predicate": {
+        "creraces:temperature": 0.75
+      },
+      "model": "creraces:item/thermometer_4"
+    },
+    {
+      "predicate": {
+        "creraces:temperature": 1
+      },
+      "model": "creraces:item/thermometer_5"
+    }
+  ]
+}

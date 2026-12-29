@@ -1,11 +1,19 @@
 {
     "creraces:name": "race.creraces.kitsune.name",
     "creraces:index": 17,
+    "creraces:state": "experimental",
     "creraces:description": "race.creraces.kitsune.description",
     "creraces:icon": "creraces:textures/screens/kitsune_icon.png",
     "creraces:splash": "creraces:textures/screens/kitsune_splash.png",
     "creraces:resource_type": "mana",
     "creraces:difficulty": 4,
+    "creraces:skill_wheel": {
+        "damage": 1,
+        "toughness": { "base": 0, "potential": 1 },
+        "crowd_control": 1,
+        "mobility": { "base": 2, "potential": 3 },
+        "utility": 2
+    },
     "creraces:is_spirit": true,
     "creraces:gstate": "female",
     "creraces:immune_to_damage": ["minecraft:sweet_berry_bush"],
@@ -13,6 +21,10 @@
         "base": { "base": 1 },
         "hitbox_height": { "base": 1, "scales_with": "state:fox_form", "factor": -0.6 },
         "eye_height": { "base": 1, "scales_with": "state:fox_form", "factor": -0.6 }
+    },
+    "creraces:faith": {
+        "prayer_value": { "base": 1, "scales_with": "race:age", "factor": "config:faith_age_multiplier" },
+        "milestone": [150, 400, 750, 1200, 1750, 2400, 3150, 4000]
     },
     "kitsune_attributes": [
         {
@@ -33,7 +45,7 @@
             "id": "foxfire_flight",
             "type": "creraces:flight",
             "resource": "mana",
-            "drain_rate": { "base": 1, "scales_with": "custom:tail_count", "factor": -0.1 },
+            "drain_rate": { "base": 1, "scales_with": "custom:tail_count", "factor": -0.1, "min": 0.1 },
             "force_fly": true,
             "blocked_by_effects": ["creraces:broken_wings"],
             "condition": { "type": "creraces:compare", "value": "state:foxfire", "to": 2 },
@@ -41,6 +53,13 @@
                 { "type": "creraces:modify_value", "state": "foxfire", "value": { "base": 0 } },
                 { "type": "creraces:modify_value", "cooldown": "foxfire", "value": { "base": 360 } }
             ]
+        },
+        {
+            "id": "foxfire_mining",
+            "type": "creraces:attribute_modifier",
+            "attribute": "twilight_lib:mining_penalty",
+            "value": -1,
+            "condition": { "type": "creraces:compare", "value": "state:foxfire", "to": 2 }
         },
         {
             "type": "creraces:on_tick",
@@ -52,11 +71,81 @@
                     "particle": "minecraft:soul_fire_flame",
                     "count": { "base": 0, "scales_with": "custom:tail_count", "factor": 1 },
                     "speed": { "base": 0 },
-                    "spin": { "base": 0.1 },
+                    "spin": { "base": 0.07 },
                     "shape": "circle",
                     "radius": { "base": 1.2 },
-                    "points": { "base": 0, "scales_with": "custom:tail_count", "factor": 2 },
+                    "points": { "base": 0, "scales_with": "custom:tail_count", "factor": 1 },
                     "axis": "y"
+                }
+            ]
+        }
+    ],
+    "faith_logic": [
+        {
+            "type": "creraces:on_tick",
+            "interval": { "base": 20 },
+            "actions": [
+                {
+                    "type": "creraces:conditional",
+                    "condition": {
+                        "type": "creraces:and",
+                        "conditions": [
+                            {
+                                "type": "creraces:compare",
+                                "value": { "base": 1, "scales_with": "resource:faith", "factor": 0.02, "math": ["sqrt", "floor"] },
+                                "operator": ">=",
+                                "to": 9
+                            },
+                            { "type": "creraces:compare", "value": "race:faith_rank", "to": 1 }
+                        ]
+                    },
+                    "if_true": [
+                        { "type": "creraces:set_customization", "customization": "tail_count", "value": "10" },
+                        { "type": "creraces:trigger_advancement", "event": "nine_tails" },
+                        { "type": "creraces:trigger_advancement", "event": "tenko" }
+                    ],
+                    "if_false": [
+                        {
+                            "type": "creraces:set_customization",
+                            "customization": "tail_count",
+                            "value": {
+                                "type": "int",
+                                "scaling": { "base": 1, "scales_with": "resource:faith", "factor": 0.02, "math": ["sqrt", "floor"], "min": 1, "max": 9 }
+                            }
+                        },
+                        {
+                            "type": "creraces:conditional",
+                            "condition": {
+                                "type": "creraces:compare",
+                                "value": { "base": 1, "scales_with": "resource:faith", "factor": 0.02, "math": ["sqrt", "floor"] },
+                                "operator": ">=",
+                                "to": 9
+                            },
+                            "if_true": [{ "type": "creraces:trigger_advancement", "event": "nine_tails" }]
+                        }
+                    ]
+                }
+            ]
+        },
+        {
+            "type": "creraces:on_new_day",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "resource": "faith",
+                    "operation": "add",
+                    "value": { "base": 0, "scales_with": "config:faith_daily_decay", "factor": -1 }
+                }
+            ]
+        },
+        {
+            "type": "creraces:on_death",
+            "actions": [
+                {
+                    "type": "creraces:modify_value",
+                    "resource": "faith",
+                    "operation": "multiply",
+                    "value": { "base": 1, "scales_with": "config:faith_death_loss", "factor": -1 }
                 }
             ]
         }
@@ -67,7 +156,7 @@
         {
             "id": "tail_count",
             "type": "property",
-            "options": ["1", "2", "3", "4", "5", "6", "7", "8", "9"],
+            "options": ["1", "2", "3", "4", "5", "6", "7", "8", "9", "10"],
             "default": "1",
             "hidden": true
         },
@@ -76,14 +165,17 @@
             "type": "property",
             "options": ["standard", "alt"],
             "default": "standard",
-            "addons": { "standard": "kitsune_ears_{color}", "alt": "kitsune_ears_{color}_alt" }
+            "addons": {
+                "standard": { "addon": "kitsune_ears_gray", "tint": "{fur_tint}" },
+                "alt": { "addon": "kitsune_ears_gray_alt", "tint": "{fur_tint}" }
+            }
         },
         {
             "id": "snout",
             "type": "property",
             "options": ["true", "false"],
             "default": "false",
-            "addons": { "true": "kitsune_snout_{color}" }
+            "addons": { "true": { "addon": "kitsune_snout_gray", "tint": "{fur_tint}" } }
         },
         {
             "id": "tail_style",
@@ -91,37 +183,41 @@
             "options": ["standard", "alt"],
             "default": "standard",
             "addons": {
-                "standard": "kitsune_tails_{tail_count}_{color}",
+                "standard": [
+                    {
+                        "addon": "kitsune_tails_9_gray",
+                        "tint": "{fur_tint}",
+                        "condition": { "type": "creraces:customization", "customization": "tail_count", "values": ["10"] }
+                    },
+                    { "addon": "kitsune_tails_{tail_count}_gray", "tint": "{fur_tint}" }
+                ],
                 "alt": [
                     {
-                        "addon": "kitsune_tails_{tail_count}_{color}_alt",
+                        "addon": "kitsune_tails_9_gray",
+                        "tint": "{fur_tint}",
+                        "condition": { "type": "creraces:customization", "customization": "tail_count", "values": ["10"] }
+                    },
+                    {
+                        "addon": "kitsune_tails_{tail_count}_gray_alt",
+                        "tint": "{fur_tint}",
                         "condition": {
                             "type": "creraces:customization",
                             "customization": "tail_count",
                             "values": ["3", "4", "5"]
                         }
                     },
-                    "kitsune_tails_{tail_count}_{color}"
+                    { "addon": "kitsune_tails_{tail_count}_gray", "tint": "{fur_tint}" }
                 ]
             }
         },
         {
-            "id": "color",
-            "type": "property",
-            "options": ["yellow", "white", "black", "red", "blue", "purple", "orange"],
-            "default": "orange"
+            "id": "fur_tint",
+            "type": "tint",
+            "default": "#E47623"
         }
     ],
     "creraces:portrait": "creraces:textures/screens/kitsune_portrait.png",
     "creraces:name_texture": "creraces:textures/screens/kitsune_text.png",
     "creraces:wiki_page": "Kitsune",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": -21,
-    "creraces:splash_w": 158,
-    "creraces:splash_h": 206,
-    "creraces:name_tex_x": 40,
-    "creraces:name_tex_y": -40,
-    "creraces:name_tex_w": 94,
-    "creraces:name_tex_h": 26,
     "creraces:bg_texture": "creraces:textures/screens/selection_spirit_bg.png"
 }

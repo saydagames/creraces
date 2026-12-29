@@ -14,8 +14,10 @@ import terrablender.api.RegionType;
 
 import java.util.function.Consumer;
 
-// Vanilla's overworld with every mangrove swamp swapped for Veilwood Forest. Don't switch this to
-// VanillaParameterOverlayBuilder: it spreads the biome over most warm inland climates.
+/**
+ * Replaces mangrove swamps with Veilwood Forest. VanillaParameterOverlayBuilder doesn't work here,
+ * it puts the biome in most warm climates.
+ */
 public class VeilwoodRegion extends Region {
     private static final ResourceKey<Biome> VEILWOOD_FOREST = ResourceKey.create(
             Registries.BIOME, new ResourceLocation(CreRaces.MODID, "veilwood_forest"));

@@ -10,7 +10,7 @@ import net.minecraft.resources.ResourceLocation;
 
 import java.util.function.Supplier;
 
-/** S2C: opens the skill wheel screen. */
+/** S2C: opens the skill wheel. */
 public class OpenSkillWheelPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "open_skill_wheel");
 

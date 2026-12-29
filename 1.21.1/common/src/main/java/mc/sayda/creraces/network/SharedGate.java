@@ -6,14 +6,11 @@ import net.minecraft.network.FriendlyByteBuf;
 import java.util.ArrayList;
 import java.util.List;
 
-/**
- * One gate travelling between two kitsune: where it is and what its sender calls it. Icon and
- * colour are the recipient's own to choose, so they are not sent.
- */
+/** A shared gate: its position and name. The recipient picks their own icon and colour. */
 public record SharedGate(String dimension, BlockPos pos, String name) {
     public static final int DIMENSION_MAX_LEN = 64;
     public static final int NAME_MAX_LEN = 48;
-    /** Hard cap on gates in a single packet; the sender splits larger shares across packets. */
+    /** Larger shares are split into several packets. */
     public static final int MAX_PER_PACKET = 64;
 
     public static SharedGate read(FriendlyByteBuf buf) {

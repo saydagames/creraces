@@ -1,0 +1,12 @@
+{
+  "parent": "minecraft:block/cube",
+  "textures": {
+    "down": "creraces:block/runic_altar_bot",
+    "up": "creraces:block/runic_enhancer_1",
+    "north": "creraces:block/runic_altar_side_6",
+    "east": "creraces:block/runic_altar_side_5",
+    "south": "creraces:block/runic_altar_side_6",
+    "west": "creraces:block/runic_altar_side_5",
+    "particle": "creraces:block/runic_altar_bot"
+  }
+}

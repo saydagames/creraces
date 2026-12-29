@@ -11,33 +11,39 @@ import net.minecraft.server.level.ServerPlayer;
 
 import java.util.function.Supplier;
 
-/** C2S: the player picked Automatic, Masculine or Feminine on the menu screen. */
+/** C2S: the appearance picked in the race menu (Automatic, Masculine or Feminine), and what Automatic prefers. */
 public class UpdateGStatePacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "update_gstate");
 
     private final int gState;
+    private final int preference;
 
-    public UpdateGStatePacket(int gState) {
+    public UpdateGStatePacket(int gState, int preference) {
         this.gState = gState;
+        this.preference = preference;
     }
 
     public UpdateGStatePacket(FriendlyByteBuf buf) {
         this.gState = buf.readInt();
+        this.preference = buf.readInt();
     }
 
     public void encode(FriendlyByteBuf buf) {
         buf.writeInt(gState);
+        buf.writeInt(preference);
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         NetworkManager.PacketContext context = contextSupplier.get();
         context.queue(() -> {
             if (!(context.getPlayer() instanceof ServerPlayer player)) return;
-            if (!GState.isChoice(this.gState)) return;
+            if (!GState.isChoice(this.gState) || !GState.isAppearance(this.preference)) return;
             DataUtils.getVariables(player).ifPresent(vars -> {
-                // A pick of Masculine or Feminine holds whatever the race's own gState says.
+                // Masculine and Feminine override the race's gState
                 vars.setGState(this.gState);
-                CosmeticIncidents.applyGStateAddons(player);
+                vars.setGStatePreference(this.preference);
+                // Race addons can use {gender}
+                CosmeticIncidents.refreshCosmetics(player, vars);
                 BoundaryHandler.resyncVariables(player, player);
             });
         });

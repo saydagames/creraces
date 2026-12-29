@@ -16,11 +16,12 @@ public final class BiomeChecker {
     private BiomeChecker() {}
 
     /**
-     * Returns true if the biome holder matches any entry in the list.
-     * Supported entry formats:
-     *   "#namespace:tag"      - biome tag membership
-     *   "temp>=X" / "temp<=X" / "temp>X" / "temp<X" / "temp==X" - base temperature comparison
-     *   "namespace:biome_id"  - exact biome resource location match
+     * Whether the biome matches any of the entries:
+     * <ul>
+     * <li>"namespace:biome"</li>
+     * <li>"#namespace:tag"</li>
+     * <li>"temp>=X", "temp<=X", "temp>X", "temp<X" or "temp==X" for the base temperature</li>
+     * </ul>
      */
     public static boolean matches(Holder<Biome> holder, List<String> entries) {
         for (String entry : entries) {
@@ -29,11 +30,7 @@ public final class BiomeChecker {
         return false;
     }
 
-    /**
-     * Samples a 4x4 grid across the chunk (one sample per 4-block cell, matching
-     * Minecraft's biome storage resolution) and returns true if the fraction of
-     * matching samples meets or exceeds {@code threshold}.
-     */
+    /** Samples the chunk every 4 blocks and returns whether at least {@code threshold} of the samples match. */
     @SuppressWarnings("null")
     public static boolean matchesChunk(LevelReader level, ChunkPos cp, int sampleY,
             List<String> entries, float threshold) {
@@ -59,11 +56,11 @@ public final class BiomeChecker {
             try {
                 if (entry.startsWith("temp>=")) return temp >= Float.parseFloat(entry.substring(6));
                 if (entry.startsWith("temp<=")) return temp <= Float.parseFloat(entry.substring(6));
-                if (entry.startsWith("temp>"))  return temp >  Float.parseFloat(entry.substring(5));
-                if (entry.startsWith("temp<"))  return temp <  Float.parseFloat(entry.substring(5));
+                if (entry.startsWith("temp>")) return temp > Float.parseFloat(entry.substring(5));
+                if (entry.startsWith("temp<")) return temp < Float.parseFloat(entry.substring(5));
                 if (entry.startsWith("temp==")) return temp == Float.parseFloat(entry.substring(6));
             } catch (NumberFormatException ignored) {
-                // A malformed threshold simply never matches; this runs per sample, so no log spam.
+                // Not logged, this runs for every sample
             }
             return false;
         }

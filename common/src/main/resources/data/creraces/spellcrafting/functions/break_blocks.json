@@ -1,0 +1,18 @@
+{
+    "name": "spellcraft.creraces.function.break_blocks",
+    "strength": { "default": 2, "step": 1, "min": 0, "max": 50 },
+    "target": "area",
+    "toggles": {
+        "silk_touch": { "name": "spellcraft.creraces.toggle.silk_touch", "label": "S", "excludes": ["fortune"] },
+        "fortune": { "name": "spellcraft.creraces.toggle.fortune", "label": "F", "on": 3, "off": 0, "excludes": ["silk_touch"] }
+    },
+    "actions": [
+        {
+            "type": "creraces:break_blocks",
+            "max_hardness": "$(strength)",
+            "exclude": "$(blacklisted_blocks)",
+            "silk_touch": "$(silk_touch)",
+            "fortune": "$(fortune)"
+        }
+    ]
+}

@@ -19,10 +19,7 @@ import net.minecraft.world.phys.Vec3;
 import javax.annotation.Nullable;
 import java.util.Locale;
 
-/**
- * Plays "sound" at "position" (the target, or the caster when there is no target) for everyone
- * nearby. "source" is the volume slider it follows (players, hostile, blocks, ambient, ...).
- */
+/** Plays "sound" at "position" for everyone nearby. "source" is its volume category. */
 @SuppressWarnings("null")
 public class PlaySoundAction implements ActionRegistry.RaceAction {
     private final SoundEvent sound;
@@ -52,7 +49,7 @@ public class PlaySoundAction implements ActionRegistry.RaceAction {
         return true;
     }
 
-    /** Reads "source" as a lowercase sound category (players, blocks, records, ...); players by default. */
+    /** Defaults to players. */
     static SoundSource parseSource(JsonObject json) {
         String name = GsonHelper.getAsString(json, "source", "players");
         for (SoundSource source : SoundSource.values()) {

@@ -8,11 +8,7 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.Level;
 
-/**
- * Watches the local player's spirit-realm flag and records the nearest torii gate on the rising
- * edge - covers both ringing the bell yourself and being carried through by someone else, since
- * both look identical from here: the flag flips true and a bell is nearby.
- */
+/** Adds the nearest torii gate when a kitsune enters the spirit realm, by bell or taken along by someone else. */
 public final class WaypointDiscovery {
     private static final double DISCOVERY_RADIUS = 8.0;
 
@@ -48,9 +44,8 @@ public final class WaypointDiscovery {
             }
         }
 
-        if (nearest == null) {
-            return;
+        if (nearest != null) {
+            WaypointStore.get().discoverIfNew(level.dimension().location().toString(), nearest);
         }
-        WaypointStore.get().discoverIfNew(level.dimension().location().toString(), nearest);
     }
 }

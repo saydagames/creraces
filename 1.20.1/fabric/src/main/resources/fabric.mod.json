@@ -3,7 +3,7 @@
     "id": "creraces",
     "version": "${version}",
     "name": "CreRaces",
-    "description": "CreRaces is a fantasy race mod for Minecraft.",
+    "description": "CreRaces is a fantasy race mod for Minecraft. Choose your race, unlock abilities, and forge your destiny.",
     "authors": [
         "mc_jojo3"
     ],
@@ -18,6 +18,9 @@
         ],
         "client": [
             "mc.sayda.creraces.fabric.CreRacesFabricClient"
+        ],
+        "jei_mod_plugin": [
+            "mc.sayda.creraces.compat.jei.CreRacesJeiPlugin"
         ],
         "server": [
             "mc.sayda.creraces.fabric.CreRacesFabricServer"
@@ -34,6 +37,6 @@
         "fabric-api": "*",
         "twilight_lib": ">=2.0.0",
         "pehkui": "*",
-        "kanos_config": "*"
+        "forgeconfigapiport": ">=8.0.3"
     }
 }

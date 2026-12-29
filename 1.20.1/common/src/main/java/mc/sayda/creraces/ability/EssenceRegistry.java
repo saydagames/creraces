@@ -17,13 +17,13 @@ import java.util.EnumMap;
 
 public class EssenceRegistry {
 
-    public static final EnumMap<EssenceType, RegistrySupplier<Item>>  SHARDS   = new EnumMap<>(EssenceType.class);
-    public static final EnumMap<EssenceType, RegistrySupplier<Item>>  BOTTLES  = new EnumMap<>(EssenceType.class);
+    public static final EnumMap<EssenceType, RegistrySupplier<Item>> SHARDS = new EnumMap<>(EssenceType.class);
+    public static final EnumMap<EssenceType, RegistrySupplier<Item>> BOTTLES = new EnumMap<>(EssenceType.class);
     public static final EnumMap<EssenceType, RegistrySupplier<Block>> CLUSTERS = new EnumMap<>(EssenceType.class);
     public static final EnumMap<EssenceType, RegistrySupplier<Block>> VORTEXES = new EnumMap<>(EssenceType.class);
 
-    public static final EnumMap<EssenceType, RegistrySupplier<Item>>  CLUSTER_ITEMS = new EnumMap<>(EssenceType.class);
-    public static final EnumMap<EssenceType, RegistrySupplier<Item>>  VORTEX_ITEMS  = new EnumMap<>(EssenceType.class);
+    public static final EnumMap<EssenceType, RegistrySupplier<Item>> CLUSTER_ITEMS = new EnumMap<>(EssenceType.class);
+    public static final EnumMap<EssenceType, RegistrySupplier<Item>> VORTEX_ITEMS = new EnumMap<>(EssenceType.class);
 
     public static void registerItems() {
         for (EssenceType type : EssenceType.values()) {
@@ -85,5 +85,4 @@ public class EssenceRegistry {
                     Component.translatable("essence.creraces." + essenceType.getSerializedName()));
         }
     }
-
 }

@@ -19,15 +19,12 @@ import java.util.List;
 import java.util.Locale;
 import java.util.UUID;
 
-/**
- * Race team management: create, invite, join and leave, toggle friendly fire, and promote, demote
- * or kick the selected member depending on the local player's role.
- */
+/** Manages the player's race team. The buttons depend on the player's role. */
 @SuppressWarnings("null")
 public class RaceTeamScreen extends Screen {
     private static final int MEMBER_ROW_HEIGHT = 10;
 
-    // Pushed by TeamUpdatePacket on the client thread; kept across screen instances.
+    // From TeamUpdatePacket
     private static List<MemberInfo> members = new ArrayList<>();
     private static boolean friendlyFire;
     private static String pendingInviteTeamName = "";
@@ -41,11 +38,7 @@ public class RaceTeamScreen extends Screen {
     private Role localRole = Role.MEMBER;
 
     public RaceTeamScreen() {
-        this(Component.translatable("gui.creraces.team.title"));
-    }
-
-    public RaceTeamScreen(Component title) {
-        super(title);
+        super(Component.translatable("gui.creraces.team.title"));
     }
 
     public static void open() {
@@ -122,7 +115,7 @@ public class RaceTeamScreen extends Screen {
                 .bounds(centerX - 50, centerY + 80, 100, 20).build());
     }
 
-    /** A button that sends an action targeting the selected member, if any. */
+    /** Does something with the selected member. */
     private Button memberActionButton(String labelKey, TeamRequestPacket.Action action, int x, int y) {
         return Button.builder(Component.translatable(labelKey), b -> {
             if (selectedMember != null) {
@@ -167,7 +160,7 @@ public class RaceTeamScreen extends Screen {
             demoteButton.active = canTarget && selectedMember.role() != Role.MEMBER;
         }
         if (kickButton != null) {
-            // Officers may only kick plain members; the leader may kick anyone.
+            // Officers can only kick members, the leader anyone
             kickButton.active = canTarget && (localRole == Role.LEADER
                     || (localRole == Role.OFFICER && selectedMember.role() == Role.MEMBER));
         }

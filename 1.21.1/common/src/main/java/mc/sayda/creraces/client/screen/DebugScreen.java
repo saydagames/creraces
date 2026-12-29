@@ -7,8 +7,8 @@ import mc.sayda.creraces.engine.WorldState;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.race.Race;
 import mc.sayda.creraces.race.RaceRegistry;
-import mc.sayda.creraces.util.RaceUtils;
 import mc.sayda.creraces.registry.ModAttributes;
+import mc.sayda.creraces.util.RaceUtils;
 import net.minecraft.ChatFormatting;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.GuiGraphics;
@@ -22,6 +22,7 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.level.Level;
 import org.lwjgl.glfw.GLFW;
 
 import javax.annotation.Nonnull;
@@ -30,22 +31,18 @@ import java.util.Collections;
 import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.UUID;
 import java.util.stream.Collectors;
 
-/**
- * Live dump of the local player's race data, refreshed every game tick. Operators (permission
- * level 2) can click an editable line to send a new value to the server.
- */
+/** Shows the player's race data live. Operators can click a line to change its value. */
 @SuppressWarnings("null")
 public class DebugScreen extends Screen {
     private static final int LINE_HEIGHT = 12;
     private static final int LIST_TOP = 25;
     private static final int MAX_LIST_WIDTH = 400;
     private static final int SCROLL_SPEED = 20;
-    // Value editor box, anchored to the bottom centre of the screen.
+    // At the bottom centre
     private static final int EDITOR_HALF_WIDTH = 110;
     private static final int EDITOR_TOP_INSET = 85;
     private static final int EDITOR_BOTTOM_INSET = 38;
@@ -74,7 +71,7 @@ public class DebugScreen extends Screen {
         this.addRenderableWidget(Button.builder(Component.literal("Copy"), button -> copyToClipboard())
                 .bounds(this.width / 2 + 2, this.height - 30, 98, 20).build());
 
-        // The edit box and its buttons sit centred as a group, shown only while a line is selected.
+        // Only visible while a line is selected
         editBox = new EditBox(this.font, this.width / 2 - 100, this.height - 60, 100, 16, Component.empty());
         applyButton = Button.builder(Component.literal("Apply"), b -> applyEdit())
                 .bounds(this.width / 2 + 5, this.height - 60, 45, 16).build();
@@ -105,7 +102,7 @@ public class DebugScreen extends Screen {
     private void startEdit(LineMetadata line) {
         selectedLine = line;
         setEditorVisible(true);
-        editBox.setValue(Objects.requireNonNull(line.currentValue()));
+        editBox.setValue(line.currentValue());
         editBox.setFocused(true);
         this.setFocused(editBox);
         editBox.setCursorPosition(editBox.getValue().length());
@@ -140,7 +137,7 @@ public class DebugScreen extends Screen {
             addStatisticsSection(player, vars);
             addResourcesSection(player, vars);
             addGlobalSection(player);
-            addFlagsSection(vars, race);
+            addFlagsSection(player, vars, race);
             addActiveAbilitySection(vars);
             addTraitTimersSection(vars);
             addCooldownsSection(vars);
@@ -170,6 +167,10 @@ public class DebugScreen extends Screen {
                 : parents.stream().map(ResourceLocation::toString).collect(Collectors.joining(", "));
         addLine("  Parent: ", parentStr, ChatFormatting.DARK_AQUA);
         addFlagLine("  Chosen: ", vars.hasChosenRace());
+        // In days, like race:age
+        double ageDays = vars.getRaceAgeTicks() / (double) Level.TICKS_PER_DAY;
+        addEditableLine("  Race Age: ", String.format("%.2f days", ageDays), ChatFormatting.AQUA,
+                "variable", "raceage", String.valueOf(ageDays));
 
         UUID teamId = vars.getTeamId();
         String teamName = teamId != null ? vars.getTeamName() : "None";
@@ -257,11 +258,13 @@ public class DebugScreen extends Screen {
                 "variable", "karma", String.valueOf(vars.getKarma()));
         addEditableLine("  Coins: ", String.format("%.0f", vars.getCoins()), ChatFormatting.GOLD,
                 "variable", "coins", String.valueOf(vars.getCoins()));
+        addEditableLine("  Faith: ", String.format("%.1f", vars.getFaith()), ChatFormatting.LIGHT_PURPLE,
+                "variable", "faith", String.valueOf(vars.getFaith()));
     }
 
     private void addGlobalSection(Player player) {
         addHeader("GLOBAL");
-        // Editing one keeps the other: a new time stays on the same day, a new day keeps the time.
+        // Changing the time keeps the day and the other way round
         long dayTime = player.level().getDayTime();
         String timeOfDay = String.valueOf(dayTime % 24000L);
         String day = String.valueOf(dayTime / 24000L);
@@ -271,8 +274,8 @@ public class DebugScreen extends Screen {
         addLine("  Dimension: ", player.level().dimension().location().toString(), ChatFormatting.DARK_AQUA);
     }
 
-    /** Race flags show the effective value (player or race), but editing sets the player's own flag. */
-    private void addFlagsSection(IPlayerVariables vars, Race race) {
+    /** Shows the effective value, but edits the player's own flag. */
+    private void addFlagsSection(Player player, IPlayerVariables vars, Race race) {
         addHeader("FLAGS");
         if (race != null) {
             addFlagLine("    isUndead: ", vars.isUndead() || race.isUndead());
@@ -281,9 +284,10 @@ public class DebugScreen extends Screen {
             markEditable("flag", "isAquatic", String.valueOf(vars.isAquatic()));
             addFlagLine("    isSpirit: ", vars.isSpirit() || race.isSpirit());
             markEditable("flag", "isSpirit", String.valueOf(vars.isSpirit()));
-            Player self = Minecraft.getInstance().player;
-            addFlagLine("    isTiny: ", self != null ? RaceUtils.isTiny(self) : vars.isTiny() || race.isTiny());
-            markEditable("flag", "isTiny", String.valueOf(vars.isTiny()));
+            addFlagLine("    isMini: ", RaceUtils.isMini(player));
+            markEditable("flag", "isMini", String.valueOf(vars.isMini()));
+            addFlagLine("    isLarge: ", RaceUtils.isLarge(player));
+            markEditable("flag", "isLarge", String.valueOf(vars.isLarge()));
         }
 
         addFlagLine("    inSpirit: ", vars.isInSpiritRealm());
@@ -292,8 +296,15 @@ public class DebugScreen extends Screen {
         markEditable("flag", "morphed", String.valueOf(vars.isMorphed()));
         addFlagLine("    miniBuild: ", vars.isMiniBuild());
         markEditable("flag", "miniBuild", String.valueOf(vars.isMiniBuild()));
+        addFlagLine("    largeBuild: ", vars.isLargeBuild());
+        markEditable("flag", "largeBuild", String.valueOf(vars.isLargeBuild()));
+        addFlagLine("    largeMine: ", vars.isLargeMine());
+        markEditable("flag", "largeMine", String.valueOf(vars.isLargeMine()));
+        // Not a flag, flags only take true or false
         addEditableLine("    gState: ", String.valueOf(vars.getGState()), ChatFormatting.WHITE,
-                "flag", "gstate", String.valueOf(vars.getGState()));
+                "variable", "gstate", String.valueOf(vars.getGState()));
+        addEditableLine("    gStatePref: ", String.valueOf(vars.getGStatePreference()), ChatFormatting.WHITE,
+                "variable", "gstatepreference", String.valueOf(vars.getGStatePreference()));
     }
 
     private void addActiveAbilitySection(IPlayerVariables vars) {
@@ -334,7 +345,7 @@ public class DebugScreen extends Screen {
         }
     }
 
-    /** Ids whose timer is still counting, sorted so the list does not reshuffle between refreshes. */
+    /** Sorted to keep the list stable. */
     private static List<ResourceLocation> runningTimers(Map<ResourceLocation, Integer> timers) {
         List<ResourceLocation> running = new ArrayList<>();
         for (Map.Entry<ResourceLocation, Integer> entry : timers.entrySet()) {
@@ -373,9 +384,8 @@ public class DebugScreen extends Screen {
         addEditableLine("    Pocket Z: ", String.format("%.1f", vars.getPocketZ()), ChatFormatting.WHITE,
                 "variable", "pocketz", String.valueOf(vars.getPocketZ()));
 
-        double maxSize = CreRacesConfig.POCKET_EXPANSION_LIMIT.get();
-        addEditableLine("    Size: ", String.format("%.1f / %.1f", vars.getPocketSize(), maxSize),
-                ChatFormatting.WHITE, "variable", "pocketsize", String.valueOf(vars.getPocketSize()));
+        addEditableLine("    Size: ", String.format("%.1f", vars.getPocketSize()), ChatFormatting.WHITE,
+                "variable", "pocketsize", String.valueOf(vars.getPocketSize()));
         addLine("    Host Spawn: ", String.format("%.1f, %.1f, %.1f",
                 vars.getPocketSpawnX(), vars.getPocketSpawnY(), vars.getPocketSpawnZ()), ChatFormatting.YELLOW);
 
@@ -400,7 +410,7 @@ public class DebugScreen extends Screen {
         }
     }
 
-    /** Ability states only exist in the serialized form, so they are read back out of it. */
+    /** Read from the saved tag, since the variables only give states by id. */
     private void addAbilityStatesSection(IPlayerVariables vars) {
         addHeader("ABILITY STATES");
         CompoundTag states = vars.serialize().getCompound("abilityStates");
@@ -454,7 +464,7 @@ public class DebugScreen extends Screen {
         markEditable(action, key, currentValue);
     }
 
-    /** Lets operators edit the line just added; action and key tell the server what to change. */
+    /** Makes the last line editable. {@code action} and {@code key} are for the server. */
     private void markEditable(String action, String key, String currentValue) {
         lineMetadata.add(new LineMetadata(debugLines.size() - 1, action, key, currentValue));
     }
@@ -463,7 +473,7 @@ public class DebugScreen extends Screen {
         addLine(label, String.valueOf(value), value ? ChatFormatting.GREEN : ChatFormatting.RED);
     }
 
-    /** "label current / base" with both numbers in green. */
+    /** "label current / base". */
     private void addCurrentAndBase(String label, String current, String base) {
         debugLines.add(labelled(label, current, ChatFormatting.GREEN)
                 .append(Component.literal(" / ").withStyle(ChatFormatting.GRAY))
@@ -499,8 +509,7 @@ public class DebugScreen extends Screen {
         renderLineList(graphics, mouseX, mouseY);
 
         if (selectedLine != null) {
-            // The editor box is lifted to z=100 over the list, so the widgets are drawn inside the
-            // same translation to stay on top of it.
+            // Raised above the list along with its widgets
             graphics.pose().pushPose();
             graphics.pose().translate(0, 0, 100);
             renderEditorBox(graphics);
@@ -623,11 +632,11 @@ public class DebugScreen extends Screen {
         return false;
     }
 
-    /** Where an editable line sits in debugLines, and what the server should change when it is edited. */
+    /** An editable line and what it changes. */
     private record LineMetadata(int index, String action, String key, String currentValue) {
     }
 
-    // Drawn at the top of render() instead, so Screen.render() does not blur over the list.
+    // Drawn in render(), or it would blur the list
     @Override
     public void renderBackground(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
     }

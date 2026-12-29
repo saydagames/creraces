@@ -1,0 +1,10 @@
+{
+  "variants": {
+    "fruiting=false": {
+      "model": "creraces:block/veil_willow_drape_flowering"
+    },
+    "fruiting=true": {
+      "model": "creraces:block/veil_willow_drape_fruiting"
+    }
+  }
+}

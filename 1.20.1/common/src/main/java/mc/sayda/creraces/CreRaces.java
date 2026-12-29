@@ -5,20 +5,31 @@ import dev.architectury.event.EventResult;
 import dev.architectury.event.events.common.BlockEvent;
 import dev.architectury.event.events.common.CommandRegistrationEvent;
 import dev.architectury.event.events.common.LifecycleEvent;
+import dev.architectury.event.events.common.TickEvent;
 import dev.architectury.platform.Platform;
 import dev.architectury.registry.ReloadListenerRegistry;
 import mc.sayda.creraces.ability.AbilityManager;
 import mc.sayda.creraces.ability.HexRecipeManager;
+import mc.sayda.creraces.block.EssenceCauldronDispensing;
 import mc.sayda.creraces.block.QuestBoardBlock;
 import mc.sayda.creraces.block.RootBlock;
 import mc.sayda.creraces.block.ToriiGateInteractions;
+import mc.sayda.creraces.block.scaled.SlotLight;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.commands.CreracesCommand;
+import mc.sayda.creraces.compat.origins.OriginsBridge;
+import mc.sayda.creraces.compat.origins.OriginsItemPowers;
+import mc.sayda.creraces.effect.PaceCompensation;
+import mc.sayda.creraces.effect.SizeShiftScale;
 import mc.sayda.creraces.engine.ActionRegistry;
+import mc.sayda.creraces.engine.Possession;
+import mc.sayda.creraces.engine.PossessionReach;
+import mc.sayda.creraces.engine.SpiritRealmBarrier;
 import mc.sayda.creraces.engine.SpiritSpawningHandler;
 import mc.sayda.creraces.engine.TemplateManager;
 import mc.sayda.creraces.engine.TraitRegistry;
+import mc.sayda.creraces.engine.WorldState;
 import mc.sayda.creraces.engine.condition.ConditionRegistry;
 import mc.sayda.creraces.global.GlobalManager;
 import mc.sayda.creraces.mixin.AxeItemAccessor;
@@ -26,8 +37,10 @@ import mc.sayda.creraces.mixin.BlockEntityTypeAccessor;
 import mc.sayda.creraces.mixin.FireBlockAccessor;
 import mc.sayda.creraces.mixin.PoiTypesAccessor;
 import mc.sayda.creraces.network.BoundaryHandler;
+import mc.sayda.creraces.power.ItemPowerManager;
 import mc.sayda.creraces.quest.QuestManager;
 import mc.sayda.creraces.race.RaceManager;
+import mc.sayda.creraces.race.ShoulderRiding;
 import mc.sayda.creraces.registry.ModAttributes;
 import mc.sayda.creraces.registry.ModBlocks;
 import mc.sayda.creraces.registry.ModEnchantments;
@@ -44,10 +57,17 @@ import mc.sayda.creraces.registry.ModPotions;
 import mc.sayda.creraces.registry.ModRecipes;
 import mc.sayda.creraces.registry.ModSounds;
 import mc.sayda.creraces.registry.ModTabs;
+import mc.sayda.creraces.registry.ModTriggers;
 import mc.sayda.creraces.registry.ModVillagerProfessions;
 import mc.sayda.creraces.registry.ModWoodTypes;
+import mc.sayda.creraces.shop.ShopManager;
+import mc.sayda.creraces.spellcraft.GestureTrail;
+import mc.sayda.creraces.spellcraft.SpellLoot;
+import mc.sayda.creraces.spellcraft.SpellTriggers;
+import mc.sayda.creraces.spellcraft.SpellcraftingManager;
 import mc.sayda.creraces.util.DataErrors;
 import mc.sayda.creraces.util.DocCache;
+import mc.sayda.creraces.worldgen.VortexBlacklist;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
@@ -80,12 +100,18 @@ public class CreRaces {
         // DataErrors counts what the listeners between LOAD_START and LOAD_END log.
         DataErrors.init();
         ReloadListenerRegistry.register(PackType.SERVER_DATA, DataErrors.LOAD_START);
+        // Before the ability and race managers, which take in what it translates.
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new OriginsBridge());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new AbilityManager());
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new VortexBlacklist());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new RaceManager());
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new ItemPowerManager());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new QuestManager());
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new ShopManager());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new HexRecipeManager());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new GlobalManager());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, new TemplateManager());
+        ReloadListenerRegistry.register(PackType.SERVER_DATA, new SpellcraftingManager());
         ReloadListenerRegistry.register(PackType.SERVER_DATA, DataErrors.LOAD_END);
 
         BoundaryHandler.init();
@@ -94,9 +120,19 @@ public class CreRaces {
         ConditionRegistry.init();
         TraitRegistry.init();
 
+        ShoulderRiding.register();
         IncidentResolver.init();
         SpiritSpawningHandler.init();
         ToriiGateInteractions.register();
+        SpellTriggers.register();
+        GestureTrail.register();
+        WorldState.register();
+        // Before the realm barrier, for the possessing spirit's own attacks.
+        Possession.register();
+        SpiritRealmBarrier.register();
+        SpellLoot.register();
+        // Clients light their own slots, from CreRacesClient.
+        TickEvent.SERVER_LEVEL_POST.register(SlotLight::tick);
 
         BlockEvent.BREAK.register((level, pos, state, player, xp) -> {
             if (state.getBlock() instanceof RootBlock) {
@@ -105,9 +141,8 @@ public class CreRaces {
                 }
             }
 
-            // A micro block only breaks as a whole for a sneaking player outside small-build mode;
-            // in small-build mode single slots are removed through MiniRemovePacket instead.
-            if (state.is(ModBlocks.MICRO_BLOCK.get()) && player != null) {
+            // Mini build mode removes single slots through MiniRemovePacket instead.
+            if (state.is(ModBlocks.MINI_BLOCK.get()) && player != null) {
                 boolean isMiniBuild = DataUtils.getVariables(player)
                         .map(IPlayerVariables::isMiniBuild)
                         .orElse(false);
@@ -118,15 +153,23 @@ public class CreRaces {
             return EventResult.pass();
         });
 
-        CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) -> CreracesCommand.register(dispatcher));
+        CommandRegistrationEvent.EVENT.register((dispatcher, registry, selection) ->
+                CreracesCommand.register(dispatcher));
 
         ModWoodTypes.init();
 
         ModAttributes.init();
         ModGameRules.init();
+        OriginsItemPowers.register();
         ModEnchantments.register();
         ModMobEffects.register();
         ModPotions.register();
+        ModTriggers.register();
+        if (Platform.isModLoaded("pehkui")) {
+            SizeShiftScale.register();
+            PaceCompensation.register();
+            PossessionReach.register();
+        }
         ModEntities.register();
         ModParticles.register();
 
@@ -146,38 +189,32 @@ public class CreRaces {
             registerStrippables();
             extendSignBlockEntities();
 
-            // Must run here, not from ModEntities.register(): FLOATING_MOTE.get() throws "Registry
-            // Object not present" if resolved synchronously during mod construction.
+            // Not in ModEntities.register(): FLOATING_MOTE isn't registered yet during mod construction.
             ModEntities.registerSpawnPlacements();
 
             registerReceptionistPoiStates();
             registerCompostables();
             registerFlammables();
+
+            // Wraps the bucket and bottle behaviours vanilla registered at bootstrap.
+            EssenceCauldronDispensing.register();
         });
 
         LOGGER.info("CreRaces initialized (Common).");
     }
 
-    /**
-     * Axe stripping for custom logs. This goes through AxeItemAccessor (a mixin), not the access
-     * widener: on real (non-dev) NeoForge, JPMS module boundaries still reject cross-module field
-     * access even once the flag says public, while a mixin accessor patches the field's own class.
-     * 1.20.1 does it the same way to stay in step with 1.21.1.
-     */
+    /** Axe stripping for our logs, through the same mixin accessor as on 1.21.1. */
     private static void registerStrippables() {
         Map<Block, Block> strippables = new HashMap<>(AxeItemAccessor.creraces$getStrippables());
         strippables.put(ModBlocks.DRYAD_LOG.get(), ModBlocks.STRIPPED_DRYAD_LOG.get());
         strippables.put(ModBlocks.DRYAD_WOOD.get(), ModBlocks.STRIPPED_DRYAD_WOOD.get());
         strippables.put(ModBlocks.VEIL_WILLOW_LOG.get(), ModBlocks.STRIPPED_VEIL_WILLOW_LOG.get());
         strippables.put(ModBlocks.VEIL_WILLOW_WOOD.get(), ModBlocks.STRIPPED_VEIL_WILLOW_WOOD.get());
-        AxeItemAccessor.creraces$setStrippables(Collections.unmodifiableMap(strippables));
+        // Stays a mutable map for the other mods that add their logs to it.
+        AxeItemAccessor.creraces$setStrippables(strippables);
     }
 
-    /**
-     * BlockEntityRenderDispatcher skips any block entity whose type.isValid() is false, so our
-     * sign blocks would be invisible unless SIGN/HANGING_SIGN accept them. BlockEntityTypeAccessor
-     * is a mixin accessor for the same JPMS reason as in registerStrippables.
-     */
+    /** Lets our sign blocks use the vanilla sign block entities. Without this they are invisible. */
     private static void extendSignBlockEntities() {
         addValidBlocks(BlockEntityType.SIGN,
                 ModBlocks.DRYAD_SIGN.get(), ModBlocks.DRYAD_WALL_SIGN.get(),
@@ -194,10 +231,7 @@ public class CreRaces {
         accessor.creraces$setValidBlocks(Collections.unmodifiableSet(validBlocks));
     }
 
-    /**
-     * PoiTypes.TYPE_BY_STATE only maps vanilla's own bootstrap states, so modded PoiTypes
-     * need their states added manually once registration finishes.
-     */
+    /** TYPE_BY_STATE only has vanilla's states, ours are added here. */
     private static void registerReceptionistPoiStates() {
         var holder = BuiltInRegistries.POINT_OF_INTEREST_TYPE.wrapAsHolder(ModPoiTypes.GUILD_RECEPTIONIST.get());
         var typeByState = PoiTypesAccessor.creraces$getTypeByState();
@@ -210,14 +244,15 @@ public class CreRaces {
         ComposterBlock.COMPOSTABLES.put(ModItems.DRYAD_SAPLING_ITEM.get(), 0.3f);
         ComposterBlock.COMPOSTABLES.put(ModItems.DRYAD_LEAVES_ITEM.get(), 0.3f);
         ComposterBlock.COMPOSTABLES.put(ModItems.DRYAD_LEAVES_FLOWERING_ITEM.get(), 0.3f);
-        ComposterBlock.COMPOSTABLES.put(ModItems.DRYAD_LEAVES_FRUIT_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_LEAVES_ORANGE_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_LEAVES_RED_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_LEAVES_YELLOW_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_ORANGE_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_RED_ITEM.get(), 0.3f);
+        ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_YELLOW_ITEM.get(), 0.3f);
     }
 
-    /**
-     * FireBlock.setFlammable is private on 1.20.1 (public from 1.21), so this goes through
-     * FireBlockAccessor. Plain reflection would be a cross-module call on JPMS loaders, and the
-     * resulting InaccessibleObjectException isn't even a ReflectiveOperationException.
-     */
+    /** FireBlock.setFlammable is private on 1.20.1, hence FireBlockAccessor. */
     private static void registerFlammables() {
         var fire = (FireBlockAccessor) Blocks.FIRE;
         // Veil Willow: logs/bark
@@ -229,9 +264,14 @@ public class CreRaces {
         fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_SLAB.get(), 5, 20);
         fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_FENCE.get(), 5, 20);
         fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_FENCE_GATE.get(), 5, 20);
-        // Veil Willow: leaves and drape (vines burn fast)
+        // Veil Willow: leaves and drape
         fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_LEAVES.get(), 30, 60);
         fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_DRAPE.get(), 15, 100);
+        fire.creraces$callSetFlammable(ModBlocks.VEIL_WILLOW_DRAPE_FLOWERING.get(), 15, 100);
+        // Autumn Leaves
+        fire.creraces$callSetFlammable(ModBlocks.AUTUMN_LEAVES_ORANGE.get(), 30, 60);
+        fire.creraces$callSetFlammable(ModBlocks.AUTUMN_LEAVES_RED.get(), 30, 60);
+        fire.creraces$callSetFlammable(ModBlocks.AUTUMN_LEAVES_YELLOW.get(), 30, 60);
         // Stripped logs and woods
         fire.creraces$callSetFlammable(ModBlocks.STRIPPED_DRYAD_LOG.get(), 5, 5);
         fire.creraces$callSetFlammable(ModBlocks.STRIPPED_DRYAD_WOOD.get(), 5, 5);

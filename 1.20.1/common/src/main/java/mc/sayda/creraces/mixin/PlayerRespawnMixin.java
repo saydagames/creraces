@@ -1,11 +1,11 @@
 package mc.sayda.creraces.mixin;
 
-import mc.sayda.creraces.block.entity.MicroBlockEntity;
+import mc.sayda.creraces.block.entity.SlotHolderEntity;
 import mc.sayda.creraces.registry.ModBlocks;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
-import net.minecraft.world.level.block.BedBlock;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
@@ -15,32 +15,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.Optional;
 
+/** Respawning next to mini and large beds. */
 @Mixin(Player.class)
 public abstract class PlayerRespawnMixin {
 
     @Inject(method = "findRespawnPositionAndUseSpawnBlock", at = @At("HEAD"), cancellable = true)
-    private static void creraces$supportMicroblockRespawn(ServerLevel serverLevel, BlockPos blockPos, float f,
-            boolean bl, boolean bl2, CallbackInfoReturnable<Optional<Vec3>> cir) {
-        BlockState blockState = serverLevel.getBlockState(blockPos);
+    private static void creraces$supportMiniblockRespawn(ServerLevel level, BlockPos respawnPos, float angle,
+            boolean forced, boolean conqueredEnd, CallbackInfoReturnable<Optional<Vec3>> cir) {
+        BlockState state = level.getBlockState(respawnPos);
+        if (!(state.is(ModBlocks.MINI_BLOCK.get()) || state.is(ModBlocks.LARGE_BLOCK.get()))
+                || !(level.getBlockEntity(respawnPos) instanceof SlotHolderEntity holder)) {
+            return;
+        }
 
-        if (blockState.is(ModBlocks.MICRO_BLOCK.get())) {
-            if (serverLevel.getBlockEntity(blockPos) instanceof MicroBlockEntity micro) {
-                for (int x = 0; x < 4; x++) {
-                    for (int y = 0; y < 4; y++) {
-                        for (int z = 0; z < 4; z++) {
-                            if (micro.getSlot(x, y, z).getBlock() instanceof BedBlock bed) {
-                                BlockState bedState = micro.getSlot(x, y, z);
-                                // Mini beds have no native stand-up logic, so just return the
-                                // adjusted bed position directly.
-                                Optional<Vec3> optional = Optional
-                                        .of(MicroBlockEntity.computeBedStandPosition(blockPos, bedState, x, y, z));
-                                cir.setReturnValue(optional);
-                                return;
-                            }
-                        }
-                    }
-                }
-            }
+        // Beside the bed, like vanilla
+        int slot = holder.findBedSlot();
+        SlotHolderEntity.BedExit exit = slot < 0 ? null : holder.bedExit(slot, EntityType.PLAYER, angle);
+        if (exit != null) {
+            cir.setReturnValue(Optional.of(exit.position()));
         }
     }
 }

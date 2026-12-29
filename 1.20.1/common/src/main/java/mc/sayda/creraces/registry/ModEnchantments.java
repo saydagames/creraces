@@ -8,10 +8,7 @@ import mc.sayda.creraces.enchantment.TaxingEnchantment;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.world.item.enchantment.Enchantment;
 
-/**
- * Both are marker enchantments; the behaviour is implemented in IncidentResolver (taxing) and
- * ResourceTicker (sun protection), which read the level off the equipped item.
- */
+/** The enchantments have no effects of their own, see TaxingDrops and ResourceTicker (sun protection). */
 public class ModEnchantments {
     public static final DeferredRegister<Enchantment> ENCHANTMENTS = DeferredRegister.create(CreRaces.MODID,
             Registries.ENCHANTMENT);

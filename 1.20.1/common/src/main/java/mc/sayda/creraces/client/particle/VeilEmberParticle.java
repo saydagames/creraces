@@ -55,7 +55,7 @@ public class VeilEmberParticle extends TextureSheetParticle {
                 ? progress / 0.1f
                 : (progress > 0.8f ? (1.0f - progress) / 0.2f : 1.0f);
 
-        // sinusoidal "breath", one full cycle roughly every 5 seconds
+        // one breath about every 5 seconds
         float breath = (float) (Math.sin(this.age * 0.063) * 0.5 + 0.5);
 
         this.alpha = fade * (0.55f + breath * 0.35f);

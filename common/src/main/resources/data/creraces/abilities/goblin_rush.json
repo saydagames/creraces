@@ -1,0 +1,20 @@
+{
+    "creraces:name": "ability.creraces.goblin_rush.name",
+    "creraces:description": "ability.creraces.goblin_rush.description",
+    "creraces:type": "active",
+    "creraces:cooldown": 720,
+    "creraces:cost": 20,
+    "creraces:icon": "minecraft:textures/item/golden_pickaxe.png",
+    "creraces:race": ["creraces:goblin"],
+    "creraces:actions": [
+        { "type": "creraces:play_sound", "sound": "minecraft:block.note_block.bell" },
+        {
+            "type": "creraces:apply_effect",
+            "effects": [
+                { "effect": "minecraft:speed", "duration": 500, "amplifier": 0 },
+                { "effect": "minecraft:haste", "duration": 500, "amplifier": 0 }
+            ],
+            "visible": false
+        }
+    ]
+}

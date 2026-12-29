@@ -2,7 +2,7 @@ package mc.sayda.creraces.global;
 
 import javax.annotation.Nullable;
 
-/** Event types a {@code data/creraces/globals/*.json} handler can fire on. */
+/** The events for {@code data/<namespace>/globals/*.json}. */
 public enum GlobalTrigger {
     ON_ENTITY_DEATH("on_entity_death"),
     ON_PLAYER_DEATH("on_player_death"),

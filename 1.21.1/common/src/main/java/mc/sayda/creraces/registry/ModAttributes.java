@@ -4,7 +4,6 @@ import dev.architectury.platform.Platform;
 import dev.architectury.registry.registries.DeferredRegister;
 import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
-import mc.sayda.creraces.config.CreRacesConfig;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.core.registries.Registries;
@@ -20,19 +19,19 @@ public class ModAttributes {
     // Resources
     private static final RegistrySupplier<Attribute> MAX_MANA_ENTRY = ATTRIBUTES.register("max_mana",
             () -> new RangedAttribute("attribute.creraces.max_mana",
-                    CreRacesConfig.DEFAULT_MAX_MANA.get(), 0.0, 1000.0).setSyncable(true));
+                    500.0, 0.0, 1000.0).setSyncable(true));
 
     private static final RegistrySupplier<Attribute> MAX_RAGE_ENTRY = ATTRIBUTES.register("max_rage",
             () -> new RangedAttribute("attribute.creraces.max_rage",
-                    CreRacesConfig.DEFAULT_MAX_RAGE.get(), 0.0, 1000.0).setSyncable(true));
+                    100.0, 0.0, 1000.0).setSyncable(true));
 
     private static final RegistrySupplier<Attribute> MAX_ENERGY_ENTRY = ATTRIBUTES.register("max_energy",
             () -> new RangedAttribute("attribute.creraces.max_energy",
-                    CreRacesConfig.DEFAULT_MAX_ENERGY.get(), 0.0, 1000.0).setSyncable(true));
+                    200.0, 0.0, 1000.0).setSyncable(true));
 
     private static final RegistrySupplier<Attribute> MAX_GRIT_ENTRY = ATTRIBUTES.register("max_grit",
             () -> new RangedAttribute("attribute.creraces.max_grit",
-                    CreRacesConfig.DEFAULT_MAX_GRIT.get(), 0.0, 1000.0).setSyncable(true));
+                    100.0, 0.0, 1000.0).setSyncable(true));
 
     // RPG stats
     private static final RegistrySupplier<Attribute> ABILITY_POWER_ENTRY = ATTRIBUTES.register("ability_power",
@@ -42,17 +41,17 @@ public class ModAttributes {
             () -> new RangedAttribute("attribute.creraces.attack_damage", 0.0, 0.0, 1000.0).setSyncable(true));
 
     /**
-     * Critical strike chance (0.25 = 25%), 5% by default as in Apothic Attributes. Above 1.0 a hit can
-     * crit more than once. See CriticalStrikes.
+     * Critical strike chance (0.25 = 25%), 5% by default like in Apothic Attributes. Can crit
+     * several times above 1.0, see CriticalStrikes.
      */
     private static final RegistrySupplier<Attribute> CRIT_RATE_ENTRY = ATTRIBUTES.register("crit_rate",
             () -> new RangedAttribute("attribute.creraces.crit_rate", 0.05, 0.0, 10.0).setSyncable(true));
 
-    /** Damage multiplier of a critical strike (1.5 = 150%). */
+    /** Damage multiplier for critical strikes (1.5 = 150%). */
     private static final RegistrySupplier<Attribute> CRIT_DAMAGE_ENTRY = ATTRIBUTES.register("crit_damage",
             () -> new RangedAttribute("attribute.creraces.crit_damage", 1.5, 1.0, 100.0).setSyncable(true));
 
-    /** Percent cooldown reduction. ABILITY_HASTE_CAP is the real cap, so this bound only has to stay above it. */
+    /** Cooldown reduction in percent, limited by ABILITY_HASTE_CAP. */
     private static final RegistrySupplier<Attribute> ABILITY_HASTE_ENTRY = ATTRIBUTES.register("ability_haste",
             () -> new RangedAttribute("attribute.creraces.ability_haste", 0.0, 0.0, 100.0).setSyncable(true));
 
@@ -72,36 +71,39 @@ public class ModAttributes {
     private static final RegistrySupplier<Attribute> DOUBLE_JUMP_ENTRY = ATTRIBUTES.register("double_jump",
             () -> new RangedAttribute("attribute.creraces.double_jump", 0.0, 0.0, 10.0).setSyncable(true));
 
-    // LoL-style combat stats. When Apothic Attributes is installed, resolve() swaps in its equivalents.
+    // Combat stats like in LoL. resolve() uses the ones from Apothic Attributes if it's installed
 
-    /** Multiplier on all incoming healing (1.0 = 100%). */
+    /** Multiplier for all healing (1.0 = 100%). */
     private static final RegistrySupplier<Attribute> HEALING_RECEIVED_ENTRY = ATTRIBUTES.register("healing_received",
             () -> new RangedAttribute("attribute.creraces.healing_received", 1.0, 0.0, 100.0).setSyncable(true));
 
-    /** Flat armor penetration: ignores this much of the target's armor. */
+    /** Flat armor penetration. */
     private static final RegistrySupplier<Attribute> ARMOR_PIERCE_ENTRY = ATTRIBUTES.register("armor_pierce",
             () -> new RangedAttribute("attribute.creraces.armor_pierce", 0.0, 0.0, 1000.0).setSyncable(true));
 
-    /** Percentage armor reduction (0.3 shreds 30% of the target's armor). */
+    /** Percentage of the target's armor to ignore (0.3 = 30%). */
     private static final RegistrySupplier<Attribute> ARMOR_SHRED_ENTRY = ATTRIBUTES.register("armor_shred",
             () -> new RangedAttribute("attribute.creraces.armor_shred", 0.0, 0.0, 1.0).setSyncable(true));
 
-    /** Flat magic resistance; magic damage is multiplied by 100 / (100 + MR). */
+    /** Flat magic resistance, damage is multiplied by 100 / (100 + MR). */
     private static final RegistrySupplier<Attribute> MAGIC_RESIST_ENTRY = ATTRIBUTES.register("magic_resist",
             () -> new RangedAttribute("attribute.creraces.magic_resist", 0.0, 0.0, 1000.0).setSyncable(true));
 
-    /** Flat magic penetration: ignores this much of the target's magic resistance. */
+    /** Flat magic penetration. */
     private static final RegistrySupplier<Attribute> MAGIC_PIERCE_ENTRY = ATTRIBUTES.register("magic_pierce",
             () -> new RangedAttribute("attribute.creraces.magic_pierce", 0.0, 0.0, 1000.0).setSyncable(true));
 
-    /** Percentage magic penetration (0.3 ignores 30% of the target's magic resistance). */
+    /** Percentage of the target's magic resistance to ignore (0.3 = 30%). */
     private static final RegistrySupplier<Attribute> MAGIC_SHRED_ENTRY = ATTRIBUTES.register("magic_shred",
             () -> new RangedAttribute("attribute.creraces.magic_shred", 0.0, 0.0, 1.0).setSyncable(true));
 
-    // RegistrySupplier implements Holder but is not the registry's own Holder.Reference. Attribute
-    // syncing writes the holder through the registry, which rejects anything unregistered, and
-    // AttributeSupplier keys on holder identity, so the real holders are bound here once each entry
-    // registers and are the ones to use everywhere.
+    /** Added to a crafted spell's total, which can't be above 0. With -10 spells can be worth up to 10. */
+    private static final RegistrySupplier<Attribute> SPELL_BALANCE_ENTRY = ATTRIBUTES.register("spell_balance",
+            () -> new RangedAttribute("attribute.creraces.spell_balance", 0.0, -1000.0, 1000.0).setSyncable(true));
+
+    // Always use these and not the RegistrySupplier. It's also a Holder, but not the registry's own
+    // Holder.Reference: attribute syncing rejects it, and AttributeSupplier compares holders by
+    // identity
     public static Holder<Attribute> MAX_MANA;
     public static Holder<Attribute> MAX_RAGE;
     public static Holder<Attribute> MAX_ENERGY;
@@ -122,28 +124,26 @@ public class ModAttributes {
     public static Holder<Attribute> MAGIC_RESIST;
     public static Holder<Attribute> MAGIC_PIERCE;
     public static Holder<Attribute> MAGIC_SHRED;
+    public static Holder<Attribute> SPELL_BALANCE;
 
     private static boolean initialized = false;
 
     public static final String APOTHIC_ID = "apothic_attributes";
 
-    /** Apothic Attributes' namespace on 1.20.1, where it was called AttributesLib. */
+    /** Apothic Attributes' id on 1.20.1, then called AttributesLib. */
     private static final String OLD_APOTHIC_ID = "attributeslib";
 
     public static boolean isApothicLoaded() {
         return Platform.isModLoaded(APOTHIC_ID);
     }
 
-    /** The registered holder for an attribute id, or null if it isn't registered. */
+    /** Null if there is no such attribute. */
     private static Holder<Attribute> holderFor(String namespace, String path) {
         return BuiltInRegistries.ATTRIBUTE.getHolder(ResourceLocation.fromNamespaceAndPath(namespace, path))
                 .map(h -> (Holder<Attribute>) h).orElse(null);
     }
 
-    /**
-     * Returns the Apothic Attributes equivalent of a CreRaces attribute when that mod is installed, so
-     * traits, scaling and combat all read the same attribute. Falls back to our own otherwise.
-     */
+    /** Returns Apothic's version of the attribute if the mod is installed. */
     public static Holder<Attribute> resolve(Holder<Attribute> attr) {
         if (attr == null || !isApothicLoaded())
             return attr;
@@ -156,7 +156,7 @@ public class ModAttributes {
         return apothic != null ? apothic : attr;
     }
 
-    /** Apothic's name for one of our attributes; most share the same path. */
+    /** Most have the same name. */
     private static String apothicName(String path) {
         return switch (path) {
             case "crit_rate" -> "crit_chance";
@@ -165,7 +165,7 @@ public class ModAttributes {
         };
     }
 
-    /** Whether a resolved attribute is a percentage stored as 0.0-1.0 rather than 0-100 (crit rate and Apothic's). */
+    /** Whether it's stored as 0.0-1.0 and not 0-100: crit rate, both shreds and Apothic's. */
     public static boolean isPercentAttribute(Holder<Attribute> attr) {
         if (attr == null)
             return false;
@@ -174,15 +174,15 @@ public class ModAttributes {
             return false;
 
         return switch (id.getPath()) {
-            case "crit_rate", "crit_chance", "cooldown_reduction", "armor_shred", "prot_shred", "life_steal",
-                    "overheal", "current_hp_damage", "dodge_chance" -> true;
+            case "crit_rate", "crit_chance", "cooldown_reduction", "armor_shred", "magic_shred", "prot_shred",
+                    "life_steal", "overheal", "current_hp_damage", "dodge_chance" -> true;
             default -> false;
         };
     }
 
     /**
-     * Looks up an attribute by its exact id, swapped for its Apothic equivalent when that mod is loaded.
-     * Apothic's own attributes can also be named by their 1.20.1 namespace, which shared data uses.
+     * Finds an attribute by id, or Apothic's version if the mod is installed. Apothic's own
+     * attributes also work with their id from 1.20.1.
      */
     public static Holder<Attribute> getAttribute(ResourceLocation id) {
         if (id == null)
@@ -215,6 +215,7 @@ public class ModAttributes {
         MAGIC_RESIST_ENTRY.listen(v -> MAGIC_RESIST = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(v));
         MAGIC_PIERCE_ENTRY.listen(v -> MAGIC_PIERCE = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(v));
         MAGIC_SHRED_ENTRY.listen(v -> MAGIC_SHRED = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(v));
+        SPELL_BALANCE_ENTRY.listen(v -> SPELL_BALANCE = BuiltInRegistries.ATTRIBUTE.wrapAsHolder(v));
         initialized = true;
     }
 }

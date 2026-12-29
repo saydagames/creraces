@@ -34,19 +34,22 @@ public class FloatingMoteRenderer extends EntityRenderer<FloatingMoteEntity> {
         poseStack.mulPose(Minecraft.getInstance().getEntityRenderDispatcher().cameraOrientation());
         poseStack.scale(0.35f, 0.35f, 0.35f);
 
-        // No-cull entityTranslucent: 1.21 turned the camera orientation 180 degrees from 1.20.1, which
-        // leaves this quad wound away from the camera, so a culling render type would hide it.
+        // No culling, since the camera orientation is turned 180 degrees in 1.21 and this quad faces away
         VertexConsumer consumer = buffer.getBuffer(RenderType.entityTranslucent(TEXTURE));
         Matrix4f pose = poseStack.last().pose();
 
         consumer.addVertex(pose, -0.5f, 0.5f, 0f).setColor(255, 255, 255, 255)
-                .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 0, 1);
+                .setUv(0, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0, 0, 1);
         consumer.addVertex(pose, 0.5f, 0.5f, 0f).setColor(255, 255, 255, 255)
-                .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 0, 1);
+                .setUv(1, 0).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0, 0, 1);
         consumer.addVertex(pose, 0.5f, -0.5f, 0f).setColor(255, 255, 255, 255)
-                .setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 0, 1);
+                .setUv(1, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0, 0, 1);
         consumer.addVertex(pose, -0.5f, -0.5f, 0f).setColor(255, 255, 255, 255)
-                .setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT).setNormal(0, 0, 1);
+                .setUv(0, 1).setOverlay(OverlayTexture.NO_OVERLAY).setLight(LightTexture.FULL_BRIGHT)
+                .setNormal(0, 0, 1);
 
         poseStack.popPose();
         super.render(entity, yaw, partialTick, poseStack, buffer, packedLight);

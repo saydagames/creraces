@@ -1,14 +1,14 @@
 package mc.sayda.creraces.effect;
 
-import net.minecraft.server.level.ServerLevel;
 import mc.sayda.creraces.registry.ModParticles;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.effect.MobEffect;
 import net.minecraft.world.effect.MobEffectCategory;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
-/** Harpy on-hit buff: attack speed, movement speed and armor, with a trail of cloud "feathers". */
+/** Harpy buff with attack speed, movement speed and armor. The player sheds feathers. */
 public class FeatherstormEffect extends MobEffect {
     public FeatherstormEffect() {
         super(MobEffectCategory.BENEFICIAL, 0xFFD700);

@@ -34,7 +34,7 @@ public final class GlobalRegistry {
         return BY_TRIGGER.getOrDefault(trigger, List.of());
     }
 
-    /** Trait blocks declared directly in global handler files, applied to every player. */
+    /** Traits from global handler files, applied to every player. */
     public static List<TraitRegistry.RaceTrait> playerScopedTraits() {
         return Collections.unmodifiableList(PLAYER_SCOPED_TRAITS);
     }

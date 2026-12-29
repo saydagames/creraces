@@ -3,6 +3,8 @@ package mc.sayda.creraces.util;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.effect.SizeShiftEffect;
+import mc.sayda.creraces.engine.EventContext;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.engine.traits.FoodMultiplierTrait;
@@ -15,20 +17,19 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.tags.TagKey;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.food.FoodProperties;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 
 import javax.annotation.Nullable;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 
 public class RaceUtils {
     private static final ResourceLocation KITSUNE = new ResourceLocation(CreRaces.MODID, "kitsune");
 
-    /**
-     * Food keywords a race's allowed/blocked food lists can use, each standing for the common
-     * loader and Farmer's Delight tags that cover it.
-     */
+    /** Food categories for allowed and blocked food, with their common and Farmer's Delight tags. */
     private static final Map<String, List<String>> FOOD_KEYWORD_TAGS = Map.of(
             "vegetable", List.of("#forge:vegetables", "#farmersdelight:vegetables", "#forge:salad_ingredients",
                     "#c:vegetables"),
@@ -42,21 +43,18 @@ public class RaceUtils {
             "fishes", List.of("#minecraft:fishes", "#forge:raw_fishes", "#forge:cooked_fishes",
                     "#farmersdelight:fish", "#c:fishes"));
 
-    /** The player's race id, or null if their data isn't available. */
+    /** Null if the player has no data yet. */
     @Nullable
     public static ResourceLocation raceOf(Player player) {
         return DataUtils.getVariables(player).map(IPlayerVariables::getRace).orElse(null);
     }
 
-    /** Torii gates and their waypoints belong to the kitsune and to any race that lists it as a parent. */
+    /** Kitsune and their sub-races can use torii gates and waypoints. */
     public static boolean isKitsune(Player player) {
         return isRaceOrDescendant(raceOf(player), KITSUNE);
     }
 
-    /**
-     * A spirit by race (its JSON sets creraces:is_spirit) or by the per-player is_spirit flag. Being in
-     * the spirit realm has nothing to do with it.
-     */
+    /** From the race (creraces:is_spirit) or the player's is_spirit flag. Not whether they are in the spirit realm. */
     public static boolean isSpirit(Player player) {
         return DataUtils.getVariables(player).map(RaceUtils::isSpirit).orElse(false);
     }
@@ -67,48 +65,58 @@ public class RaceUtils {
         return race != null && race.isSpirit();
     }
 
-    /**
-     * Race ids that stand for every race with a flag, e.g. "creraces:spirit" in an ability's race
-     * list or a race condition.
-     */
+    // Relative to humans. Mini is 1:4, Large 2:1
+    private static final float MINI_SIZE = 0.25F;
+    private static final float LARGE_SIZE = 2.0F;
+
+    /** Ids for all races with a flag, e.g. "creraces:spirit" in an ability's race list. */
     public static final ResourceLocation CATEGORY_SPIRIT = CreRaces.id("spirit");
-    public static final ResourceLocation CATEGORY_TINY = CreRaces.id("tiny");
+    public static final ResourceLocation CATEGORY_MINI = CreRaces.id("mini");
+    public static final ResourceLocation CATEGORY_LARGE = CreRaces.id("large");
     public static final ResourceLocation CATEGORY_AQUATIC = CreRaces.id("aquatic");
     public static final ResourceLocation CATEGORY_UNDEAD = CreRaces.id("undead");
+    public static final ResourceLocation CATEGORY_ARTHROPOD = CreRaces.id("arthropod");
 
-    /**
-     * Whether a race counts as {@code wanted}: the race itself, any race descended from it, or a
-     * category id (see CATEGORY_SPIRIT) whose flag the race has.
-     */
+    /** True for the race itself, its sub-races, or a category it's in (see CATEGORY_SPIRIT). */
     public static boolean matchesRace(@Nullable ResourceLocation raceId, ResourceLocation wanted) {
         if (isRaceOrDescendant(raceId, wanted)) return true;
         Race race = raceId != null ? RaceRegistry.get(raceId) : null;
         if (race == null) return false;
         if (wanted.equals(CATEGORY_SPIRIT)) return race.isSpirit();
-        if (wanted.equals(CATEGORY_TINY)) return race.isTiny();
+        if (wanted.equals(CATEGORY_MINI)) return race.isMini();
+        if (wanted.equals(CATEGORY_LARGE)) return race.isLarge();
         if (wanted.equals(CATEGORY_AQUATIC)) return race.isAquatic();
         if (wanted.equals(CATEGORY_UNDEAD)) return race.isUndead();
+        if (wanted.equals(CATEGORY_ARTHROPOD)) return race.isArthropod();
         return false;
     }
 
-    /**
-     * Whether the player counts as {@code wanted}, as matchesRace does for their race, except
-     * that being tiny can also come from the tiny flag or a creraces:passives grant.
-     */
+    /** Same as for races, but mini and large also check the player (see isMini and isLarge). */
     public static boolean matchesRace(Player player, ResourceLocation wanted) {
-        if (wanted.equals(CATEGORY_TINY)) {
-            return isTiny(player);
+        if (wanted.equals(CATEGORY_MINI)) {
+            return isMini(player);
+        }
+        if (wanted.equals(CATEGORY_LARGE)) {
+            return isLarge(player);
         }
         return DataUtils.getVariables(player).map(vars -> matchesRace(vars.getRace(), wanted)).orElse(false);
     }
 
-    /** Tiny through the race, a creraces:passives grant or the tiny flag. */
-    public static boolean isTiny(Player player) {
-        return RacePassives.of(player).isTiny()
-                || DataUtils.getVariables(player).map(IPlayerVariables::isTiny).orElse(false);
+    /** Mini (a quarter of a human's size) by race, creraces:passives, flag or potion. */
+    public static boolean isMini(Player player) {
+        return RacePassives.of(player).isMini()
+                || DataUtils.getVariables(player).map(IPlayerVariables::isMini).orElse(false)
+                || SizeShiftEffect.shiftedTo(player, MINI_SIZE);
     }
 
-    /** True if {@code raceId} is {@code ancestorId} or has it somewhere up its parent chain. */
+    /** Large (twice a human's size) by race, creraces:passives, flag or potion. */
+    public static boolean isLarge(Player player) {
+        return RacePassives.of(player).isLarge()
+                || DataUtils.getVariables(player).map(IPlayerVariables::isLarge).orElse(false)
+                || SizeShiftEffect.shiftedTo(player, LARGE_SIZE);
+    }
+
+    /** Whether it's {@code ancestorId} or one of its sub-races. */
     public static boolean isRaceOrDescendant(@Nullable ResourceLocation raceId, ResourceLocation ancestorId) {
         if (raceId == null) return false;
         if (raceId.equals(ancestorId)) return true;
@@ -120,20 +128,28 @@ public class RaceUtils {
         return false;
     }
 
-    public static double getFoodMultiplier(Player player) {
-        return DataUtils.getVariables(player).map(vars -> {
+    /** All matching food_multiplier traits multiplied. Conditions see {@code eaten} as the event's item. */
+    public static double getFoodMultiplier(Player player, ItemStack eaten) {
+        int foodPoints = foodPoints(eaten);
+        return EventContext.ofItem(eaten).call(() -> {
+            double multiplier = 1.0;
             for (TraitRegistry.RaceTrait trait : TraitDispatch.forPlayer(player)) {
-                if (trait instanceof FoodMultiplierTrait fmt) {
-                    return fmt.getMultiplier().evaluate(player);
+                if (trait instanceof FoodMultiplierTrait foodTrait && foodTrait.applies(player)) {
+                    multiplier *= foodTrait.factor(player, foodPoints);
                 }
             }
-            return 1.0;
-        }).orElse(1.0);
+            return multiplier;
+        });
+    }
+
+    private static int foodPoints(ItemStack stack) {
+        FoodProperties food = stack.getItem().getFoodProperties();
+        return food != null ? food.getNutrition() : 0;
     }
 
     /**
-     * Checks if the entity (if it's a player) is immune to the specified potion effect based on
-     * their race's negate_effects list.
+     * Whether the player's race blocks the effect, with creraces:negate_effects or
+     * creraces:allowed_effects. Both can have ids with or without a namespace.
      */
     @SuppressWarnings("null")
     public static boolean isImmuneToEffect(LivingEntity entity, ResourceLocation effectId) {
@@ -142,7 +158,12 @@ public class RaceUtils {
 
         String idStr = effectId.toString();
         String path = effectId.getPath();
-        for (String blocked : RacePassives.of(player).immuneToPotionEffects()) {
+        Race.Passives passives = RacePassives.of(player);
+        if (!passives.allowedEffects().isEmpty() && passives.allowedEffects().stream()
+                .noneMatch(allowed -> allowed.equalsIgnoreCase(idStr) || allowed.equalsIgnoreCase(path))) {
+            return true;
+        }
+        for (String blocked : passives.immuneToPotionEffects()) {
             if (blocked.equalsIgnoreCase(idStr) || blocked.equalsIgnoreCase(path)
                     || blocked.equalsIgnoreCase("creraces:" + path)) {
                 return true;
@@ -151,9 +172,7 @@ public class RaceUtils {
         return false;
     }
 
-    /**
-     * Checks if the specified food item is blocked for the player's race.
-     */
+    /** Checks the race's allowed and blocked food. */
     @SuppressWarnings("null")
     public static boolean isFoodBlocked(Player player, ItemStack stack) {
         if (stack.isEmpty() || !stack.isEdible())
@@ -161,7 +180,7 @@ public class RaceUtils {
 
         Race.Passives passives = RacePassives.of(player);
         List<String> allowed = passives.allowedFoodTypes();
-        // A non-empty allowlist blocks everything it doesn't name.
+        // Only allowed food can be eaten
         if (!allowed.isEmpty() && allowed.stream().noneMatch(filter -> stackMatchesFilter(stack, filter))) {
             return true;
         }
@@ -170,14 +189,10 @@ public class RaceUtils {
 
     @SuppressWarnings("null")
     private static boolean stackMatchesFilter(ItemStack stack, String filter) {
-        if (stack.isEmpty()) return false;
-
-        // Food keywords first; they accept the same # and creraces: prefixes as ids.
+        // Keywords first, they can also start with # or creraces:
         if (stackMatchesNativeKeyword(stack, filter)) return true;
 
         ResourceLocation itemId = BuiltInRegistries.ITEM.getKey(stack.getItem());
-        if (itemId == null) return false;
-
         if (filter.startsWith("#")) {
             ResourceLocation tagId = ResourceLocation.tryParse(filter.substring(1));
             if (tagId != null) {
@@ -200,8 +215,8 @@ public class RaceUtils {
             return stack.getItem().getFoodProperties() != null && stack.getItem().getFoodProperties().isMeat();
         }
 
-        // Tag ids never name a keyword, so this recursion stops one level down.
-        for (String tagFilter : FOOD_KEYWORD_TAGS.getOrDefault(stripped.toLowerCase(), List.of())) {
+        // Tags are never keywords, so this only goes one level deep
+        for (String tagFilter : FOOD_KEYWORD_TAGS.getOrDefault(stripped.toLowerCase(Locale.ROOT), List.of())) {
             if (stackMatchesFilter(stack, tagFilter)) return true;
         }
         return false;

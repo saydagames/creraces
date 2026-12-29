@@ -1,0 +1,9 @@
+{
+    "parent": "minecraft:item/generated",
+    "textures": {
+        "layer0": "creraces:item/spell_page_empty"
+    },
+    "overrides": [
+        { "predicate": { "creraces:written": 1 }, "model": "creraces:item/spell_page_written" }
+    ]
+}

@@ -15,14 +15,11 @@ import java.util.Map;
 import java.util.UUID;
 import java.util.concurrent.ConcurrentHashMap;
 
-/**
- * Runs the channels started by the channel action: their actions every interval, then
- * on_complete, unless damage or movement interrupts them first.
- */
+/** Runs channels: their actions every interval, then on_complete unless damage or movement interrupts them. */
 @SuppressWarnings("null")
 public class ChannelingManager {
 
-    /** Everything one running channel needs; the event it started from is kept for its later actions. */
+    /** A running channel, with the event that started it. */
     public record Channel(List<ActionRegistry.RaceAction> onComplete, List<ActionRegistry.RaceAction> onPanicComplete,
             List<ActionRegistry.RaceAction> onInterrupt, List<ActionRegistry.RaceAction> actions, int interval,
             boolean cancelableByDamage, boolean cancelableByMovement, @Nullable LivingEntity target,
@@ -43,7 +40,7 @@ public class ChannelingManager {
     }
 
     private static final Map<UUID, ActiveChannel> CHANNELS = new ConcurrentHashMap<>();
-    // Moving more than 0.15 blocks within a single tick interrupts a movement-cancelable channel.
+    // Moving further than this in a tick interrupts the channel
     private static final double MAX_MOVE_PER_TICK_SQ = 0.15 * 0.15;
 
     public static boolean isChanneling(UUID id) {
@@ -54,7 +51,7 @@ public class ChannelingManager {
         CHANNELS.put(player.getUUID(), new ActiveChannel(channel, duration, player.position()));
     }
 
-    /** Finishes the channel at once with on_panic_complete (on_complete when that list is empty). */
+    /** Ends the channel early with on_panic_complete, or on_complete if that's empty. */
     public static void panicCast(ServerPlayer player) {
         ActiveChannel active = CHANNELS.remove(player.getUUID());
         if (active != null) {

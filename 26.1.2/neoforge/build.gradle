@@ -1,0 +1,94 @@
+apply plugin: 'com.gradleup.shadow'
+
+architectury {
+    platformSetupLoomIde()
+    neoForge()
+}
+
+loom {
+    runs {
+        // A second client for testing multiplayer
+        client2 {
+            client()
+            name "Client 2"
+            programArgs "--username", "Dev2"
+            runDir "run-client2"
+        }
+        // Separate folder, so it can run next to the client
+        server {
+            runDir "run-server"
+        }
+    }
+}
+
+configurations {
+    common
+    shadowCommon
+    compileClasspath.extendsFrom common
+    runtimeClasspath.extendsFrom common
+    developmentNeoForge.extendsFrom common
+}
+
+dependencies {
+    neoForge "net.neoforged:neoforge:${rootProject.neoforge_version}"
+    api "dev.architectury:architectury-neoforge:${rootProject.architectury_version}"
+
+    common(project(path: ":common")) { transitive = false }
+    shadowCommon(project(path: ":common", configuration: "transformProductionNeoForge")) { transitive = false }
+
+    // Built from source next to this repository, see the README
+    implementation files("${rootProject.projectDir.parentFile.parentFile}/twilight-lib/26.1.2/neoforge/build/libs/twilight_lib-26.1.2-neoforge-${rootProject.twilight_lib_version}.jar")
+    implementation "curse.maven:pehkui-rebuilt-1639070:${rootProject.pehkui_neoforge_file}"
+    implementation "com.github.glitchfiend:TerraBlender-neoforge:${rootProject.terrablender_version}"
+    implementation "maven.modrinth:curios:${rootProject.curios_version}"
+    runtimeOnly "mezz.jei:jei-${rootProject.minecraft_version}-neoforge:${rootProject.jei_version}"
+}
+
+processResources {
+    var replaceProperties = [
+            minecraft_version: rootProject.minecraft_version,
+            minecraft_version_range: "[${rootProject.minecraft_version}]",
+            neoforge_version: rootProject.neoforge_version,
+            neoforge_version_range: "[26.1.2,)",
+            loader_version_range: "[1,)",
+            mod_id: rootProject.mod_id,
+            mod_name: rootProject.mod_name,
+            mod_license: rootProject.mod_license,
+            mod_version: rootProject.mod_version,
+            mod_authors: rootProject.mod_authors,
+            mod_description: rootProject.mod_description,
+            architectury_version: rootProject.architectury_version,
+    ]
+    inputs.properties replaceProperties
+
+    filesMatching(['META-INF/neoforge.mods.toml', 'pack.mcmeta']) {
+        expand replaceProperties + [project: project]
+    }
+}
+
+jar {
+    archiveClassifier = "raw"
+}
+
+shadowJar {
+    exclude "fabric.mod.json"
+    exclude "architectury.common.json"
+
+    dependsOn jar
+    mainSpec.sourcePaths.clear()
+    from(zipTree(jar.archiveFile))
+    configurations = [project.configurations.shadowCommon]
+    archiveClassifier = null
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+assemble.dependsOn shadowJar
+
+sourcesJar {
+    def commonSources = project(":common").sourcesJar
+    dependsOn commonSources
+    from commonSources.archiveFile.map { zipTree(it) }
+    duplicatesStrategy = DuplicatesStrategy.EXCLUDE
+}
+
+shadow.addShadowVariantIntoJavaComponent = false

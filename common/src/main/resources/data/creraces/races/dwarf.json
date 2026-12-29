@@ -10,6 +10,13 @@
     "creraces:name_texture": "creraces:textures/screens/dwarf_text.png",
     "creraces:resource_type": "grit",
     "creraces:difficulty": 1,
+    "creraces:skill_wheel": {
+        "damage": 1,
+        "toughness": 2,
+        "crowd_control": 1,
+        "mobility": 1,
+        "utility": 2
+    },
     "creraces:negate_effects": ["minecraft:mining_fatigue", "minecraft:slowness"],
     "creraces:starting_abilities": ["creraces:unstoppable_charge", "creraces:miners_verdict"],
     "dwarf_attributes": [
@@ -41,12 +48,5 @@
             "actions": [{ "type": "creraces:smelt_item" }]
         }
     ],
-    "creraces:wiki_page": "Dwarf",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": -20,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 200,
-    "creraces:name_tex_x": 47,
-    "creraces:name_tex_w": 77,
-    "creraces:name_tex_h": 21
+    "creraces:wiki_page": "Dwarf"
 }

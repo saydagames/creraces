@@ -10,6 +10,13 @@
     "creraces:name_texture": "creraces:textures/screens/aurai_text.png",
     "creraces:resource_type": "mana",
     "creraces:difficulty": 2,
+    "creraces:skill_wheel": {
+        "damage": 2,
+        "toughness": 0,
+        "crowd_control": 3,
+        "mobility": 3,
+        "utility": 1
+    },
     "creraces:regeneration_multiplier": 1.1,
     "creraces:negate_effects": ["creraces:dizziness"],
     "creraces:starting_abilities": [
@@ -139,13 +146,5 @@
     ],
     "cosmetics": [{ "type": "creraces:addon", "addon": "aurai_body" }],
     "creraces:wiki_page": "Aurai",
-    "creraces:splash_x": -7,
-    "creraces:splash_y": -2,
-    "creraces:splash_w": 200,
-    "creraces:splash_h": 179,
-    "creraces:name_tex_x": 50,
-    "creraces:name_tex_y": -39,
-    "creraces:name_tex_w": 73,
-    "creraces:name_tex_h": 26,
     "creraces:bg_texture": "creraces:textures/screens/selection_air_bg.png"
 }

@@ -15,12 +15,11 @@ import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
 
 /**
- * Spawns the ambient_particles traits of the players around the viewer. They are made here rather
- * than sent by the server so that the player the camera looks out of, in first person, can be left
- * out: their own particles would only be in the way.
+ * Spawns the ambient_particles traits of nearby players. Done on the client so your own particles
+ * can be hidden in first person.
  */
 public final class AmbientParticles {
-    /** Vanilla spawns no particles further from the camera than this. */
+    /** Vanilla's particle range. */
     private static final double MAX_DISTANCE_SQR = 32.0 * 32.0;
 
     private AmbientParticles() {
@@ -43,14 +42,15 @@ public final class AmbientParticles {
         boolean firstPerson = client.options.getCameraType().isFirstPerson();
         Vec3 cameraPos = client.gameRenderer.getMainCamera().getPosition();
         for (AbstractClientPlayer player : level.players()) {
-            if (!player.isAlive() || player.isSpectator() || player.isInvisibleTo(client.player)
-                    || player.distanceToSqr(cameraPos) > MAX_DISTANCE_SQR) {
+            if (!player.isAlive() || player.isSpectator() || player.distanceToSqr(cameraPos) > MAX_DISTANCE_SQR) {
                 continue;
             }
             boolean ownView = firstPerson && player == camera;
+            boolean hidden = player.isInvisibleTo(client.player);
             for (TraitRegistry.RaceTrait trait : TraitDispatch.forPlayer(player)) {
                 if (trait instanceof AmbientParticlesTrait ambient && (!ownView || ambient.visibleInFirstPerson())
-                        && player.tickCount % ambient.interval() == 0) {
+                        && (!hidden || ambient.visibleWhileInvisible()) && player.tickCount % ambient.interval() == 0
+                        && ambient.shownTo(player, client.player)) {
                     spawn(client, player, ambient, status);
                 }
             }
@@ -63,14 +63,14 @@ public final class AmbientParticles {
         int rgb = ambient.tint() != null ? CosmeticIncidents.tintFor(player, ambient.tint()) : -1;
         double y = player.getY() + player.getBbHeight() * ambient.height();
         for (int i = 0; i < ambient.count(); i++) {
-            // Like vanilla, the "Decreased" setting drops about a third of them.
+            // Vanilla drops about a third on "Decreased"
             if (status == ParticleStatus.DECREASED && random.nextInt(3) == 0) {
                 continue;
             }
             Particle particle = client.particleEngine.createParticle(ambient.particle(),
-                    player.getX() + random.nextGaussian() * ambient.spreadX(),
+                    player.getX() + ambient.offsetX() + random.nextGaussian() * ambient.spreadX(),
                     y + random.nextGaussian() * ambient.spreadY(),
-                    player.getZ() + random.nextGaussian() * ambient.spreadZ(),
+                    player.getZ() + ambient.offsetZ() + random.nextGaussian() * ambient.spreadZ(),
                     random.nextGaussian() * ambient.speed(),
                     random.nextGaussian() * ambient.speed(),
                     random.nextGaussian() * ambient.speed());

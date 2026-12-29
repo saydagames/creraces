@@ -1,0 +1,10 @@
+{
+    "type": "minecraft:simple_random_selector",
+    "config": {
+        "features": [
+            "creraces:fairy_autumn_fancy_oak_orange",
+            "creraces:fairy_autumn_fancy_oak_red",
+            "creraces:fairy_autumn_fancy_oak_yellow"
+        ]
+    }
+}

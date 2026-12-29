@@ -11,11 +11,13 @@ import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
+import net.minecraft.world.level.Level;
 
-import java.util.Objects;
+import java.util.Locale;
 import java.util.function.Supplier;
 
-/** C2S: an op edits their own variables, states or attributes, or the world time, from the debug screen. */
+/** C2S: changes the operator's own data or the world's time from the debug screen. */
+@SuppressWarnings("null")
 public class DebugActionPacket {
     public static final ResourceLocation ID = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID, "debug_action");
 
@@ -30,22 +32,22 @@ public class DebugActionPacket {
     }
 
     public DebugActionPacket(FriendlyByteBuf buf) {
-        this.action = Objects.requireNonNull(buf.readUtf(32));
-        this.key = Objects.requireNonNull(buf.readUtf(256));
-        this.value = Objects.requireNonNull(buf.readUtf(1024));
+        this.action = buf.readUtf(32);
+        this.key = buf.readUtf(256);
+        this.value = buf.readUtf(1024);
     }
 
     public void encode(FriendlyByteBuf buf) {
-        buf.writeUtf(Objects.requireNonNull(action));
-        buf.writeUtf(Objects.requireNonNull(key));
-        buf.writeUtf(Objects.requireNonNull(value));
+        buf.writeUtf(action);
+        buf.writeUtf(key);
+        buf.writeUtf(value);
     }
 
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         NetworkManager.PacketContext context = contextSupplier.get();
 
         context.queue(() -> {
-            // Permission check runs on the server thread to avoid TOCTOU race.
+            // Checked here, they could have lost op in the meantime
             if (!(context.getPlayer() instanceof ServerPlayer player) || !player.hasPermissions(2)) {
                 return;
             }
@@ -54,26 +56,23 @@ public class DebugActionPacket {
                 try {
                     switch (action) {
                         case "variable", "state" -> {
-                            applyVariable(player, vars, Objects.requireNonNull(key), Objects.requireNonNull(value));
+                            applyVariable(player, vars, key, value);
                             CreRaces.LOGGER.debug("Applied debug variable/state: {} = {}", key, value);
                         }
                         case "customization" -> {
-                            vars.setCustomization(Objects.requireNonNull(key), Objects.requireNonNull(value));
+                            vars.setCustomization(key, value);
                             CreRaces.LOGGER.debug("Applied debug customization: {} = {}", key, value);
                         }
                         case "ability_state" -> {
-                            vars.setPersistentState(ResourceLocation.parse(Objects.requireNonNull(key)),
-                                    Double.parseDouble(Objects.requireNonNull(value)));
+                            vars.setPersistentState(ResourceLocation.parse(key), Double.parseDouble(value));
                             CreRaces.LOGGER.debug("Applied debug ability state: {} = {}", key, value);
                         }
                         case "cooldown" -> {
-                            vars.setCooldown(ResourceLocation.parse(Objects.requireNonNull(key)),
-                                    (int) Double.parseDouble(Objects.requireNonNull(value)));
+                            vars.setCooldown(ResourceLocation.parse(key), (int) Double.parseDouble(value));
                             CreRaces.LOGGER.debug("Applied debug cooldown: {} = {}", key, value);
                         }
                         case "race" -> {
-                            ResourceLocation id = ResourceLocation.parse(Objects.requireNonNull(value));
-                            RaceIncidents.transformPlayer(player, id);
+                            RaceIncidents.transformPlayer(player, ResourceLocation.parse(value));
                             CreRaces.LOGGER.debug("Applied debug race transformation: {}", value);
                         }
                         case "attribute" -> {
@@ -83,7 +82,7 @@ public class DebugActionPacket {
                         case "flag" -> applyFlag(vars, key, value);
                         case "time" -> applyTime(player, key, value);
                     }
-                    // transformPlayer already resyncs everything, and the time isn't player data
+                    // transformPlayer already syncs, and time isn't player data
                     if (!action.equals("race") && !action.equals("time")) {
                         RaceIncidents.refreshPlayer(player);
                     }
@@ -96,10 +95,10 @@ public class DebugActionPacket {
 
     private void applyVariable(ServerPlayer player, IPlayerVariables vars, String key, String value) {
         if (key.equalsIgnoreCase("race")) {
-            RaceIncidents.transformPlayer(player, ResourceLocation.parse(Objects.requireNonNull(value)));
+            RaceIncidents.transformPlayer(player, ResourceLocation.parse(value));
             return;
         }
-        // A dimension id rather than a number, so it has to skip the numeric parse below
+        // Not a number, so handle it before parsing
         if (key.equalsIgnoreCase("returndim")) {
             vars.setReturnDim(value);
             return;
@@ -117,7 +116,7 @@ public class DebugActionPacket {
                 return;
         }
 
-        switch (key.toLowerCase()) {
+        switch (key.toLowerCase(Locale.ROOT)) {
             case "mana" -> vars.setMana(val);
             case "energy" -> vars.setEnergy(val);
             case "grit" -> vars.setGrit(val);
@@ -128,8 +127,11 @@ public class DebugActionPacket {
             case "ah" -> vars.setAh(val);
             case "cr" -> vars.setCr(val);
             case "coins" -> vars.setCoins(val);
+            case "faith" -> vars.setFaith(Math.max(0, val));
+            case "raceage" -> vars.setRaceAgeTicks((long) (Math.max(0, val) * Level.TICKS_PER_DAY));
             case "soul" -> vars.setSoul(val);
             case "gstate" -> vars.setGState((int) val);
+            case "gstatepreference" -> vars.setGStatePreference((int) val);
             case "pocketx" -> vars.setPocketX(val);
             case "pockety" -> vars.setPocketY(val);
             case "pocketz" -> vars.setPocketZ(val);
@@ -143,14 +145,17 @@ public class DebugActionPacket {
             case "isUndead" -> vars.setUndead(val);
             case "isAquatic" -> vars.setAquatic(val);
             case "isSpirit" -> vars.setSpirit(val);
-            case "isTiny" -> vars.setTiny(val);
+            case "isMini" -> vars.setMini(val);
+            case "isLarge" -> vars.setLarge(val);
             case "inSpirit" -> vars.setInSpiritRealm(val);
             case "morphed" -> vars.setMorphed(val);
             case "miniBuild" -> vars.setMiniBuild(val);
+            case "largeBuild" -> vars.setLargeBuild(val);
+            case "largeMine" -> vars.setLargeMine(val);
         }
     }
 
-    /** Sets the time of day or the day count in every dimension, as /time set does, keeping the other. */
+    /** Changes the time of day or the day in every dimension, like /time set. */
     private void applyTime(ServerPlayer player, String key, String value) {
         long entered = Math.max(0, (long) Double.parseDouble(value));
         long dayTime = player.serverLevel().getDayTime();
@@ -165,8 +170,7 @@ public class DebugActionPacket {
     private void applyAttribute(ServerPlayer player, String attrId, String value) {
         try {
             double val = Double.parseDouble(value);
-            ResourceLocation id = ResourceLocation.parse(Objects.requireNonNull(attrId));
-            var attr = ModAttributes.getAttribute(id);
+            var attr = ModAttributes.getAttribute(ResourceLocation.parse(attrId));
             if (attr != null) {
                 AttributeInstance instance = player.getAttribute(attr);
                 if (instance != null) {

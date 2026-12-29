@@ -7,10 +7,7 @@ import mc.sayda.creraces.capability.IPlayerVariables;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
-/**
- * Spirit mobs (entity tag creraces:spirit) only exist while a spirit-realm player is close enough
- * to see them; any that would be added to the level otherwise are discarded instead.
- */
+/** Spirit mobs (tagged creraces:spirit) only spawn near players in the spirit realm. */
 public class SpiritSpawningHandler {
     private static final int SPIRIT_VIEWER_RANGE = 16;
 

@@ -8,14 +8,9 @@ import java.util.LinkedHashMap;
 import java.util.Map;
 
 /**
- * Maps CreRaces Classic's {@code IsRace} value (a double, e.g. 9.3 = Dryad) onto this rewrite's
- * race ResourceLocations. The rewrite's {@code creraces:index} field was deliberately kept 1:1
- * with Classic's IsRace scheme, so this table is a direct lookup, not a heuristic.
- *
- * Classic values with no rewrite equivalent (Dragonborn 3.1-3.4, Day/Night Fairy 5.1/5.2,
- * Axolotl 6.6, Elementalist 7, Golem 8, Pixie/Nixie 14.1/14.2, Goblin 20) are simply
- * absent from this map, callers should treat a missing lookup as "no migration for this player,
- * let them pick a race normally" rather than an error.
+ * Race ids for CreRaces Classic's {@code IsRace} numbers. Races that don't exist here return null
+ * and the player has to pick one: Dragonborn (3.1 to 3.4), Day and Night Fairy (5.1, 5.2), Axolotl
+ * (6.6), Elementalist (7), Golem (8), Pixie and Nixie (14.1, 14.2) and Goblin (20).
  */
 public final class LegacyRaceMap {
     private static final double EPSILON = 0.001;

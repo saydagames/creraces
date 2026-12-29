@@ -13,7 +13,7 @@ import net.minecraft.world.level.ChunkPos;
 
 import javax.annotation.Nullable;
 
-/** Releases the caster's claim on the chunk of the interacted block (or the caster's own chunk). */
+/** Removes the claim at the interacted block or the caster. */
 public class UnclaimTerritoryAction implements ActionRegistry.RaceAction {
 
     public static final ResourceLocation ID = CreRaces.id("unclaim_territory");
@@ -27,7 +27,7 @@ public class UnclaimTerritoryAction implements ActionRegistry.RaceAction {
             return true;
         }
         ChunkPos chunk = new ChunkPos(interactPos != null ? interactPos : player.blockPosition());
-        return TerritoryManager.get().unclaimOwnChunk(player.getUUID(), chunk);
+        return TerritoryManager.get().unclaimOwnChunk(player.level(), player.getUUID(), chunk);
     }
 
     public static void register() {

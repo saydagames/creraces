@@ -15,6 +15,8 @@ import java.util.Map;
 
 @SuppressWarnings("null")
 public class VeilDrapeDecorator extends TreeDecorator {
+    // Low, since they tick while growing berries
+    private static final float FLOWERING_CHANCE = 0.025f;
 
     public static final Codec<VeilDrapeDecorator> CODEC = RecordCodecBuilder.create(instance -> instance.group(
             Codec.floatRange(0.0f, 1.0f).fieldOf("probability").forGetter(d -> d.probability),
@@ -46,9 +48,10 @@ public class VeilDrapeDecorator extends TreeDecorator {
 
         RandomSource random = context.random();
         BlockState drapeState = ModBlocks.VEIL_WILLOW_DRAPE.get().defaultBlockState();
+        BlockState flowering = ModBlocks.VEIL_WILLOW_DRAPE_FLOWERING.get().defaultBlockState();
         int range = Math.max(1, maxLength - minLength + 1);
 
-        // Lowest leaf Y of each (x, z) column, keyed by the column packed into a long
+        // Lowest leaf of each column
         Map<Long, Integer> columnLowest = new HashMap<>();
         for (BlockPos leaf : leaves) {
             long key = pack(leaf.getX(), leaf.getZ());
@@ -58,28 +61,27 @@ public class VeilDrapeDecorator extends TreeDecorator {
             }
         }
 
-        // A column is on the canopy's outer edge when one of its four neighbours has no leaves,
-        // which traces the silhouette of any canopy shape.
+        // Only the edge of the canopy, where a neighbouring column has no leaves
         for (Map.Entry<Long, Integer> entry : columnLowest.entrySet()) {
             long key = entry.getKey();
             int x = xOf(key);
             int z = zOf(key);
 
             boolean outer = !columnLowest.containsKey(pack(x - 1, z))
-                         || !columnLowest.containsKey(pack(x + 1, z))
-                         || !columnLowest.containsKey(pack(x, z - 1))
-                         || !columnLowest.containsKey(pack(x, z + 1));
+                    || !columnLowest.containsKey(pack(x + 1, z))
+                    || !columnLowest.containsKey(pack(x, z - 1))
+                    || !columnLowest.containsKey(pack(x, z + 1));
             if (!outer) continue;
             if (random.nextFloat() >= probability) continue;
 
-            // Hang drapes straight down from below the lowest leaf in this column.
+            // Drapes hang below the lowest leaf
             int lowestY = entry.getValue();
             int len = minLength + random.nextInt(range);
 
             for (int i = 1; i <= len; i++) {
                 BlockPos drapePos = new BlockPos(x, lowestY - i, z);
                 if (!context.isAir(drapePos)) break;
-                context.setBlock(drapePos, drapeState);
+                context.setBlock(drapePos, random.nextFloat() < FLOWERING_CHANCE ? flowering : drapeState);
             }
         }
     }

@@ -16,10 +16,7 @@ import net.minecraft.world.entity.player.Player;
 import java.util.Objects;
 import java.util.function.Supplier;
 
-/**
- * C2S: equips an ability into a slot. A null ability, or the ability already in that slot,
- * unequips it instead.
- */
+/** C2S: equips an ability in a slot, or unequips it if it's null or already there. */
 public class EquipAbilityPacket {
     public static final ResourceLocation ID = new ResourceLocation(CreRaces.MODID, "equip_ability");
 
@@ -62,7 +59,7 @@ public class EquipAbilityPacket {
                         return;
                     }
                     if (AbilityRegistry.get(abilityId) == null) {
-                        CreRaces.LOGGER.warn("Player {} tried to equip invalid/unregistered ability: {}",
+                        CreRaces.LOGGER.warn("Player {} tried to equip unknown ability: {}",
                                 player.getName().getString(), abilityId);
                         return;
                     }
@@ -71,7 +68,7 @@ public class EquipAbilityPacket {
                 ResourceLocation currentAbilityId = vars.getAbilityInSlot(slot);
                 ResourceLocation abilityToEquip = Objects.equals(currentAbilityId, abilityId) ? null : abilityId;
 
-                // Whatever leaves the slot gets its onDeactivate actions first
+                // Run its onDeactivate actions first
                 if (currentAbilityId != null) {
                     Ability currentAbility = AbilityRegistry.get(currentAbilityId);
                     if (currentAbility != null && currentAbility.onDeactivate() != null) {
@@ -82,7 +79,7 @@ public class EquipAbilityPacket {
                 }
 
                 vars.equipAbility(slot, abilityToEquip);
-                // Passive modifiers may have changed with the slot
+                // Passive modifiers can change
                 if (player instanceof ServerPlayer sp) {
                     AttributeIncidents.eikiJudgment(sp);
                 }

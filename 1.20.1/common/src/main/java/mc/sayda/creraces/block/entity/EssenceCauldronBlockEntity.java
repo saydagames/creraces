@@ -50,14 +50,13 @@ public class EssenceCauldronBlockEntity extends BlockEntity {
             try {
                 essenceType = EssenceType.byId(tag.getString("essence"));
             } catch (IllegalArgumentException unknownId) {
-                // An essence type that no longer exists: fall back to plain water
+                // Unknown essence, treat it as water
                 essenceType = null;
             }
         } else {
             essenceType = null;
         }
-        // Client-side this runs for block entity data packets too; force a chunk section re-render so
-        // the color handler picks up the new essence type.
+        // Redraws the chunk section with the new colour
         if (level != null && level.isClientSide() && level.isLoaded(worldPosition)) {
             level.sendBlockUpdated(worldPosition, getBlockState(), getBlockState(), Block.UPDATE_ALL);
         }

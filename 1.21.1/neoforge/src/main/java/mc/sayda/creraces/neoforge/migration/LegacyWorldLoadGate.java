@@ -6,21 +6,17 @@ import net.minecraft.client.Minecraft;
 import java.nio.file.Path;
 
 /**
- * Gates singleplayer world loading, client-side, before WorldOpenFlows ever opens the level, see
- * WorldOpenFlowsMixin. This is the singleplayer counterpart to LegacyMigrationHooks' dedicated
- * server console prompt, and deliberately does not block any thread: the integrated server does
- * not exist yet at this point, so there is nothing to race or hang.
- *
- * 1.21 replaced loadLevel(Screen, String) with openWorld(String, Runnable), so the "go back"
- * path runs the vanilla onFail callback instead of restoring a screen we were handed.
+ * Asks whether to migrate a CreRaces Classic world when opening it in singleplayer. Cancels opening
+ * it and starts again after the answer (see WorldOpenFlowsMixin). Going back runs openWorld's
+ * onFail. For dedicated servers see LegacyMigrationHooks.
  */
 public final class LegacyWorldLoadGate {
-    /** Set right before we re-invoke openWorld ourselves, so the mixin lets that one call through. */
+    /** Set before proceed() calls openWorld again. */
     private static volatile boolean bypassNextCheck = false;
 
     private LegacyWorldLoadGate() {}
 
-    /** Called from WorldOpenFlowsMixin. Returns true if the original openWorld call should be canceled. */
+    /** Returns true to cancel openWorld. */
     public static boolean interceptOpenWorld(String levelId, Runnable onFail) {
         if (bypassNextCheck) {
             bypassNextCheck = false;

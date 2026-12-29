@@ -1,0 +1,131 @@
+package mc.sayda.creraces.engine;
+
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import mc.sayda.creraces.CreRaces;
+import mc.sayda.creraces.engine.condition.Condition;
+import mc.sayda.creraces.engine.condition.ConditionRegistry;
+import net.minecraft.nbt.CompoundTag;
+import net.minecraft.resources.Identifier;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
+
+import javax.annotation.Nullable;
+import java.util.Locale;
+
+/** An attribute modifier that is updated from its JSON value and condition. The JSON is kept for saving. */
+public final class ManagedModifier {
+
+    private final Identifier id;
+    private final Identifier attributeId;
+    private final JsonElement valueJson;
+    private final AttributeModifier.Operation operation;
+    private final String name;
+    private final JsonObject conditionJson;
+    private final boolean hasLifecycle;
+    private final int interval;
+    private final long nextCheck;
+
+    private final Condition cachedCondition;
+    private final ScalingValue cachedScalingValue;
+
+    /** Replaces characters that aren't allowed in an id's path with underscores. */
+    public static Identifier idOf(String rawId) {
+        String path = rawId.toLowerCase(Locale.ROOT).replaceAll("[^a-z0-9_.-]", "_");
+        if (path.isEmpty()) path = "unnamed_modifier";
+        return Identifier.fromNamespaceAndPath(CreRaces.MODID, path);
+    }
+
+    public ManagedModifier(
+            Identifier id,
+            Identifier attributeId,
+            JsonElement valueJson,
+            AttributeModifier.Operation operation,
+            String name,
+            JsonObject conditionJson,
+            boolean hasLifecycle,
+            int interval,
+            long nextCheck) {
+        this(id, attributeId, valueJson, operation, name, conditionJson, hasLifecycle, interval, nextCheck,
+                ConditionRegistry.fromJson(conditionJson), parseValue(valueJson));
+    }
+
+    private ManagedModifier(Identifier id, Identifier attributeId, JsonElement valueJson,
+            AttributeModifier.Operation operation, String name, JsonObject conditionJson, boolean hasLifecycle,
+            int interval, long nextCheck, Condition cachedCondition, ScalingValue cachedScalingValue) {
+        this.id = id;
+        this.attributeId = attributeId;
+        this.valueJson = valueJson;
+        this.operation = operation;
+        this.name = name;
+        this.conditionJson = conditionJson;
+        this.hasLifecycle = hasLifecycle;
+        this.interval = interval;
+        this.nextCheck = nextCheck;
+        this.cachedCondition = cachedCondition;
+        this.cachedScalingValue = cachedScalingValue;
+    }
+
+    private static ScalingValue parseValue(JsonElement valueJson) {
+        JsonObject wrapper = new JsonObject();
+        wrapper.add("value", valueJson);
+        return ScalingValue.fromJson(wrapper, "value", 0.0);
+    }
+
+    public Identifier id() { return id; }
+    public Identifier attributeId() { return attributeId; }
+    public JsonElement valueJson() { return valueJson; }
+    public AttributeModifier.Operation operation() { return operation; }
+    public String name() { return name; }
+    public JsonObject conditionJson() { return conditionJson; }
+    public boolean hasLifecycle() { return hasLifecycle; }
+    public int interval() { return interval; }
+    public long nextCheck() { return nextCheck; }
+
+    public Condition getCondition() { return cachedCondition; }
+    public ScalingValue getScalingValue() { return cachedScalingValue; }
+
+    /** Uses the game time, since the player's tick count restarts on login. */
+    public boolean shouldCheck(long gameTime) {
+        return gameTime >= nextCheck;
+    }
+
+    public ManagedModifier withNextCheck(long gameTime) {
+        return new ManagedModifier(id, attributeId, valueJson, operation, name, conditionJson, hasLifecycle,
+                interval, gameTime + interval, cachedCondition, cachedScalingValue);
+    }
+
+    public CompoundTag toNBT() {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("id", id.toString());
+        tag.putString("attribute", attributeId.toString());
+        tag.putString("value", valueJson.toString());
+        tag.putString("operation", operation.name());
+        tag.putString("name", name);
+        tag.putString("condition", conditionJson.toString());
+        tag.putBoolean("hasLifecycle", hasLifecycle);
+        tag.putInt("interval", interval);
+        tag.putLong("nextCheck", nextCheck);
+        return tag;
+    }
+
+    @Nullable
+    public static ManagedModifier fromNBT(CompoundTag tag) {
+        try {
+            return new ManagedModifier(
+                    Identifier.parse(tag.getStringOr("id", "")),
+                    Identifier.parse(tag.getStringOr("attribute", "")),
+                    JsonParser.parseString(tag.getStringOr("value", "")),
+                    AttributeModifier.Operation.valueOf(tag.getStringOr("operation", "")),
+                    tag.getStringOr("name", ""),
+                    JsonParser.parseString(tag.getStringOr("condition", "")).getAsJsonObject(),
+                    tag.getBooleanOr("hasLifecycle", false),
+                    tag.getIntOr("interval", 0),
+                    tag.getLongOr("nextCheck", 0L)
+            );
+        } catch (Exception e) {
+            CreRaces.LOGGER.error("Failed to deserialize ManagedModifier from NBT: {}", e.getMessage());
+            return null;
+        }
+    }
+}

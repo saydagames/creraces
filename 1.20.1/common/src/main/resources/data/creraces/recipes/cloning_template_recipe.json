@@ -1,0 +1,24 @@
+{
+    "type": "minecraft:crafting_shaped",
+    "category": "misc",
+    "pattern": [
+        "#S#",
+        "#C#",
+        "###"
+    ],
+    "key": {
+        "#": {
+            "item": "minecraft:amethyst_shard"
+        },
+        "S": {
+            "item": "creraces:cloning_template"
+        },
+        "C": {
+            "item": "minecraft:stone_bricks"
+        }
+    },
+    "result": {
+        "item": "creraces:cloning_template",
+        "count": 2
+    }
+}

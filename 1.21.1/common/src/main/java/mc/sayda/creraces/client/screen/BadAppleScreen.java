@@ -16,17 +16,12 @@ import net.minecraft.resources.ResourceLocation;
 import javax.annotation.Nonnull;
 import java.io.IOException;
 
-/**
- * Easter egg screen: plays the Bad Apple RLE video baked into the mod jar, triggered
- * by typing "badapple" on the race menu screen. Press ESC to exit.
- */
+/** Easter egg: plays Bad Apple after typing "badapple" in the race menu. */
 public class BadAppleScreen extends Screen {
     private static final ResourceLocation TEXTURE_LOCATION = ResourceLocation.fromNamespaceAndPath(CreRaces.MODID,
             "dynamic/badapple");
 
-    // Leaves room for the wood-frame border plus breathing space, and a strip at the
-    // bottom for the exit hint and credits, so the panel doesn't touch the screen edges
-    // and the game world stays visible around it.
+    // Room for the frame, the exit hint and the credits
     private static final int SIDE_MARGIN = 20;
     private static final int TOP_MARGIN = 12;
     private static final int BOTTOM_TEXT_HEIGHT = 86;
@@ -52,6 +47,9 @@ public class BadAppleScreen extends Screen {
     @Override
     protected void init() {
         super.init();
+        if (video != null) {
+            return; // Already playing, the window was resized
+        }
         try {
             video = new BadAppleVideoData();
         } catch (IOException e) {
@@ -76,8 +74,7 @@ public class BadAppleScreen extends Screen {
 
     @Override
     public void render(@Nonnull GuiGraphics graphics, int mouseX, int mouseY, float partialTick) {
-        // Vanilla's translucent in-game overlay (not an opaque fill), so the world behind
-        // stays visible and it's clear this is happening in Minecraft, not a separate video.
+        // Keeps the world visible behind the video
         this.renderBackground(graphics, mouseX, mouseY, partialTick);
 
         if (video == null || texture == null) {
@@ -106,7 +103,6 @@ public class BadAppleScreen extends Screen {
         int offsetX = (this.width - drawWidth) / 2;
         int offsetY = TOP_MARGIN + (availableHeight - drawHeight) / 2;
 
-        // The territory map's wood frame, so the video reads as a bounded panel over the world.
         TerritoryMapScreen.drawWoodFrame(graphics, offsetX, offsetY, drawWidth, drawHeight);
 
         RenderSystem.setShaderColor(1, 1, 1, 1);
@@ -121,7 +117,6 @@ public class BadAppleScreen extends Screen {
 
         RenderSystem.disableBlend();
 
-        // Exit hint and source credits, just below the 4px frame.
         int textY = offsetY + drawHeight + 10;
         graphics.drawCenteredString(this.font, Component.translatable("screen.creraces.badapple.exit_hint"),
                 this.width / 2, textY, 0xAAAAAA);

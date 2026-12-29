@@ -2,16 +2,13 @@ package mc.sayda.creraces.block;
 
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.BlockGetter;
-import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-/**
- * The Forest Totem from CreRaces Classic. Placeable but inert for now: no race trait or ability
- * uses it yet. Shares the totem model, and therefore the hitbox, with NymphNodeBlock.
- */
+/** The Forest Totem from CreRaces Classic. Does nothing yet. */
 @SuppressWarnings("null")
 public class DryadTotemBlock extends Block {
 

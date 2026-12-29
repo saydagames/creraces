@@ -33,13 +33,8 @@ import javax.annotation.Nullable;
 import java.util.List;
 
 /**
- * The pillar the Troll's Troll Pillar ability summons.
- * <ul>
- * <li>Immune to most damage types (fire, arrows, potions, fall, explosion, etc.).</li>
- * <li>Immobile (movement speed = 0).</li>
- * <li>Pulses Troll's Curse to entities within the configured radius at a configurable interval.</li>
- * <li>Discards itself after a configurable lifetime (default 30 seconds).</li>
- * </ul>
+ * The pillar from the Troll Pillar ability. Gives Troll's Curse to everyone in range until its
+ * lifetime is over (30 seconds by default). Can only be damaged directly.
  */
 public class TrollPillarEntity extends TamableAnimal {
 
@@ -74,7 +69,7 @@ public class TrollPillarEntity extends TamableAnimal {
         return super.hurt(source, amount);
     }
 
-    /** Environmental and indirect damage the pillar ignores; only direct hits wear it down. */
+    /** Only direct hits do damage. */
     private static boolean ignoresDamageFrom(DamageSource source) {
         return source.is(DamageTypes.IN_FIRE) || source.is(DamageTypes.ON_FIRE)
                 || source.is(DamageTypes.FALL)
@@ -116,7 +111,8 @@ public class TrollPillarEntity extends TamableAnimal {
         }
 
         if (ticksAlive >= CreRacesConfig.ENTITY_TROLL_PILLAR_LIFETIME_TICKS.get()) {
-            this.level().playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK, SoundSource.NEUTRAL, 1.0f, 1.0f);
+            this.level().playSound(null, this.blockPosition(), SoundEvents.STONE_BREAK,
+                    SoundSource.NEUTRAL, 1.0f, 1.0f);
             this.discard();
         } else if (ticksAlive % 2 == 0) {
             spawnMistParticles();
@@ -124,8 +120,8 @@ public class TrollPillarEntity extends TamableAnimal {
     }
 
     /**
-     * Curses everything in range the owner may hurt, plus players of the owner's own race (Troll's Curse
-     * speeds trolls up instead of slowing them). Returns false if the pillar discarded itself.
+     * Curses enemies in range and players of the owner's race, since it speeds up trolls. Returns
+     * false if the pillar was removed.
      */
     private boolean pulseCurse() {
         var curseEffect = ModMobEffects.TROLL_CURSE;
@@ -133,8 +129,8 @@ public class TrollPillarEntity extends TamableAnimal {
             return true;
         }
         LivingEntity owner = getOwner();
-        // A player owner who died or logged out takes the pillar with them.
-        if (owner instanceof Player p && (!p.isAlive() || !this.level().players().contains(p))) {
+        // Disappears when the owner dies or logs out
+        if (owner instanceof Player player && (!player.isAlive() || !this.level().players().contains(player))) {
             this.discard();
             return false;
         }
@@ -185,7 +181,7 @@ public class TrollPillarEntity extends TamableAnimal {
         return null;
     }
 
-    // Returning PASS keeps Animal's feeding/breeding interaction off the pillar entirely.
+    // Skip feeding and breeding
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         return InteractionResult.PASS;

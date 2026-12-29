@@ -5,7 +5,7 @@
   "duration_days": 4,
   "objective": {
     "type": "mine_block",
-    "target": "minecraft:lapis_ore",
+    "target": "#c:ores/lapis",
     "count": 16
   }
 }

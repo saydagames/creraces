@@ -1,0 +1,20 @@
+{
+    "creraces:name": "ability.creraces.origins_bridge.phantomize.name",
+    "creraces:description": "Slips in or out of your body. Out of it you are unseen and pass through most blocks, but grow hungry, and you are pulled back once your food runs low.",
+    "creraces:type": "active",
+    "creraces:icon": "minecraft:phantom_membrane",
+    "creraces:persistent": true,
+    "creraces:race": ["origins:phantom"],
+    "creraces:condition": {
+        "type": "creraces:compare",
+        "value": "resource:food",
+        "operator": ">",
+        "to": 6
+    },
+    "creraces:actions": [
+        {
+            "type": "creraces:toggle_state",
+            "state": "self"
+        }
+    ]
+}

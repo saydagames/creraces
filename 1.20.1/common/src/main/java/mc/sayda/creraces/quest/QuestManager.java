@@ -21,9 +21,7 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 
-/**
- * Loads quest JSONs from data/creraces/quests/
- */
+/** Loads quests from data/<namespace>/quests/ and syncs them. */
 public class QuestManager extends SimplePreparableReloadListener<Map<ResourceLocation, JsonElement>> {
     private static final String FOLDER = "quests";
     private static volatile Map<ResourceLocation, JsonElement> lastRawData = new HashMap<>();
@@ -58,7 +56,7 @@ public class QuestManager extends SimplePreparableReloadListener<Map<ResourceLoc
         }
     }
 
-    /** Rebuilds the quest registry from raw JSON; runs on the server after a reload and on clients from the sync packet. */
+    /** On the server after a reload, on clients when synced. */
     public static void syncFromServer(Map<ResourceLocation, JsonElement> data) {
         List<Quest> quests = new ArrayList<>();
 
@@ -89,8 +87,7 @@ public class QuestManager extends SimplePreparableReloadListener<Map<ResourceLoc
 
                 quests.add(quest);
             } catch (Exception e) {
-                // Malformed JSON can throw a range of Gson/runtime exceptions; one bad quest must
-                // not stop the rest loading.
+                // Skip broken quests, malformed JSON can throw all kinds of exceptions
                 CreRaces.LOGGER.error("Failed to load quest {}: ", id, e);
             }
         }

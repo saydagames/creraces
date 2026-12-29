@@ -9,10 +9,7 @@ import net.minecraft.world.entity.player.Player;
 
 import java.util.Set;
 
-/**
- * Runs when the player right-clicks an entity, with that entity as the target; "targets" picks
- * which entities count. A completed run takes over the click.
- */
+/** Runs when the player right-clicks an entity. Cancels the click if the actions succeed. */
 public class EntityInteractionTrait extends EventTrait {
     EntityInteractionTrait(JsonObject json) {
         super(json, Set.of("all"));

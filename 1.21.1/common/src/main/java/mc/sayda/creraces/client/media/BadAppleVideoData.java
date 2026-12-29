@@ -8,11 +8,9 @@ import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 
 /**
- * Reads the run-length-encoded Bad Apple video baked into the mod jar at
- * data/creraces/media/badapple.rle. Layout: a big-endian header (width, height,
- * frameCount, fps) followed by a frameCount-sized table of absolute byte offsets,
- * then per-frame data as runs of (unsigned byte count, boolean value) covering the
- * frame's pixels in row-major order.
+ * Reads the Bad Apple video in data/creraces/media/badapple.rle. Format: big-endian header (width,
+ * height, frameCount, fps), a table of frame offsets, then each frame as runs of (unsigned byte
+ * count, boolean value) in row-major order.
  */
 public class BadAppleVideoData {
     private static final String RESOURCE_PATH = "data/creraces/media/badapple.rle";
@@ -48,10 +46,7 @@ public class BadAppleVideoData {
         return frameCount / fps;
     }
 
-    /**
-     * Decodes a frame directly into a NativeImage the same size as the video (white =
-     * opaque white, black = opaque black). The caller uploads the texture afterwards.
-     */
+    /** Decodes a frame into {@code target}, white and black, both opaque. */
     public void decodeFrame(int frameIndex, NativeImage target) {
         int pos = frameOffsets[frameIndex];
         int end = (frameIndex < frameCount - 1) ? frameOffsets[frameIndex + 1] : data.capacity();

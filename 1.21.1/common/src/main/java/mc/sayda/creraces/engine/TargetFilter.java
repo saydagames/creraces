@@ -16,16 +16,16 @@ import java.util.Set;
 import java.util.function.BiPredicate;
 
 /**
- * Decides which entities an area action (aoe, raycast, beam, tether, has_entities, on_hit, ...)
- * may pick, from a "targets" list of rules about how they relate to the caster. An entity is picked
- * when any allow rule matches and no deny ("!") rule does; a list with only deny rules allows
- * everything else.
+ * The "targets" of area actions and the like, a list of rules for who can be picked. One rule has
+ * to match and no rule with "!" may. With only "!" rules everything else is allowed.
  * <ul>
- * <li>all, self, allies (the caster included), enemies, players (the caster included), mobs</li>
- * <li>owned: pets, servants and other mobs whose owner is the caster</li>
+ * <li>all, self, allies and players (both include the caster), enemies, mobs</li>
+ * <li>source: the caster, or the clone or entity acting for them</li>
+ * <li>owned: pets, servants and other mobs of the caster</li>
+ * <li>bodies: the caster's bodies from split_body</li>
  * </ul>
- * Example: ["enemies", "!players"] picks hostile mobs only. What an entity is or has (its type, race,
- * effects, flags) is checked with a "condition" next to the targets instead.
+ * ["enemies", "!players"] for example picks all hostile mobs. Use a "condition" to check what the
+ * entity is.
  */
 @SuppressWarnings("null")
 public class TargetFilter {
@@ -61,8 +61,7 @@ public class TargetFilter {
                 (negated ? deny : allow).add(test);
             }
         }
-        // Only deny rules means "everyone else". Allow rules that all failed to parse allow nobody,
-        // so a typo never widens what an action hits.
+        // Only deny rules means everyone else. If all allow rules are invalid, allow nobody
         if (!hasAllowRule) {
             allow.add((victim, caster) -> true);
         }
@@ -83,7 +82,7 @@ public class TargetFilter {
         return false;
     }
 
-    /** The caster counts as their own ally. */
+    /** Includes the caster. */
     public static boolean isAlly(LivingEntity victim, Player caster) {
         return victim == caster || !RaceTeamManager.canHurt(victim, caster);
     }
@@ -93,6 +92,7 @@ public class TargetFilter {
         return switch (rule) {
             case "all" -> (victim, caster) -> true;
             case "self" -> (victim, caster) -> victim == caster;
+            case "source" -> (victim, caster) -> victim == CastSource.self(caster);
             case "allies" -> TargetFilter::isAlly;
             case "enemies" -> (victim, caster) -> !isAlly(victim, caster);
             case "players" -> (victim, caster) -> victim instanceof Player;
@@ -100,7 +100,7 @@ public class TargetFilter {
             case "owned" -> (victim, caster) -> victim != caster && CombatUtils.getRootOwner(victim) == caster;
             case "bodies" -> (victim, caster) -> victim instanceof BodyEntity body && body.isOwnedBy(caster);
             default -> {
-                CreRaces.LOGGER.error("Unknown target rule '{}' (all, self, allies, enemies, players, mobs, owned, bodies)", rule);
+                CreRaces.LOGGER.error("Unknown target rule '{}' (all, self, source, allies, enemies, players, mobs, owned, bodies)", rule);
                 yield null;
             }
         };

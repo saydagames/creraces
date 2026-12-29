@@ -28,11 +28,10 @@ import java.util.List;
 import java.util.function.Predicate;
 
 /**
- * Claims the territory island around the interacted block (or the caster) for the caster's race,
- * provided enough of the chunk lies in the race's creraces:territory_valid_biomes. Then runs the
- * branch matching the claim result: on_success, on_inside_own, on_enemy_territory, on_invalid_biome
- * or on_not_leader. A successful claim stores its anchor block (the interacted block lifted by
- * "anchor_y_offset") in the node states, "node_x_state" etc. (creraces:node_x by default).
+ * Claims the territory around the interacted block or the caster, if the biome is valid for the
+ * race, then runs the actions for the result. The claim's position is saved in the node states
+ * (creraces:node_x by default). "anchor_y_offset" moves it up from the interacted block, and
+ * defaults to -1.
  */
 public class ClaimTerritoryAction implements ActionRegistry.RaceAction {
 
@@ -82,21 +81,21 @@ public class ClaimTerritoryAction implements ActionRegistry.RaceAction {
             return false;
         }
 
-        // The race's own list, so the claim, in_habitable_biome and the map preview always agree.
+        // Same biomes as in_habitable_biome and the map
         List<String> biomes = race.claimValidBiomes();
         float threshold = race.claimBiomeThreshold();
         if (!biomes.isEmpty() && !isChunkBiomeValid(serverPlayer, interactPos, biomes, threshold)) {
             return ActionRegistry.runChain(onInvalidBiome, player, target, slot, interactPos);
         }
 
-        // Elect a leader first so the leader map is always populated.
+        // Every race with territory needs a leader
         FactionLeaderManager.electIfAbsent(serverPlayer);
         if (leaderOnly && !FactionLeaderManager.isLeader(player)) {
             ActionRegistry.runChain(onNotLeader, player, target, slot, interactPos);
             return false;
         }
 
-        // Centre the claim on the interacted block's chunk (e.g. a placed sapling), or the caster's for plain casts.
+        // The interacted block, such as a sapling, or the caster
         BlockPos origin = interactPos != null ? interactPos : player.blockPosition();
         int sampleY = origin.getY();
         Predicate<ChunkPos> biomeFilter = biomes.isEmpty()
@@ -104,25 +103,26 @@ public class ClaimTerritoryAction implements ActionRegistry.RaceAction {
                 : chunk -> BiomeChecker.matchesChunk(serverPlayer.level(), chunk, sampleY, biomes, threshold);
 
         TerritoryManager territories = TerritoryManager.get();
-        TerritoryManager.ClaimResult result = territories.claimIsland(raceId, new ChunkPos(origin),
+        TerritoryManager.ClaimResult result = territories.claimIsland(player.level(), raceId, new ChunkPos(origin),
                 player.getUUID(), biomeFilter);
         if ((result.type == TerritoryManager.ClaimResultType.SUCCESS
                 || result.type == TerritoryManager.ClaimResultType.INSIDE_OWN_TERRITORY)
                 && (!result.newClaims.isEmpty() || !result.preExistingClaims.isEmpty())) {
             BlockPos anchorPos = interactPos != null ? interactPos.offset(0, anchorYOffset, 0) : player.blockPosition();
-            territories.placeRootBlock(anchorPos, result.newClaims, result.preExistingClaims);
+            territories.placeRootBlock(player.level(), anchorPos, result.newClaims, result.preExistingClaims);
             recordNode(serverPlayer, anchorPos);
         }
         return switch (result.type) {
-            case SUCCESS              -> ActionRegistry.runChain(onSuccess, player, target, slot, interactPos);
-            case ENEMY_TERRITORY      -> ActionRegistry.runChain(onEnemyTerritory, player, target, slot, interactPos);
+            case SUCCESS -> ActionRegistry.runChain(onSuccess, player, target, slot, interactPos);
+            case ENEMY_TERRITORY -> ActionRegistry.runChain(onEnemyTerritory, player, target, slot, interactPos);
             case INSIDE_OWN_TERRITORY -> ActionRegistry.runChain(onInsideOwn, player, target, slot, interactPos);
-            case INVALID_BIOME        -> ActionRegistry.runChain(onInvalidBiome, player, target, slot, interactPos);
-            case INSUFFICIENT_COINS, ANCHOR_CHUNK, UNCLAIM_SUCCESS, OUT_OF_RANGE, NOT_LEADER, MAX_NODES_REACHED -> false;
+            case INVALID_BIOME -> ActionRegistry.runChain(onInvalidBiome, player, target, slot, interactPos);
+            case INSUFFICIENT_COINS, ANCHOR_CHUNK, UNCLAIM_SUCCESS, OUT_OF_RANGE, NOT_LEADER, MAX_NODES_REACHED,
+                    TERRITORY_DISABLED -> false;
         };
     }
 
-    /** Stores the claim's anchor in the node states, where data reads it back (quick escape, node removal). */
+    /** Saves the claim's position for JSON to use. */
     private void recordNode(ServerPlayer player, BlockPos anchor) {
         DataUtils.getVariables(player).ifPresent(vars -> {
             vars.setPersistentState(nodeXState, anchor.getX());
@@ -136,9 +136,8 @@ public class ClaimTerritoryAction implements ActionRegistry.RaceAction {
     }
 
     /**
-     * Whether the chunk being claimed meets the biome threshold. In the spirit realm (a state flag,
-     * not a dimension) the caster's own position means nothing, so the chunk of their stored
-     * overworld node position is checked instead.
+     * Whether enough of the chunk has a valid biome. In the spirit realm it checks the player's
+     * node instead of their position.
      */
     private boolean isChunkBiomeValid(ServerPlayer player, @Nullable BlockPos interactPos, List<String> biomes,
             float threshold) {
@@ -181,8 +180,13 @@ public class ClaimTerritoryAction implements ActionRegistry.RaceAction {
     }
 
     private static ResourceLocation stateKey(JsonObject json, String key, String defaultPath) {
-        return json.has(key)
-                ? ResourceLocation.tryParse(json.get(key).getAsString())
-                : CreRaces.id(defaultPath);
+        if (!json.has(key)) {
+            return CreRaces.id(defaultPath);
+        }
+        ResourceLocation id = ResourceLocation.tryParse(json.get(key).getAsString());
+        if (id == null) {
+            throw new IllegalArgumentException("malformed " + key + " '" + json.get(key).getAsString() + "'");
+        }
+        return id;
     }
 }

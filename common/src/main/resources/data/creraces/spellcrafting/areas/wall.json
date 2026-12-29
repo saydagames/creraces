@@ -1,0 +1,32 @@
+{
+    "name": "spellcraft.creraces.area.wall",
+    "preview": "wall",
+    "size": { "default": 2, "step": 1, "min": 1, "max": 12 },
+    "origin_height": 1.5,
+    "placement": ["relative", "aimed"],
+    "geometry": { "position": "$(origin)", "shape": "wall", "radius": "$(size)", "height": 3, "width": 1 },
+    "actions": [
+        {
+            "type": "creraces:aoe",
+            "position": "$(origin)",
+            "shape": "wall",
+            "radius": "$(size)",
+            "height": 3,
+            "width": 1,
+            "targets": ["all", "!self"],
+            "actions": "$(entity_functions)"
+        },
+        "$(block_functions)"
+    ],
+    "particles": {
+        "type": "creraces:spawn_particles",
+        "particle": "$(particle)",
+        "position": "$(origin)",
+        "shape": "square",
+        "axis": "facing",
+        "radius": "$(size)",
+        "height": 3,
+        "fill": true,
+        "spacing": 0.35
+    }
+}
