@@ -21,6 +21,9 @@ public class CreRacesConfigSpec {
     public static final Entities ENTITIES;
     public static final ModConfigSpec ENTITIES_SPEC;
 
+    public static final Worldgen WORLDGEN;
+    public static final ModConfigSpec WORLDGEN_SPEC;
+
     static {
         final Pair<Common, ModConfigSpec> commonPair = new ModConfigSpec.Builder().configure(Common::new);
         COMMON = commonPair.getLeft();
@@ -34,6 +37,11 @@ public class CreRacesConfigSpec {
                 .configure(Entities::new);
         ENTITIES = entitiesPair.getLeft();
         ENTITIES_SPEC = entitiesPair.getRight();
+
+        final Pair<Worldgen, ModConfigSpec> worldgenPair = new ModConfigSpec.Builder()
+                .configure(Worldgen::new);
+        WORLDGEN = worldgenPair.getLeft();
+        WORLDGEN_SPEC = worldgenPair.getRight();
     }
 
     public static class Common {
@@ -121,11 +129,8 @@ public class CreRacesConfigSpec {
         public final ModConfigSpec.ConfigValue<Double> default_max_rage;
         public final ModConfigSpec.ConfigValue<Double> default_max_grit;
 
-        public final ModConfigSpec.ConfigValue<Integer> fairy_realm_border_size;
-        public final ModConfigSpec.ConfigValue<Boolean> veilwood_forest_enabled;
         public final ModConfigSpec.ConfigValue<Boolean> fairy_source_pickup_enabled;
         public final ModConfigSpec.ConfigValue<Boolean> fairy_source_conversion_enabled;
-        public final ModConfigSpec.ConfigValue<Boolean> essence_vortex_worldgen_enabled;
         public final ModConfigSpec.ConfigValue<Boolean> essence_vortex_conversion_enabled;
         public final ModConfigSpec.ConfigValue<Boolean> keep_quest_items;
         public final ModConfigSpec.ConfigValue<Boolean> salvaging_enabled;
@@ -180,6 +185,11 @@ public class CreRacesConfigSpec {
         public final ModConfigSpec.ConfigValue<Integer> faith_blessing_dime_seconds;
         public final ModConfigSpec.ConfigValue<Integer> faith_blessing_dime_amplifier;
         public final ModConfigSpec.ConfigValue<Integer> faith_rank_inactive_days;
+        public final ModConfigSpec.ConfigValue<Double> faith_maiden_decay_reduction;
+        public final ModConfigSpec.ConfigValue<Double> faith_maiden_prayer_bonus;
+        public final ModConfigSpec.ConfigValue<Integer> faith_maiden_radius_bonus;
+        public final ModConfigSpec.ConfigValue<Integer> faith_maiden_conversions;
+        public final ModConfigSpec.ConfigValue<Integer> faith_player_maiden_days_per_level;
 
         public final ModConfigSpec.ConfigValue<String> action_default_pocket_dim;
         public final ModConfigSpec.ConfigValue<Double> pocket_dim_spacing;
@@ -498,13 +508,6 @@ public class CreRacesConfigSpec {
             builder.pop();
 
             builder.push("FairyRealm");
-            fairy_realm_border_size = builder
-                    .comment("World border diameter for the fairy_realm dimension. Default: 1000")
-                    .defineInRange("fairy_realm_border_size",
-                            CreRacesConfig.FAIRY_REALM_BORDER_SIZE.get(), 100, 60000000);
-            veilwood_forest_enabled = builder
-                    .comment("Enable Veilwood Forest overworld biome generation. Requires TerraBlender. Default: true")
-                    .define("veilwood_forest_enabled", CreRacesConfig.VEILWOOD_FOREST_ENABLED.get());
             fairy_source_pickup_enabled = builder
                     .comment("Allow picking up Fairy Source with a bucket. Default: false")
                     .define("fairy_source_pickup_enabled", CreRacesConfig.FAIRY_SOURCE_PICKUP_ENABLED.get());
@@ -514,9 +517,6 @@ public class CreRacesConfigSpec {
             builder.pop();
 
             builder.push("Essence");
-            essence_vortex_worldgen_enabled = builder
-                    .comment("Allow essence vortex structures to generate in the world. Default: true")
-                    .define("essence_vortex_worldgen_enabled", CreRacesConfig.ESSENCE_VORTEX_WORLDGEN_ENABLED.get());
             essence_vortex_conversion_enabled = builder
                     .comment("Allow converting an essence vortex by right-clicking it with a shard. Default: true")
                     .define("essence_vortex_conversion_enabled",
@@ -627,7 +627,7 @@ public class CreRacesConfigSpec {
                     .defineInRange("faith_age_multiplier", CreRacesConfig.FAITH_AGE_MULTIPLIER.get(), 0.0, 1000.0);
             faith_daily_decay = builder
                     .comment("Faith lost at each sunrise the player is online for (config:faith_daily_decay).",
-                            "Default: 1")
+                            "Default: 2")
                     .defineInRange("faith_daily_decay", CreRacesConfig.FAITH_DAILY_DECAY.get(), 0.0, 1000000.0);
             faith_death_loss = builder
                     .comment("Share of faith lost on death, 0 to 1 (config:faith_death_loss). Default: 0.1")
@@ -718,6 +718,28 @@ public class CreRacesConfigSpec {
                     .comment("Players not seen for this many days don't count toward the faith rank. Default: 14")
                     .defineInRange("faith_rank_inactive_days",
                             CreRacesConfig.FAITH_RANK_INACTIVE_DAYS.get(), 1, 100000);
+            faith_maiden_decay_reduction = builder
+                    .comment("Share of the daily decay saved when a shrine maiden worked that day or the day before",
+                            "(config:faith_maiden_decay_reduction). Default: 0.5")
+                    .defineInRange("faith_maiden_decay_reduction",
+                            CreRacesConfig.FAITH_MAIDEN_DECAY_REDUCTION.get(), 0.0, 1.0);
+            faith_maiden_prayer_bonus = builder
+                    .comment("Extra devotion per shrine maiden level for prayers on days she worked. Default: 0.05")
+                    .defineInRange("faith_maiden_prayer_bonus",
+                            CreRacesConfig.FAITH_MAIDEN_PRAYER_BONUS.get(), 0.0, 100.0);
+            faith_maiden_radius_bonus = builder
+                    .comment("Blocks per shrine maiden level added to faith_shrine_radius on days she worked.",
+                            "Default: 4")
+                    .defineInRange("faith_maiden_radius_bonus",
+                            CreRacesConfig.FAITH_MAIDEN_RADIUS_BONUS.get(), 0, 64);
+            faith_maiden_conversions = builder
+                    .comment("Villagers a shrine maiden tries to convert per level and day. Default: 1")
+                    .defineInRange("faith_maiden_conversions",
+                            CreRacesConfig.FAITH_MAIDEN_CONVERSIONS.get(), 0, 100);
+            faith_player_maiden_days_per_level = builder
+                    .comment("Days a player shrine maiden works for each level, up to level 5. Default: 5")
+                    .defineInRange("faith_player_maiden_days_per_level",
+                            CreRacesConfig.FAITH_PLAYER_MAIDEN_DAYS_PER_LEVEL.get(), 1, 1000);
             builder.pop();
 
             builder.push("Pockets");
@@ -1063,6 +1085,35 @@ public class CreRacesConfigSpec {
         }
     }
 
+    /** What generates in the world, in creraces-worldgen.toml. */
+    public static class Worldgen {
+
+        public final ModConfigSpec.ConfigValue<Integer> fairy_realm_border_size;
+        public final ModConfigSpec.ConfigValue<Boolean> veilwood_forest_enabled;
+        public final ModConfigSpec.ConfigValue<Boolean> essence_vortex_worldgen_enabled;
+
+        public Worldgen(ModConfigSpec.Builder builder) {
+            builder.push("FairyRealm");
+            fairy_realm_border_size = builder
+                    .comment("World border diameter for the fairy_realm dimension. Default: 1000")
+                    .defineInRange("fairy_realm_border_size",
+                            CreRacesConfig.FAIRY_REALM_BORDER_SIZE.get(), 100, 60000000);
+            builder.pop();
+
+            builder.push("Biomes");
+            veilwood_forest_enabled = builder
+                    .comment("Enable Veilwood Forest overworld biome generation. Requires TerraBlender. Default: true")
+                    .define("veilwood_forest_enabled", CreRacesConfig.VEILWOOD_FOREST_ENABLED.get());
+            builder.pop();
+
+            builder.push("Features");
+            essence_vortex_worldgen_enabled = builder
+                    .comment("Allow essence vortex structures to generate in the world. Default: true")
+                    .define("essence_vortex_worldgen_enabled", CreRacesConfig.ESSENCE_VORTEX_WORLDGEN_ENABLED.get());
+            builder.pop();
+        }
+    }
+
     public static void saveClientHudConfig() {
         CLIENT.hud_anchor_x.set(CreRacesConfig.HUD_ANCHOR_X.get());
         CLIENT.hud_anchor_y.set(CreRacesConfig.HUD_ANCHOR_Y.get());
@@ -1154,7 +1205,6 @@ public class CreRacesConfigSpec {
 
             CreRacesConfig.TEAM_REQUIRE_SAME_RACE = () -> COMMON.team_require_same_race.get();
 
-            CreRacesConfig.ESSENCE_VORTEX_WORLDGEN_ENABLED = () -> COMMON.essence_vortex_worldgen_enabled.get();
             CreRacesConfig.ESSENCE_VORTEX_CONVERSION_ENABLED = () -> COMMON.essence_vortex_conversion_enabled.get();
             CreRacesConfig.KEEP_QUEST_ITEMS = () -> COMMON.keep_quest_items.get();
             CreRacesConfig.SALVAGING_ENABLED = () -> COMMON.salvaging_enabled.get();
@@ -1209,6 +1259,12 @@ public class CreRacesConfigSpec {
             CreRacesConfig.FAITH_BLESSING_DIME_SECONDS = () -> COMMON.faith_blessing_dime_seconds.get();
             CreRacesConfig.FAITH_BLESSING_DIME_AMPLIFIER = () -> COMMON.faith_blessing_dime_amplifier.get();
             CreRacesConfig.FAITH_RANK_INACTIVE_DAYS = () -> COMMON.faith_rank_inactive_days.get();
+            CreRacesConfig.FAITH_MAIDEN_DECAY_REDUCTION = () -> COMMON.faith_maiden_decay_reduction.get();
+            CreRacesConfig.FAITH_MAIDEN_PRAYER_BONUS = () -> COMMON.faith_maiden_prayer_bonus.get();
+            CreRacesConfig.FAITH_MAIDEN_RADIUS_BONUS = () -> COMMON.faith_maiden_radius_bonus.get();
+            CreRacesConfig.FAITH_MAIDEN_CONVERSIONS = () -> COMMON.faith_maiden_conversions.get();
+            CreRacesConfig.FAITH_PLAYER_MAIDEN_DAYS_PER_LEVEL =
+                    () -> COMMON.faith_player_maiden_days_per_level.get();
             CreRacesConfig.COIN_DROP_ENABLED = () -> COMMON.coin_drop_enabled.get();
             CreRacesConfig.POSSESSION_ENABLED = () -> COMMON.possession_enabled.get();
             CreRacesConfig.POSSESS_PLAYERS = () -> COMMON.possess_players.get();
@@ -1220,8 +1276,6 @@ public class CreRacesConfigSpec {
             CreRacesConfig.BUILTIN_RACES_ENABLED = () -> COMMON.builtin_races_enabled.get();
             CreRacesConfig.DISABLED_RACES = () -> (List<String>) (List<?>) COMMON.disabled_races.get();
 
-            CreRacesConfig.FAIRY_REALM_BORDER_SIZE = () -> COMMON.fairy_realm_border_size.get();
-            CreRacesConfig.VEILWOOD_FOREST_ENABLED = () -> COMMON.veilwood_forest_enabled.get();
             CreRacesConfig.FAIRY_SOURCE_PICKUP_ENABLED = () -> COMMON.fairy_source_pickup_enabled.get();
             CreRacesConfig.FAIRY_SOURCE_CONVERSION_ENABLED = () -> COMMON.fairy_source_conversion_enabled.get();
 
@@ -1324,6 +1378,12 @@ public class CreRacesConfigSpec {
 
             CreRacesConfig.REMAINS_DECAY_TIME = () -> ENTITIES.remains_decay_time.get();
             CreRacesConfig.MAX_BODIES = () -> ENTITIES.max_bodies.get();
+        }
+
+        if (spec == WORLDGEN_SPEC) {
+            CreRacesConfig.FAIRY_REALM_BORDER_SIZE = () -> WORLDGEN.fairy_realm_border_size.get();
+            CreRacesConfig.VEILWOOD_FOREST_ENABLED = () -> WORLDGEN.veilwood_forest_enabled.get();
+            CreRacesConfig.ESSENCE_VORTEX_WORLDGEN_ENABLED = () -> WORLDGEN.essence_vortex_worldgen_enabled.get();
         }
     }
 }

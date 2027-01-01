@@ -11,13 +11,13 @@ import dev.architectury.registry.ReloadListenerRegistry;
 import mc.sayda.creraces.ability.AbilityManager;
 import mc.sayda.creraces.ability.HexRecipeManager;
 import mc.sayda.creraces.block.EssenceCauldronDispensing;
-import mc.sayda.creraces.block.QuestBoardBlock;
 import mc.sayda.creraces.block.RootBlock;
 import mc.sayda.creraces.block.ToriiGateInteractions;
 import mc.sayda.creraces.block.scaled.SlotLight;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.commands.CreracesCommand;
+import mc.sayda.creraces.compat.ftb.FtbTeams;
 import mc.sayda.creraces.compat.origins.OriginsBridge;
 import mc.sayda.creraces.compat.origins.OriginsItemPowers;
 import mc.sayda.creraces.effect.PaceCompensation;
@@ -72,6 +72,7 @@ import mc.sayda.creraces.worldgen.VortexBlacklist;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.ComposterBlock;
@@ -82,6 +83,7 @@ import org.slf4j.Logger;
 import java.util.Collections;
 import java.util.HashMap;
 import java.util.HashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
@@ -173,6 +175,9 @@ public class CreRaces {
             PaceCompensation.register();
             PossessionReach.register();
         }
+        if (Platform.isModLoaded("ftbteams")) {
+            FtbTeams.register();
+        }
         ModEntities.register();
         ModParticles.register();
 
@@ -196,7 +201,7 @@ public class CreRaces {
             // Not in ModEntities.register(): FLOATING_MOTE isn't registered yet during mod construction.
             ModEntities.registerSpawnPlacements();
 
-            registerReceptionistPoiStates();
+            registerJobSitePoiStates();
             registerCompostables();
             registerFlammables();
 
@@ -236,12 +241,12 @@ public class CreRaces {
     }
 
     /** TYPE_BY_STATE only has vanilla's states, ours are added here. */
-    private static void registerReceptionistPoiStates() {
-        var holder = BuiltInRegistries.POINT_OF_INTEREST_TYPE.wrapAsHolder(ModPoiTypes.GUILD_RECEPTIONIST.get());
+    private static void registerJobSitePoiStates() {
         var typeByState = PoiTypesAccessor.creraces$getTypeByState();
-        ModBlocks.QUEST_BOARD.get().getStateDefinition().getPossibleStates().stream()
-                .filter(QuestBoardBlock::isMaster)
-                .forEach(state -> typeByState.putIfAbsent(state, holder));
+        for (PoiType type : List.of(ModPoiTypes.GUILD_RECEPTIONIST.get(), ModPoiTypes.SHRINE_MAIDEN.get())) {
+            var holder = BuiltInRegistries.POINT_OF_INTEREST_TYPE.wrapAsHolder(type);
+            type.matchingStates().forEach(state -> typeByState.putIfAbsent(state, holder));
+        }
     }
 
     private static void registerCompostables() {
@@ -254,6 +259,9 @@ public class CreRaces {
         ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_ORANGE_ITEM.get(), 0.3f);
         ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_RED_ITEM.get(), 0.3f);
         ComposterBlock.COMPOSTABLES.put(ModItems.AUTUMN_SAPLING_YELLOW_ITEM.get(), 0.3f);
+        // Summer snowflakes, like vanilla's small flowers
+        ModItems.SUMMER_SNOWFLAKE_ITEMS.values()
+                .forEach(flower -> ComposterBlock.COMPOSTABLES.put(flower.get(), 0.65f));
     }
 
     private static void registerFlammables() {
@@ -280,5 +288,7 @@ public class CreRaces {
         fire.setFlammable(ModBlocks.STRIPPED_DRYAD_WOOD.get(), 5, 5);
         fire.setFlammable(ModBlocks.STRIPPED_VEIL_WILLOW_LOG.get(), 5, 5);
         fire.setFlammable(ModBlocks.STRIPPED_VEIL_WILLOW_WOOD.get(), 5, 5);
+        // Summer snowflakes, like vanilla's small flowers
+        ModBlocks.SUMMER_SNOWFLAKES.values().forEach(flower -> fire.setFlammable(flower.get(), 60, 100));
     }
 }

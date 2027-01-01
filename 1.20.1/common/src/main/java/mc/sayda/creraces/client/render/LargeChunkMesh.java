@@ -11,7 +11,6 @@ import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.registry.ModBlocks;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.color.block.BlockColors;
-import net.minecraft.client.renderer.ItemBlockRenderTypes;
 import net.minecraft.client.renderer.RenderType;
 import net.minecraft.client.renderer.block.model.BakedQuad;
 import net.minecraft.client.renderer.chunk.RenderChunkRegion;
@@ -20,7 +19,6 @@ import net.minecraft.client.resources.model.ModelResourceLocation;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.resources.ResourceLocation;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.BlockAndTintGetter;
 import net.minecraft.world.level.EmptyBlockGetter;
 import net.minecraft.world.level.Level;
@@ -32,12 +30,13 @@ import net.minecraft.world.phys.shapes.BooleanOp;
 import net.minecraft.world.phys.shapes.Shapes;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import javax.annotation.Nullable;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.stream.Stream;
 
 /**
  * Draws large blocks as part of the chunk mesh. Each of the eight placeholders gets its share of
@@ -48,9 +47,6 @@ public final class LargeChunkMesh {
     // Ints per vertex: position (3), colour, u, v, light, normal
     private static final int STRIDE = 8;
     private static final int COLOUR = 3;
-    // The order vanilla asks a model for its quads
-    private static final Direction[] SIDES_THEN_NONE = { Direction.DOWN, Direction.UP, Direction.NORTH,
-            Direction.SOUTH, Direction.WEST, Direction.EAST, null };
     private static final int[] NO_TINTS = new int[0];
     // Tint colours with the block they belong to. Written on the main thread, read by the chunk builder
     private static final Map<LargeBlockEntity, Tints> TINTS = new MapMaker().weakKeys().makeMap();
@@ -61,9 +57,9 @@ public final class LargeChunkMesh {
     private LargeChunkMesh() {
     }
 
-    /** One placeholder's share of the model. */
-    public record Part(List<BakedQuad> quads, @Nullable RenderType layer, boolean smooth) {
-        static final Part NOTHING = new Part(List.of(), null, false);
+    /** One placeholder's share of the model, by chunk layer. */
+    public record Part(Map<RenderType, List<BakedQuad>> quads, boolean smooth) {
+        static final Part NOTHING = new Part(Map.of(), false);
     }
 
     private record Tints(BlockState block, int[] colours) {
@@ -87,12 +83,8 @@ public final class LargeChunkMesh {
         int[] colours = NO_TINTS;
         if (level != null && block.getRenderShape() == RenderShape.MODEL) {
             BakedModel model = Minecraft.getInstance().getBlockRenderer().getBlockModel(block);
-            int highest = -1;
-            for (List<BakedQuad> quads : quadsOf(model, block, large.getBlockPos())) {
-                for (BakedQuad quad : quads) {
-                    highest = Math.max(highest, quad.getTintIndex());
-                }
-            }
+            int highest = quadsIn(ModelLayers.quadsByLayer(model, block, block.getSeed(large.getBlockPos())))
+                    .mapToInt(BakedQuad::getTintIndex).max().orElse(-1);
             colours = new int[highest + 1];
             BlockColors blockColors = Minecraft.getInstance().getBlockColors();
             BlockPos at = SlotView.virtualPos(level, SlotView.Kind.LARGE, large.getBlockPos(), 0, 0, 0);
@@ -128,46 +120,49 @@ public final class LargeChunkMesh {
         // Same choice as in ModelBlockRenderer.tesselateBlock
         boolean smooth = SlotShading.cornersShaded(SlotView.Kind.LARGE) && model.useAmbientOcclusion()
                 && view.getBlockState(corner).getLightEmission() == 0;
-        List<List<BakedQuad>> faces = quadsOf(model, block, corner);
-        int[] tints = tintsFor(large, block, faces);
+        Map<RenderType, List<List<BakedQuad>>> byLayer = ModelLayers.quadsByLayer(model, block, block.getSeed(corner));
+        int[] tints = tintsFor(large, block, byLayer);
         boolean unshaded = !SlotShading.facesShaded(SlotView.Kind.LARGE);
-        faces.replaceAll(quads -> tinted(quads, tints, unshaded));
         boolean[][] shown = new boolean[8][Direction.values().length];
         for (int part = 0; part < 8; part++) {
             for (Direction side : Direction.values()) {
                 shown[part][side.ordinal()] = shows(view, block, corner, part, side);
             }
         }
-        List<List<BakedQuad>> pieces = SlotShading.largeChunkPieces(faces, shown, smooth, model, view, corner);
-        RenderType layer = ItemBlockRenderTypes.getChunkRenderType(block);
+        List<Map<RenderType, List<BakedQuad>>> shares = new ArrayList<>(8);
         for (int part = 0; part < 8; part++) {
-            parts[part] = new Part(pieces.get(part), layer, smooth);
+            shares.add(new HashMap<>());
+        }
+        byLayer.forEach((layer, faces) -> {
+            List<List<BakedQuad>> coloured = faces.stream().map(quads -> tinted(quads, tints, unshaded)).toList();
+            List<List<BakedQuad>> pieces = SlotShading.largeChunkPieces(coloured, shown, smooth, model, view, corner);
+            for (int part = 0; part < 8; part++) {
+                if (!pieces.get(part).isEmpty()) {
+                    shares.get(part).put(layer, pieces.get(part));
+                }
+            }
+        });
+        for (int part = 0; part < 8; part++) {
+            parts[part] = new Part(Map.copyOf(shares.get(part)), smooth);
         }
         return parts;
     }
 
-    /** By side, then the ones that are never culled. */
-    private static List<List<BakedQuad>> quadsOf(BakedModel model, BlockState block, BlockPos corner) {
-        List<List<BakedQuad>> faces = new ArrayList<>(SIDES_THEN_NONE.length);
-        RandomSource random = RandomSource.create();
-        for (Direction side : SIDES_THEN_NONE) {
-            // Same seed for each side, or weighted models would mix variants
-            random.setSeed(block.getSeed(corner));
-            faces.add(model.getQuads(block, side, random));
-        }
-        return faces;
+    private static Stream<BakedQuad> quadsIn(Map<RenderType, List<List<BakedQuad>>> byLayer) {
+        return byLayer.values().stream().flatMap(List::stream).flatMap(List::stream);
     }
 
     /**
      * If a chunk is built before the colours are known, the block is drawn untinted once and the
      * chunk is built again.
      */
-    private static int[] tintsFor(LargeBlockEntity large, BlockState block, List<List<BakedQuad>> faces) {
+    private static int[] tintsFor(LargeBlockEntity large, BlockState block,
+            Map<RenderType, List<List<BakedQuad>>> byLayer) {
         Tints tints = TINTS.get(large);
         if (tints != null && tints.block() == block) {
             return tints.colours();
         }
-        if (faces.stream().flatMap(List::stream).anyMatch(BakedQuad::isTinted)) {
+        if (quadsIn(byLayer).anyMatch(BakedQuad::isTinted)) {
             Minecraft.getInstance().execute(() -> {
                 Level level = large.getLevel();
                 if (level != null && !large.isRemoved()) {

@@ -108,6 +108,7 @@ import net.minecraft.util.ARGB;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.entity.vehicle.boat.AbstractBoat;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.block.state.BlockState;
 
@@ -351,6 +352,15 @@ public class CreRacesClient {
                 return WATER_BLUE;
             }
         }, ModBlocks.ESSENCE_CAULDRON);
+
+        // Summer snowflake petals. Pink keeps the artist's own colours, see its blockstate
+        for (DyeColor dye : DyeColor.values()) {
+            if (dye == DyeColor.PINK) {
+                continue;
+            }
+            ColorHandlerRegistry.registerBlockColors(BlockTintSources.constant(dye.getTextureDiffuseColor()),
+                    ModBlocks.SUMMER_SNOWFLAKES.get(dye));
+        }
 
         // Clusters and vortexes share their textures
         for (EssenceType type : EssenceType.values()) {

@@ -9,6 +9,7 @@ import mc.sayda.creraces.block.entity.ResearchTableBlockEntity;
 import mc.sayda.creraces.block.scaled.ScaledMining;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.config.CreRacesConfig;
+import mc.sayda.creraces.team.RaceTeamManager;
 import mc.sayda.creraces.util.IPersistentDataAccessor;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.Tag;
@@ -25,6 +26,7 @@ import org.slf4j.Logger;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.UUID;
 import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Function;
@@ -68,6 +70,7 @@ public class BoundaryHandler {
         receive(NetworkManager.Side.C2S, MiniRemovePacket.ID, MiniRemovePacket::new, MiniRemovePacket::handle);
         receive(NetworkManager.Side.C2S, MiniUsePacket.ID, MiniUsePacket::new, MiniUsePacket::handle);
         receive(NetworkManager.Side.C2S, UpdateGStatePacket.ID, UpdateGStatePacket::new, UpdateGStatePacket::handle);
+        receive(NetworkManager.Side.C2S, FollowAnswerPacket.ID, FollowAnswerPacket::new, FollowAnswerPacket::handle);
         receive(NetworkManager.Side.C2S, DoubleJumpPacket.ID, DoubleJumpPacket::new, DoubleJumpPacket::handle);
         receive(NetworkManager.Side.C2S, KeyPressPacket.ID, KeyPressPacket::new, KeyPressPacket::handle);
         receive(NetworkManager.Side.C2S, ClaimChunkPacket.ID, ClaimChunkPacket::new, ClaimChunkPacket::handle);
@@ -145,6 +148,7 @@ public class BoundaryHandler {
         receive(NetworkManager.Side.S2C, ShopOffersPacket.ID, ShopOffersPacket::new, ShopOffersPacket::handle);
         receive(NetworkManager.Side.S2C, WaypointOfferPacket.ID, WaypointOfferPacket::new, WaypointOfferPacket::handle);
         receive(NetworkManager.Side.S2C, GateBuiltPacket.ID, GateBuiltPacket::new, GateBuiltPacket::handle);
+        receive(NetworkManager.Side.S2C, FollowOfferPacket.ID, FollowOfferPacket::new, FollowOfferPacket::handle);
         receive(NetworkManager.Side.S2C, SyncPossessionPacket.ID, SyncPossessionPacket::new,
                 SyncPossessionPacket::handle);
         receive(NetworkManager.Side.S2C, PossessionInputPacket.ID, PossessionInputPacket::new,
@@ -215,6 +219,10 @@ public class BoundaryHandler {
 
     public static void sendGStateUpdate(int gState, int preference) {
         sendToServer(UpdateGStatePacket.ID, new UpdateGStatePacket(gState, preference)::encode);
+    }
+
+    public static void sendFollowAnswer(UUID owner, boolean accepted) {
+        sendToServer(FollowAnswerPacket.ID, new FollowAnswerPacket(owner, accepted)::encode);
     }
 
     public static void sendDoubleJump() {
@@ -315,6 +323,10 @@ public class BoundaryHandler {
         send(player, GateBuiltPacket.ID, pkt::encode);
     }
 
+    public static void sendFollowOffer(ServerPlayer player, FollowOfferPacket pkt) {
+        send(player, FollowOfferPacket.ID, pkt::encode);
+    }
+
     public static void sendOpenSelection(ServerPlayer player) {
         send(player, OpenSelectionScreenPacket.ID, NO_PAYLOAD);
     }
@@ -341,6 +353,10 @@ public class BoundaryHandler {
     }
 
     public static void sendOpenTeamGUI(ServerPlayer player) {
+        if (RaceTeamManager.FTB_TEAMS) {
+            player.displayClientMessage(Component.translatable("msg.creraces.teams_by_ftb"), true);
+            return;
+        }
         send(player, OpenTeamScreenPacket.ID, NO_PAYLOAD);
     }
 

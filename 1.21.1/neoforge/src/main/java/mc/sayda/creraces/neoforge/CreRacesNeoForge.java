@@ -89,6 +89,8 @@ public class CreRacesNeoForge {
                 "creraces/creraces-client.toml");
         container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
+        container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.WORLDGEN_SPEC,
+                "creraces/creraces-worldgen.toml");
 
         registerFluidTypes(modBus);
 

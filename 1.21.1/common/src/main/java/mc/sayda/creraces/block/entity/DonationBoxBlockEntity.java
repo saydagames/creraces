@@ -7,15 +7,20 @@ import mc.sayda.creraces.faith.Believers;
 import mc.sayda.creraces.faith.Blessings;
 import mc.sayda.creraces.faith.Faith;
 import mc.sayda.creraces.faith.FaithLedger;
+import mc.sayda.creraces.faith.Followers;
 import mc.sayda.creraces.faith.LivingConditions;
+import mc.sayda.creraces.item.OmamoriItem;
 import mc.sayda.creraces.item.currency.CoinItem;
 import mc.sayda.creraces.race.RaceFaith;
 import mc.sayda.creraces.registry.ModBlocks;
 import mc.sayda.creraces.registry.ModItems;
+import mc.sayda.creraces.registry.ModPoiTypes;
 import mc.sayda.creraces.registry.ModSounds;
+import mc.sayda.creraces.registry.ModVillagerProfessions;
 import net.minecraft.ChatFormatting;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.nbt.CompoundTag;
@@ -29,11 +34,18 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityEvent;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.Brain;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.ai.memory.MemoryStatus;
 import net.minecraft.world.entity.ai.memory.WalkTarget;
+import net.minecraft.world.entity.ai.village.poi.PoiManager;
+import net.minecraft.world.entity.ai.village.poi.PoiType;
+import net.minecraft.world.entity.npc.Villager;
+import net.minecraft.world.entity.npc.VillagerProfession;
 import net.minecraft.world.entity.schedule.Activity;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -58,7 +70,10 @@ import java.util.UUID;
 
 /**
  * The shrine side of a donation box. Once a day nearby believers walk over to pray, which gives the
- * owner faith and leaves a coin. Other players can donate for a blessing.
+ * owner faith and leaves a coin. Other players can donate for a blessing. <p>
+ * The box hires a believing villager as its shrine maiden, or a follower takes the job. On days she
+ * works at the box she converts villagers, prayers give more, believers come from further away, and
+ * the owner's faith decays less (race:maiden_worked).
  */
 @SuppressWarnings("null")
 public class DonationBoxBlockEntity extends BlockEntity {
@@ -75,6 +90,13 @@ public class DonationBoxBlockEntity extends BlockEntity {
     private static final long PRAYER_END = 11000;
     /** How long believers glow after a sneak-click. */
     private static final int REVEAL_TICKS = 3 * 20;
+    /** Shrine maidens work until the meeting starts, like vanilla villagers. */
+    private static final long WORK_END = 9000;
+    /** How close the maiden has to be to count as working. */
+    private static final double DUTY_DISTANCE = 6;
+    private static final int CONVERSION_TICKS = 60 * 20;
+    /** Like villagers. */
+    private static final int MAX_MAIDEN_LEVEL = 5;
 
     @Nullable
     private UUID owner;
@@ -87,9 +109,19 @@ public class DonationBoxBlockEntity extends BlockEntity {
     private final Map<UUID, Integer> donationsToday = new HashMap<>();
     private final Set<UUID> visitorsToday = new HashSet<>();
 
+    // The shrine maiden, a villager or a following player
+    @Nullable
+    private UUID maiden;
+    private boolean maidenIsPlayer;
+    private String maidenName = "";
+    private int maidenLevel = 1;
+    private long maidenWorkedDay = -1;
+    private int conversionsToday;
+
     // Not saved, walks start over after a reload
     private final Map<UUID, Pilgrim> pilgrims = new HashMap<>();
     private final Map<UUID, Long> resting = new HashMap<>();
+    private long nextConversion;
 
     private record Pilgrim(Mob mob, double conditions, long startedAt) {
     }
@@ -105,6 +137,12 @@ public class DonationBoxBlockEntity extends BlockEntity {
 
     public int storedValue() {
         return storedValue;
+    }
+
+    /** A villager's or a player's UUID, null if the box has no shrine maiden. */
+    @Nullable
+    public UUID maiden() {
+        return maiden;
     }
 
     public static void serverTick(Level level, BlockPos pos, BlockState state, DonationBoxBlockEntity box) {
@@ -126,6 +164,7 @@ public class DonationBoxBlockEntity extends BlockEntity {
         startDay(today);
         walkPilgrims(level, today);
         if (callMore) {
+            tendShrine(level, today, timeOfDay);
             callBelievers(level, today);
         }
     }
@@ -147,6 +186,7 @@ public class DonationBoxBlockEntity extends BlockEntity {
             donationsToday.clear();
             visitorsToday.clear();
             resting.clear();
+            conversionsToday = 0;
             setChanged();
         }
     }
@@ -164,10 +204,10 @@ public class DonationBoxBlockEntity extends BlockEntity {
         long now = level.getGameTime();
         resting.values().removeIf(until -> until <= now);
 
-        List<Mob> believers = level.getEntitiesOfClass(Mob.class,
-                new AABB(worldPosition).inflate(CreRacesConfig.FAITH_SHRINE_RADIUS.get()),
+        List<Mob> believers = level.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(callingRadius(today)),
                 mob -> isOwnBeliever(mob) && !Believers.hasPrayedOn(mob, today) && !pilgrims.containsKey(mob.getUUID())
-                        && !resting.containsKey(mob.getUUID()) && !mob.isSleeping() && !isBusy(mob));
+                        && !resting.containsKey(mob.getUUID()) && !mob.isSleeping() && !isBusy(mob)
+                        && !isShrineMaidenAtWork(mob));
         Vec3 center = Vec3.atCenterOf(worldPosition);
         // Believers who turned against the owner give up here
         believers.removeIf(Believers::renounceIfSoured);
@@ -198,6 +238,224 @@ public class DonationBoxBlockEntity extends BlockEntity {
             } else {
                 walkOver(mob);
             }
+        }
+    }
+
+    /** Further on days a maiden worked here. */
+    private double callingRadius(long today) {
+        int radius = CreRacesConfig.FAITH_SHRINE_RADIUS.get();
+        return maidenWorkedDay == today
+                ? radius + CreRacesConfig.FAITH_MAIDEN_RADIUS_BONUS.get() * maidenLevel : radius;
+    }
+
+    /** Hires a shrine maiden when there is none, and lets her work. Once a second in the prayer hours. */
+    public void tendShrine(ServerLevel level, long today, long timeOfDay) {
+        if (!keepMaiden(level)) {
+            hireMaiden(level);
+        }
+        Entity worker = timeOfDay < WORK_END ? maidenAtWork(level) : null;
+        if (worker == null) {
+            return;
+        }
+        if (worker instanceof Villager villager) {
+            maidenLevel = villager.getVillagerData().getLevel();
+        }
+        if (maidenWorkedDay != today) {
+            FaithLedger ledger = FaithLedger.get(level.getServer());
+            if (maidenIsPlayer) {
+                maidenLevel = playerMaidenLevel(ledger.countWorkDay(maiden, today));
+            }
+            maidenWorkedDay = today;
+            ledger.recordMaidenWork(owner, today);
+            setChanged();
+        }
+        long now = level.getGameTime();
+        if (now >= nextConversion && conversionsToday < maidenLevel * CreRacesConfig.FAITH_MAIDEN_CONVERSIONS.get()) {
+            nextConversion = now + CONVERSION_TICKS;
+            if (preach(level, today)) {
+                conversionsToday++;
+                setChanged();
+            }
+        }
+    }
+
+    /** Lets a maiden go who left, stopped believing or died. Returns whether the box still has one. */
+    private boolean keepMaiden(ServerLevel level) {
+        if (maiden == null) {
+            return false;
+        }
+        if (maidenIsPlayer) {
+            // Leaving the job or the owner clears this
+            if (jobSite().equals(FaithLedger.get(level.getServer()).maidenBox(maiden))) {
+                return true;
+            }
+        } else if (level.getEntity(maiden) instanceof Villager villager) {
+            if (holdsJobHere(villager) && !Believers.renounceIfSoured(villager) && isOwnBeliever(villager)) {
+                return true;
+            }
+            if (holdsJobHere(villager)) {
+                villager.getBrain().eraseMemory(MemoryModuleType.JOB_SITE);
+            }
+            releaseJobSite(level);
+        } else if (jobSiteTaken(level.getPoiManager())) {
+            // Out of reach, but still has the job. Dying would have freed it
+            return true;
+        }
+        clearMaiden();
+        return false;
+    }
+
+    /** Gives the job to the nearest believer without one, maidens who lost their box first. */
+    private void hireMaiden(ServerLevel level) {
+        Vec3 center = Vec3.atCenterOf(worldPosition);
+        level.getEntitiesOfClass(Villager.class,
+                        new AABB(worldPosition).inflate(CreRacesConfig.FAITH_SHRINE_RADIUS.get()),
+                        villager -> isOwnBeliever(villager) && canBeHired(villager))
+                .stream()
+                .min(Comparator.comparing((Villager villager) -> !isShrineMaiden(villager))
+                        .thenComparingDouble(villager -> villager.distanceToSqr(center)))
+                .ifPresent(villager -> hire(level, villager));
+    }
+
+    private void hire(ServerLevel level, Villager villager) {
+        // Fails for boxes placed before they were job sites
+        if (level.getPoiManager().take(this::isShrineJobSite, (type, pos) -> pos.equals(worldPosition),
+                worldPosition, 1).isEmpty()) {
+            return;
+        }
+        villager.getBrain().setMemory(MemoryModuleType.JOB_SITE, jobSite());
+        if (!isShrineMaiden(villager)) {
+            villager.setVillagerData(villager.getVillagerData()
+                    .setProfession(ModVillagerProfessions.SHRINE_MAIDEN.get()));
+            villager.refreshBrain(level);
+        }
+        level.broadcastEntityEvent(villager, EntityEvent.VILLAGER_HAPPY);
+        maiden = villager.getUUID();
+        maidenIsPlayer = false;
+        maidenName = "";
+        maidenLevel = villager.getVillagerData().getLevel();
+        setChanged();
+        ServerPlayer ownerPlayer = activeOwner(level.getServer());
+        if (ownerPlayer != null) {
+            ownerPlayer.displayClientMessage(Component.translatable("msg.creraces.donation_box.maiden_hired",
+                    worldPosition.getX(), worldPosition.getY(), worldPosition.getZ())
+                    .withStyle(ChatFormatting.GOLD), false);
+        }
+    }
+
+    /** Jobless, or a Shrine Maiden who lost her box. Not one already on her way to another job. */
+    private static boolean canBeHired(Villager villager) {
+        Brain<Villager> brain = villager.getBrain();
+        if (brain.hasMemoryValue(MemoryModuleType.JOB_SITE)
+                || brain.hasMemoryValue(MemoryModuleType.POTENTIAL_JOB_SITE)) {
+            return false;
+        }
+        return villager.getVillagerData().getProfession() == VillagerProfession.NONE || isShrineMaiden(villager);
+    }
+
+    private static boolean isShrineMaiden(Villager villager) {
+        return villager.getVillagerData().getProfession() == ModVillagerProfessions.SHRINE_MAIDEN.get();
+    }
+
+    /** Maidens with a box stay there instead of praying. */
+    private static boolean isShrineMaidenAtWork(Mob mob) {
+        return mob instanceof Villager villager && isShrineMaiden(villager)
+                && villager.getBrain().hasMemoryValue(MemoryModuleType.JOB_SITE);
+    }
+
+    private boolean holdsJobHere(Villager villager) {
+        return isShrineMaiden(villager)
+                && villager.getBrain().getMemory(MemoryModuleType.JOB_SITE).map(jobSite()::equals).orElse(false);
+    }
+
+    /** The maiden, if she is at the box and able to work. */
+    @Nullable
+    private Entity maidenAtWork(ServerLevel level) {
+        double reach = DUTY_DISTANCE * DUTY_DISTANCE;
+        Vec3 center = Vec3.atCenterOf(worldPosition);
+        if (maidenIsPlayer) {
+            ServerPlayer player = level.getServer().getPlayerList().getPlayer(maiden);
+            return player != null && player.level() == level && player.isAlive() && !player.isSpectator()
+                    && player.distanceToSqr(center) <= reach ? player : null;
+        }
+        return level.getEntity(maiden) instanceof Villager villager && !villager.isSleeping() && !isBusy(villager)
+                && villager.distanceToSqr(center) <= reach ? villager : null;
+    }
+
+    /** The maiden asks a non-believer nearby to believe. Returns false if there was no one to ask. */
+    private boolean preach(ServerLevel level, long today) {
+        UUID believedIn = owner;
+        List<Mob> listeners = level.getEntitiesOfClass(Mob.class, new AABB(worldPosition).inflate(callingRadius(today)),
+                mob -> Believers.isEligible(mob) && Believers.ownerOf(mob) == null
+                        && !Believers.dislikes(mob, believedIn));
+        if (listeners.isEmpty()) {
+            return false;
+        }
+        Mob listener = listeners.get(level.random.nextInt(listeners.size()));
+        if (level.random.nextDouble() < OmamoriItem.conversionChance(believedIn, listener)) {
+            Believers.convert(listener, believedIn);
+        }
+        return true;
+    }
+
+    /** A follower takes the job or leaves it. A villager who has it keeps it. */
+    private void toggleMaidenJob(ServerPlayer player) {
+        if (!(level instanceof ServerLevel serverLevel)) {
+            return;
+        }
+        FaithLedger ledger = FaithLedger.get(player.server);
+        keepMaiden(serverLevel);
+        if (player.getUUID().equals(maiden)) {
+            ledger.setMaidenBox(maiden, null);
+            clearMaiden();
+            player.displayClientMessage(Component.translatable("msg.creraces.donation_box.maiden_left", ownerName),
+                    true);
+            return;
+        }
+        if (maiden != null) {
+            player.displayClientMessage(Component.translatable("msg.creraces.donation_box.maiden_taken"), true);
+            return;
+        }
+        // Their old box lets them go on its next check
+        ledger.setMaidenBox(player.getUUID(), jobSite());
+        maiden = player.getUUID();
+        maidenIsPlayer = true;
+        maidenName = player.getGameProfile().getName();
+        maidenLevel = playerMaidenLevel(ledger.daysWorked(maiden));
+        setChanged();
+        player.displayClientMessage(Component.translatable("msg.creraces.donation_box.maiden_joined", ownerName)
+                .withStyle(ChatFormatting.GOLD), true);
+    }
+
+    /** Player maidens level up by working, from level 1. */
+    public static int playerMaidenLevel(int daysWorked) {
+        return Math.min(MAX_MAIDEN_LEVEL, 1 + daysWorked / CreRacesConfig.FAITH_PLAYER_MAIDEN_DAYS_PER_LEVEL.get());
+    }
+
+    private void clearMaiden() {
+        maiden = null;
+        maidenIsPlayer = false;
+        maidenName = "";
+        setChanged();
+    }
+
+    private GlobalPos jobSite() {
+        return GlobalPos.of(level.dimension(), worldPosition);
+    }
+
+    private boolean isShrineJobSite(Holder<PoiType> type) {
+        return type.is(ModPoiTypes.SHRINE_MAIDEN.getId());
+    }
+
+    private boolean jobSiteTaken(PoiManager pois) {
+        return pois.getInRange(this::isShrineJobSite, worldPosition, 1, PoiManager.Occupancy.IS_OCCUPIED)
+                .anyMatch(record -> record.getPos().equals(worldPosition));
+    }
+
+    /** Only while taken, vanilla throws for job sites that were never added. */
+    private void releaseJobSite(ServerLevel level) {
+        if (jobSiteTaken(level.getPoiManager())) {
+            level.getPoiManager().release(worldPosition);
         }
     }
 
@@ -248,7 +506,9 @@ public class DonationBoxBlockEntity extends BlockEntity {
         startDay(today);
         Believers.markPrayed(mob, today);
         prayersToday++;
-        Faith.kanakoGatherFaith(ownerPlayer, conditions * Believers.devotion(mob, owner));
+        double maidenBonus = maidenWorkedDay == today
+                ? 1 + CreRacesConfig.FAITH_MAIDEN_PRAYER_BONUS.get() * maidenLevel : 1;
+        Faith.kanakoGatherFaith(ownerPlayer, conditions * Believers.devotion(mob, owner) * maidenBonus);
         boolean dime = serverLevel.random.nextDouble() < CreRacesConfig.FAITH_PRAYER_DIME_CHANCE.get();
         storedValue += coinValue(dime ? ModItems.DIME.get() : ModItems.PENNY.get());
         setChanged();
@@ -303,11 +563,18 @@ public class DonationBoxBlockEntity extends BlockEntity {
                 .withStyle(ChatFormatting.GOLD), true);
     }
 
-    /** The owner empties the box, others donate or pray. A sneak-click shows the believers. */
+    /**
+     * The owner empties the box, others donate or pray. A sneak-click shows the believers, or for
+     * followers takes or leaves the shrine maiden's job.
+     */
     public void use(ServerPlayer player, ItemStack held) {
         startDay(Faith.today(player.server));
         if (owner != null && player.isShiftKeyDown()) {
-            revealBelievers(player);
+            if (!owner.equals(player.getUUID()) && Followers.follows(player, owner)) {
+                toggleMaidenJob(player);
+            } else {
+                revealBelievers(player);
+            }
         } else if (owner == null) {
             if (RaceFaith.of(player) != null) {
                 claim(player);
@@ -327,17 +594,19 @@ public class DonationBoxBlockEntity extends BlockEntity {
         }
     }
 
-    /** Makes the owner's believers glow, as far as the spacing between boxes. */
+    /** Makes the owner's believers and followers glow, as far as the spacing between boxes. */
     private void revealBelievers(ServerPlayer player) {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
         UUID believedIn = owner;
-        List<Mob> believers = serverLevel.getEntitiesOfClass(Mob.class,
-                new AABB(worldPosition).inflate(CreRacesConfig.FAITH_SHRINE_SPACING.get()),
-                mob -> believedIn.equals(Believers.ownerOf(mob)));
-        for (Mob mob : believers) {
-            mob.addEffect(new MobEffectInstance(MobEffects.GLOWING, REVEAL_TICKS, 0, false, false));
+        AABB area = new AABB(worldPosition).inflate(CreRacesConfig.FAITH_SHRINE_SPACING.get());
+        List<LivingEntity> believers = new ArrayList<>(serverLevel.getEntitiesOfClass(Mob.class, area,
+                mob -> believedIn.equals(Believers.ownerOf(mob))));
+        believers.addAll(serverLevel.getPlayers(follower -> area.contains(follower.position())
+                && Followers.follows(follower, believedIn)));
+        for (LivingEntity believer : believers) {
+            believer.addEffect(new MobEffectInstance(MobEffects.GLOWING, REVEAL_TICKS, 0, false, false));
         }
         player.displayClientMessage(Component.translatable("msg.creraces.donation_box.revealed", believers.size()),
                 true);
@@ -416,7 +685,7 @@ public class DonationBoxBlockEntity extends BlockEntity {
         }
         long today = Faith.today(player.server);
         List<Mob> believers = serverLevel.getEntitiesOfClass(Mob.class,
-                new AABB(worldPosition).inflate(CreRacesConfig.FAITH_SHRINE_RADIUS.get()), this::isOwnBeliever);
+                new AABB(worldPosition).inflate(callingRadius(today)), this::isOwnBeliever);
         int prayed = 0;
         double conditions = 0;
         for (Mob mob : believers) {
@@ -431,6 +700,13 @@ public class DonationBoxBlockEntity extends BlockEntity {
             player.sendSystemMessage(Component.translatable("msg.creraces.donation_box.status_conditions",
                     Math.round(conditions / believers.size() * 100)).withStyle(ChatFormatting.YELLOW));
         }
+        int followers = FaithLedger.get(player.server).followers(owner);
+        if (followers > 0) {
+            player.sendSystemMessage(Component.translatable("msg.creraces.donation_box.status_followers", followers)
+                    .withStyle(ChatFormatting.YELLOW));
+        }
+        keepMaiden(serverLevel);
+        player.sendSystemMessage(maidenStatus(serverLevel, today).copy().withStyle(ChatFormatting.YELLOW));
 
         RaceFaith raceFaith = RaceFaith.of(player);
         if (raceFaith == null) {
@@ -447,12 +723,34 @@ public class DonationBoxBlockEntity extends BlockEntity {
                 .withStyle(ChatFormatting.YELLOW));
     }
 
+    private Component maidenStatus(ServerLevel level, long today) {
+        if (maiden == null) {
+            return Component.translatable("msg.creraces.donation_box.status_no_maiden");
+        }
+        Component name;
+        if (maidenIsPlayer) {
+            name = Component.literal(maidenName);
+        } else if (level.getEntity(maiden) instanceof Villager villager && villager.hasCustomName()) {
+            name = villager.getCustomName();
+        } else {
+            name = Component.translatable("msg.creraces.donation_box.maiden_villager");
+        }
+        return Component.translatable(maidenWorkedDay == today
+                ? "msg.creraces.donation_box.status_maiden_worked" : "msg.creraces.donation_box.status_maiden",
+                name, maidenLevel);
+    }
+
     public void onBroken() {
         if (!(level instanceof ServerLevel serverLevel)) {
             return;
         }
+        FaithLedger ledger = FaithLedger.get(serverLevel.getServer());
         if (owner != null) {
-            FaithLedger.get(serverLevel.getServer()).removeBox(owner, GlobalPos.of(level.dimension(), worldPosition));
+            ledger.removeBox(owner, jobSite());
+        }
+        // Villagers notice on their own that the job site is gone
+        if (maiden != null && maidenIsPlayer && jobSite().equals(ledger.maidenBox(maiden))) {
+            ledger.setMaidenBox(maiden, null);
         }
         for (ItemStack coins : coinsFor(storedValue)) {
             Block.popResource(level, worldPosition, coins);
@@ -496,6 +794,14 @@ public class DonationBoxBlockEntity extends BlockEntity {
         ListTag visitors = new ListTag();
         visitorsToday.forEach(visitor -> visitors.add(NbtUtils.createUUID(visitor)));
         tag.put("VisitorsToday", visitors);
+        if (maiden != null) {
+            tag.putUUID("Maiden", maiden);
+            tag.putBoolean("MaidenIsPlayer", maidenIsPlayer);
+            tag.putString("MaidenName", maidenName);
+        }
+        tag.putInt("MaidenLevel", maidenLevel);
+        tag.putLong("MaidenWorkedDay", maidenWorkedDay);
+        tag.putInt("ConversionsToday", conversionsToday);
     }
 
     @Override
@@ -515,5 +821,11 @@ public class DonationBoxBlockEntity extends BlockEntity {
         for (Tag visitor : tag.getList("VisitorsToday", Tag.TAG_INT_ARRAY)) {
             visitorsToday.add(NbtUtils.loadUUID(visitor));
         }
+        maiden = tag.hasUUID("Maiden") ? tag.getUUID("Maiden") : null;
+        maidenIsPlayer = tag.getBoolean("MaidenIsPlayer");
+        maidenName = tag.getString("MaidenName");
+        maidenLevel = Math.max(1, tag.getInt("MaidenLevel"));
+        maidenWorkedDay = tag.contains("MaidenWorkedDay") ? tag.getLong("MaidenWorkedDay") : -1;
+        conversionsToday = tag.getInt("ConversionsToday");
     }
 }

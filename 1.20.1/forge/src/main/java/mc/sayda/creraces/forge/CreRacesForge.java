@@ -101,6 +101,8 @@ public class CreRacesForge {
                 "creraces/creraces-client.toml");
         ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
+        ModLoadingContext.get().registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.WORLDGEN_SPEC,
+                "creraces/creraces-worldgen.toml");
 
         EventBuses.registerModEventBus(CreRaces.MODID, modBus);
         PlatformServices.fakePlayer = FakePlayerFactory::get;

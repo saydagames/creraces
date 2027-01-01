@@ -1,5 +1,21 @@
 {
   "values": [
-    "creraces:veil_bloom"
+    "creraces:veil_bloom",
+    "creraces:summer_snowflake_white",
+    "creraces:summer_snowflake_orange",
+    "creraces:summer_snowflake_magenta",
+    "creraces:summer_snowflake_light_blue",
+    "creraces:summer_snowflake_yellow",
+    "creraces:summer_snowflake_lime",
+    "creraces:summer_snowflake_pink",
+    "creraces:summer_snowflake_gray",
+    "creraces:summer_snowflake_light_gray",
+    "creraces:summer_snowflake_cyan",
+    "creraces:summer_snowflake_purple",
+    "creraces:summer_snowflake_blue",
+    "creraces:summer_snowflake_brown",
+    "creraces:summer_snowflake_green",
+    "creraces:summer_snowflake_red",
+    "creraces:summer_snowflake_black"
   ]
 }

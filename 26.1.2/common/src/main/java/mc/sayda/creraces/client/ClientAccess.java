@@ -9,6 +9,7 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilityManager;
 import mc.sayda.creraces.ability.HexRecipeManager;
 import mc.sayda.creraces.capability.DataUtils;
+import mc.sayda.creraces.client.screen.FollowOfferScreen;
 import mc.sayda.creraces.client.screen.SpellbookScreen;
 import mc.sayda.creraces.power.ItemPowerManager;
 import mc.sayda.creraces.quest.QuestManager;
@@ -51,6 +52,14 @@ public class ClientAccess {
 
     public static void openSpellbook() {
         Minecraft.getInstance().setScreen(new SpellbookScreen());
+    }
+
+    /** Asks the player to follow {@code owner}. {@code followingName} is empty if they follow no one. */
+    public static void openFollowOffer(UUID owner, String ownerName, String followingName) {
+        Minecraft minecraft = Minecraft.getInstance();
+        // A newer offer takes the place of one still open instead of stacking on it
+        Screen parent = minecraft.screen instanceof FollowOfferScreen open ? open.parent() : minecraft.screen;
+        minecraft.setScreen(new FollowOfferScreen(parent, owner, ownerName, followingName));
     }
 
     /** Removes the guide of a finished ritual. */

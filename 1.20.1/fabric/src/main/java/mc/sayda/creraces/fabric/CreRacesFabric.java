@@ -85,5 +85,7 @@ public class CreRacesFabric implements ModInitializer {
                 "creraces/creraces-client.toml");
         registry.register(CreRaces.MODID, ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
+        registry.register(CreRaces.MODID, ModConfig.Type.COMMON, CreRacesConfigSpec.WORLDGEN_SPEC,
+                "creraces/creraces-worldgen.toml");
     }
 }

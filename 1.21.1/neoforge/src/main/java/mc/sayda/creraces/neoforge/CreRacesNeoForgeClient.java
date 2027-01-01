@@ -10,15 +10,22 @@ import mc.sayda.creraces.client.particle.VeilEmberParticle;
 import mc.sayda.creraces.client.particle.VeilMistParticle;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
 import mc.sayda.creraces.client.render.MiniChunkMesh;
+import mc.sayda.creraces.client.render.ModelLayers;
 import mc.sayda.creraces.registry.ModParticles;
 import net.neoforged.api.distmarker.Dist;
 import net.neoforged.bus.api.SubscribeEvent;
 import net.neoforged.fml.common.EventBusSubscriber;
+import net.neoforged.fml.event.lifecycle.FMLClientSetupEvent;
 import net.neoforged.neoforge.client.event.ModelEvent;
 import net.neoforged.neoforge.client.event.RegisterParticleProvidersEvent;
 
 @EventBusSubscriber(modid = CreRaces.MODID, bus = EventBusSubscriber.Bus.MOD, value = Dist.CLIENT)
 public class CreRacesNeoForgeClient {
+
+    @SubscribeEvent
+    public static void onClientSetup(FMLClientSetupEvent event) {
+        ModelLayers.source = new NeoForgeModelLayers();
+    }
 
     /** Large and mini blocks drawn with the chunk, see LargeChunkMesh and MiniChunkMesh. */
     @SubscribeEvent

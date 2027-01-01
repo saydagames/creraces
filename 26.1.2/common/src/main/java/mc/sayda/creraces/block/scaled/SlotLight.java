@@ -412,6 +412,10 @@ public final class SlotLight {
         if (!cells.lightOn) {
             return brightestRealLight(level, slot.host(), layer);
         }
+        // Large slots take the real light, also where their cell reaches a mini block or an open spot
+        if (slot.kind() != SlotView.Kind.MINI) {
+            return level.getBrightness(layer, slot.host());
+        }
         boolean sky = layer == LightLayer.SKY;
         if (level.getBlockEntity(slot.host()) instanceof MiniBlockEntity mini) {
             return toLevel(mini.getSlotLight(slot.index(), sky), sky);

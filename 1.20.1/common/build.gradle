@@ -27,6 +27,11 @@ dependencies {
     modImplementation files("${rootProject.projectDir.parentFile}/twilight-lib/1.20.1/common/build/libs/twilight_lib-1.20.1-common-${rootProject.twilight_lib_version}.jar")
     modApi "curse.maven:pehkui-319596:4684391"
     modCompileOnly "mezz.jei:jei-1.20.1-common-api:15.2.0.27"
+    // FTB Teams and FTB Chunks, used through their APIs when installed. Newer FTB jars are built with a
+    // Loom too new for ours to read; the API we call is the same in these, so players can run the latest
+    modCompileOnly("dev.ftb.mods:ftb-teams:2001.3.2") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-chunks:2001.3.8") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-library:2001.2.13") { transitive = false }
     modCompileOnly("curse.maven:terrablender-563928:6290448") { transitive = false }
     modCompileOnly("curse.maven:curios-309927:6418456") { transitive = false }
     // Only the API, since Loom can't compile against the one nested in the JourneyMap jar

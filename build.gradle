@@ -32,6 +32,10 @@ allprojects {
             url "https://raw.githubusercontent.com/Fuzss/modresources/main/maven/"
             content { includeGroup "fuzs.forgeconfigapiport" }
         }
+        maven {
+            url "https://maven.ftb.dev/releases"
+            content { includeGroup "dev.ftb.mods" }
+        }
     }
 
     tasks.withType(JavaCompile) {

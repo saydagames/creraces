@@ -465,6 +465,10 @@ public class ScalingValue {
             // Only known on the server
             return (s, p, t, sl, ip) -> s instanceof ServerPlayer sp ? Faith.rank(sp) : 0.0;
         }
+        if (key.equals("maiden_worked")) {
+            // Only known on the server
+            return (s, p, t, sl, ip) -> s instanceof ServerPlayer sp ? Faith.maidenWorked(sp) : 0.0;
+        }
         int axis = switch (key) {
             case "respawn_x" -> 0;
             case "respawn_y" -> 1;
@@ -472,7 +476,8 @@ public class ScalingValue {
             default -> -1;
         };
         if (axis < 0) {
-            CreRaces.LOGGER.error("Unknown race stat 'race:{}'; known: age, faith_rank, respawn_x, respawn_y, respawn_z", key);
+            CreRaces.LOGGER.error("Unknown race stat 'race:{}'; known: age, faith_rank, maiden_worked, respawn_x,"
+                    + " respawn_y, respawn_z", key);
             return (s, p, t, sl, ip) -> 0.0;
         }
         return (s, p, t, sl, ip) -> {

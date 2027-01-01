@@ -39,17 +39,17 @@ public class LargeBlockModel extends BakedModelWrapper<BakedModel> {
     public ChunkRenderTypeSet getRenderTypes(BlockState state, RandomSource random, ModelData data) {
         LargeChunkMesh.Part part = data.get(PART);
         DRAWING.set(part);
-        return part == null || part.layer() == null || part.quads().isEmpty() ? ChunkRenderTypeSet.none()
-                : ChunkRenderTypeSet.of(part.layer());
+        return part == null || part.quads().isEmpty() ? ChunkRenderTypeSet.none()
+                : ChunkRenderTypeSet.of(part.quads().keySet());
     }
 
-    /** Only for the part's own layer. Mining cracks have no layer and are drawn by the block entity. */
+    /** Only for the part's own layers. Mining cracks have no layer and are drawn by the block entity. */
     @Override
     public List<BakedQuad> getQuads(@Nullable BlockState state, @Nullable Direction side, RandomSource random,
             ModelData data, @Nullable RenderType renderType) {
         LargeChunkMesh.Part part = data.get(PART);
-        return part != null && side == null && renderType != null && renderType == part.layer() ? part.quads()
-                : List.of();
+        return part == null || side != null || renderType == null ? List.of()
+                : part.quads().getOrDefault(renderType, List.of());
     }
 
     // Without model data there is nothing to draw

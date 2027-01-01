@@ -245,8 +245,7 @@ public class SpellStoneBlockEntity extends SingleItemSlotsBlockEntity implements
         if (owner == null) {
             return false;
         }
-        return owner.equals(player.getUUID()) || RaceTeamManager.teamOf(owner)
-                .map(team -> team.getMembers().contains(player.getUUID())).orElse(false);
+        return owner.equals(player.getUUID()) || RaceTeamManager.sameTeam(owner, player.getUUID());
     }
 
     /** Casts the stored spell if everything allows it. {@code by} is null for redstone. Returns whether it cast. */

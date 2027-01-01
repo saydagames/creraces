@@ -29,12 +29,17 @@ public final class Faith {
         return gained;
     }
 
-    /** Runs once a second. Adds devotion from while the player was offline and saves their faith for the rank. */
+    /**
+     * Runs once a second. Adds devotion from while the player was offline, saves their faith for the
+     * rank, and stops them following anyone.
+     */
     public static void upkeep(ServerPlayer player, IPlayerVariables vars) {
         if (RaceFaith.of(player) == null) {
             return;
         }
         FaithLedger ledger = FaithLedger.get(player.level().getServer());
+        // Their own faith comes first
+        ledger.follow(player.getUUID(), null, "");
         double held = ledger.takeHeldDevotion(player.getUUID());
         if (held > 0) {
             kanakoGatherFaith(player, held);
@@ -51,6 +56,12 @@ public final class Faith {
         MinecraftServer server = player.level().getServer();
         return FaithLedger.get(server).rank(player.getUUID(), vars.getFaith(), vars.getRace(),
                 RaceRoster.get(server), today(server), CreRacesConfig.FAITH_RANK_INACTIVE_DAYS.get());
+    }
+
+    /** 1 if one of their shrine maidens worked today or yesterday, for race:maiden_worked. */
+    public static double maidenWorked(ServerPlayer player) {
+        MinecraftServer server = player.level().getServer();
+        return FaithLedger.get(server).maidenWorkedSince(player.getUUID(), today(server) - 1) ? 1 : 0;
     }
 
     /** From the overworld, to be the same in every dimension. */

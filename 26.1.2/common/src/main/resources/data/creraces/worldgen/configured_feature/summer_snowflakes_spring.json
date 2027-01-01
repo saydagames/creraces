@@ -1,0 +1,40 @@
+{
+    "type": "minecraft:simple_block",
+    "config": {
+        "to_place": {
+            "type": "minecraft:weighted_state_provider",
+            "entries": [
+                {
+                    "data": {
+                        "Name": "creraces:summer_snowflake_pink"
+                    },
+                    "weight": 1
+                },
+                {
+                    "data": {
+                        "Name": "creraces:summer_snowflake_magenta"
+                    },
+                    "weight": 1
+                },
+                {
+                    "data": {
+                        "Name": "creraces:summer_snowflake_white"
+                    },
+                    "weight": 1
+                },
+                {
+                    "data": {
+                        "Name": "creraces:summer_snowflake_lime"
+                    },
+                    "weight": 1
+                },
+                {
+                    "data": {
+                        "Name": "creraces:summer_snowflake_light_blue"
+                    },
+                    "weight": 1
+                }
+            ]
+        }
+    }
+}

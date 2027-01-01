@@ -147,7 +147,7 @@ public class CreRacesConfig {
     /** Extra prayer value per day of race age. Races use it as config:faith_age_multiplier. */
     public static Supplier<Double> FAITH_AGE_MULTIPLIER = () -> 0.1;
     /** Faith lost each sunrise while online. Races use it as config:faith_daily_decay. */
-    public static Supplier<Double> FAITH_DAILY_DECAY = () -> 1.0;
+    public static Supplier<Double> FAITH_DAILY_DECAY = () -> 2.0;
     /** Fraction of faith lost on death. Races use it as config:faith_death_loss. */
     public static Supplier<Double> FAITH_DEATH_LOSS = () -> 0.1;
     /** How far away believers come to a donation box, in blocks. */
@@ -195,6 +195,16 @@ public class CreRacesConfig {
     public static Supplier<Integer> FAITH_BLESSING_DIME_AMPLIFIER = () -> 1;
     /** Players offline for longer aren't counted in the faith rank. */
     public static Supplier<Integer> FAITH_RANK_INACTIVE_DAYS = () -> 14;
+    /** Share of the daily decay a shrine maiden saves. Races use it as config:faith_maiden_decay_reduction. */
+    public static Supplier<Double> FAITH_MAIDEN_DECAY_REDUCTION = () -> 0.5;
+    /** Extra devotion per maiden level, for prayers on days she worked. */
+    public static Supplier<Double> FAITH_MAIDEN_PRAYER_BONUS = () -> 0.05;
+    /** Blocks per maiden level added to the radius a box calls believers from. */
+    public static Supplier<Integer> FAITH_MAIDEN_RADIUS_BONUS = () -> 4;
+    /** Conversion attempts per maiden level and day. */
+    public static Supplier<Integer> FAITH_MAIDEN_CONVERSIONS = () -> 1;
+    /** Days a player maiden works for each level. */
+    public static Supplier<Integer> FAITH_PLAYER_MAIDEN_DAYS_PER_LEVEL = () -> 5;
 
     // Pocket dimension
     public static Supplier<String> ACTION_DEFAULT_POCKET_DIM = () -> "creraces:pocket";

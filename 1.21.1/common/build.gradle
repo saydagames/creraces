@@ -31,6 +31,11 @@ dependencies {
     compileOnly group: "fuzs.forgeconfigapiport", name: "forgeconfigapiport-common-neoforgeapi",
             version: rootProject.property('1_21_1_forge_config_api_port_version')
     modCompileOnly "mezz.jei:jei-1.21.1-common-api:19.39.0.372"
+    // FTB Teams and FTB Chunks, used through their APIs when installed. Newer FTB jars are built with a
+    // Loom too new for ours to read; the API we call is the same in these, so players can run the latest
+    modCompileOnly("dev.ftb.mods:ftb-teams:2101.1.5") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-chunks:2101.1.20") { transitive = false }
+    modCompileOnly("dev.ftb.mods:ftb-library:2101.1.18") { transitive = false }
 }
 
 // The shared data in common/ uses the 1.20.1 folder names, 1.21 made them singular

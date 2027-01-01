@@ -54,6 +54,9 @@ dependencies {
     implementation "com.github.glitchfiend:TerraBlender-fabric:${rootProject.terrablender_version}"
     implementation "maven.modrinth:trinkets-updated:${rootProject.trinkets_version}"
     runtimeOnly "mezz.jei:jei-${rootProject.minecraft_version}-fabric:${rootProject.jei_version}"
+    // FTB Teams' own events, for the friendly fire setting, and the library they're built on
+    compileOnly("dev.ftb.mods:ftb-teams-fabric:${rootProject.ftb_teams_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-fabric:${rootProject.ftb_library_version}") { transitive = false }
 }
 
 processResources {

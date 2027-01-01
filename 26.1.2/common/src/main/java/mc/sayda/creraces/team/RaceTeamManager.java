@@ -1,8 +1,11 @@
 package mc.sayda.creraces.team;
 
+import dev.architectury.platform.Platform;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
+import mc.sayda.creraces.compat.ftb.FtbChunks;
+import mc.sayda.creraces.compat.ftb.FtbTeams;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.network.TeamUpdatePacket;
@@ -34,6 +37,9 @@ public class RaceTeamManager {
     // Kicked while offline, their team data is cleared on the next join
     private static final Set<UUID> PENDING_REMOVALS = ConcurrentHashMap.newKeySet();
     private static final int INVITE_EXPIRY_TICKS = 1200;
+    /** FTB Teams' teams and allies are used instead when it is installed. */
+    public static final boolean FTB_TEAMS = Platform.isModLoaded("ftbteams");
+    private static final boolean FTB_CHUNKS = Platform.isModLoaded("ftbchunks");
 
     public enum Role {
         MEMBER, OFFICER, LEADER
@@ -153,6 +159,13 @@ public class RaceTeamManager {
             if (vOwner.getUUID().equals(aOwner.getUUID())) {
                 return false;
             }
+            // Claims with PvP off also keep pets and summons out of player fights
+            if (FTB_CHUNKS && !FtbChunks.allowsPvp(victim, attacker)) {
+                return false;
+            }
+            if (FTB_TEAMS) {
+                return FtbTeams.canHurt(vOwner.getUUID(), aOwner.getUUID());
+            }
 
             IPlayerVariables vVars = DataUtils.getVariables(vOwner).orElse(null);
             IPlayerVariables aVars = DataUtils.getVariables(aOwner).orElse(null);
@@ -262,6 +275,14 @@ public class RaceTeamManager {
     /** Also works for offline players. */
     public static Optional<RaceTeam> teamOf(UUID member) {
         return TEAMS.values().stream().filter(team -> team.getMembers().contains(member)).findFirst();
+    }
+
+    /** Also works for offline players. */
+    public static boolean sameTeam(UUID first, UUID second) {
+        if (FTB_TEAMS) {
+            return FtbTeams.sameParty(first, second);
+        }
+        return teamOf(first).map(team -> team.getMembers().contains(second)).orElse(false);
     }
 
     public static Optional<RaceTeam> getTeam(UUID teamId) {

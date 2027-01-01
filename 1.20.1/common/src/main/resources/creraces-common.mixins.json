@@ -107,6 +107,7 @@
         "ServerGamePacketListenerAccessor",
         "DispenserBlockAccessor",
         "LakeFeatureMixin",
+        "WalkNodeEvaluatorMixin",
         "FireBlockAccessor",
         "EnchantmentMixin",
         "ItemStackMixin",

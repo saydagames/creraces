@@ -204,6 +204,7 @@ public class ModItems {
     public static final RegistrySupplier<Item> VEIL_GRIT_ITEM = registerBlockItem(ModBlocks.VEIL_GRIT);
     public static final RegistrySupplier<Item> VEIL_BLOOM_ITEM = registerBlockItem(
             ModBlocks.VEIL_BLOOM);
+    public static final Map<DyeColor, RegistrySupplier<Item>> SUMMER_SNOWFLAKE_ITEMS = summerSnowflakeItems();
     public static final RegistrySupplier<Item> VEIL_WILLOW_LOG_ITEM = registerBlockItem(ModBlocks.VEIL_WILLOW_LOG);
     public static final RegistrySupplier<Item> VEIL_WILLOW_LEAVES_ITEM =
             registerBlockItem(ModBlocks.VEIL_WILLOW_LEAVES);
@@ -458,5 +459,11 @@ public class ModItems {
             }
         }
         return chalk;
+    }
+
+    private static Map<DyeColor, RegistrySupplier<Item>> summerSnowflakeItems() {
+        Map<DyeColor, RegistrySupplier<Item>> items = new EnumMap<>(DyeColor.class);
+        ModBlocks.SUMMER_SNOWFLAKES.forEach((dye, flower) -> items.put(dye, registerBlockItem(flower)));
+        return items;
     }
 }

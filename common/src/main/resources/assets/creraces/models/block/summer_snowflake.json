@@ -1,0 +1,7 @@
+{
+    "parent": "block/cross",
+    "textures": {
+        "cross": "creraces:block/summer_snowflake"
+    },
+    "render_type": "cutout"
+}

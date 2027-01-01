@@ -10,6 +10,7 @@ import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.traits.BlockDefinitionMatcher;
 import mc.sayda.creraces.registry.ModBlocks;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -57,9 +58,10 @@ public class PhaseBlocksAction implements ActionRegistry.RaceAction {
         }
         Block phasedBlock = ModBlocks.PHASED_BLOCK.get();
         boolean phasedAny = false;
+        BlockProtection protection = new BlockProtection(player);
         for (BlockPos pos : placed.blocks()) {
             BlockState state = level.getBlockState(pos);
-            if (!canPhase(level, pos, state)) {
+            if (!canPhase(level, pos, state) || !protection.allows(pos)) {
                 continue;
             }
             // No updates, or things attached to the block would drop
@@ -70,6 +72,7 @@ public class PhaseBlocksAction implements ActionRegistry.RaceAction {
             level.scheduleTick(pos, phasedBlock, ticks);
             phasedAny = true;
         }
+        protection.tellIfRefused();
         return phasedAny;
     }
 

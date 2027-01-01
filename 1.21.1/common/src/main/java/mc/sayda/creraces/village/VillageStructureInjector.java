@@ -25,7 +25,8 @@ public final class VillageStructureInjector {
     private VillageStructureInjector() {
     }
 
-    private static final int WEIGHT = 10;
+    /** About one or two a village. */
+    private static final int WEIGHT = 3;
     private static final ResourceLocation GUILD_HUT = ResourceLocation.fromNamespaceAndPath("creraces", "guild_hut");
 
     public static void inject(MinecraftServer server) {

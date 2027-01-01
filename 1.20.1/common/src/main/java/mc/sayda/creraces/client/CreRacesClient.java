@@ -16,6 +16,7 @@ import dev.architectury.registry.client.rendering.BlockEntityRendererRegistry;
 import dev.architectury.registry.client.rendering.ColorHandlerRegistry;
 import dev.architectury.registry.client.rendering.RenderTypeRegistry;
 import dev.architectury.registry.menu.MenuRegistry;
+import dev.architectury.registry.registries.RegistrySupplier;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.ability.EssenceRegistry;
@@ -114,7 +115,9 @@ import net.minecraft.client.renderer.entity.ThrownItemRenderer;
 import net.minecraft.resources.ResourceLocation;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.world.entity.player.Player;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.level.block.Block;
 
 import javax.annotation.Nullable;
 
@@ -372,6 +375,18 @@ public class CreRacesClient {
                         : -1,
                 ModItems.UMBRELLA.get());
 
+        // Summer snowflake petals. Pink keeps the artist's own colours, see its blockstate
+        for (DyeColor dye : DyeColor.values()) {
+            if (dye == DyeColor.PINK) {
+                continue;
+            }
+            float[] rgb = dye.getTextureDiffuseColors();
+            int color = Math.round(rgb[0] * 255) << 16 | Math.round(rgb[1] * 255) << 8 | Math.round(rgb[2] * 255);
+            Block flower = ModBlocks.SUMMER_SNOWFLAKES.get(dye).get();
+            ColorHandlerRegistry.registerBlockColors((state, level, pos, tintIndex) -> color, flower);
+            ColorHandlerRegistry.registerItemColors((stack, tintIndex) -> tintIndex == 1 ? color : -1, flower);
+        }
+
         // Shards, bottles, clusters and vortexes share their textures
         for (EssenceType type : EssenceType.values()) {
             // 1.21 reads the alpha of tints, so make it opaque
@@ -423,6 +438,9 @@ public class CreRacesClient {
         RenderTypeRegistry.register(RenderType.translucent(), ModBlocks.CONJURED_BLOCK.get());
         RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.LIGHT_ORB.get());
         RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.JAR.get());
+        for (RegistrySupplier<Block> flower : ModBlocks.SUMMER_SNOWFLAKES.values()) {
+            RenderTypeRegistry.register(RenderType.cutout(), flower.get());
+        }
         RenderTypeRegistry.register(RenderType.cutout(), ModBlocks.SPIKES.get(), ModBlocks.POISON_SPIKES.get());
 
         // Fairy source block

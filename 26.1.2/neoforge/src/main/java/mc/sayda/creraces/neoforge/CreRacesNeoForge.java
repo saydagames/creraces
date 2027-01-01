@@ -9,6 +9,7 @@ import mc.sayda.creraces.client.CreRacesClient;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.config.CreRacesConfigSpec;
 import mc.sayda.creraces.neoforge.compat.CuriosBeltCompat;
+import mc.sayda.creraces.neoforge.compat.FtbTeamsNeoForge;
 import mc.sayda.creraces.neoforge.migration.LegacyBlockRemaps;
 import mc.sayda.creraces.neoforge.migration.LegacyMigrationHooks;
 import mc.sayda.creraces.neoforge.mixin.LivingEntityTravelInvoker;
@@ -68,6 +69,9 @@ public class CreRacesNeoForge {
         if (Platform.isModLoaded("curios")) {
             PlatformServices.beltFinder = CuriosBeltCompat::findBelt;
         }
+        if (Platform.isModLoaded("ftbteams")) {
+            FtbTeamsNeoForge.register();
+        }
 
         // Files update CreRacesConfig when they load or change
         modBus.addListener((ModConfigEvent.Loading event) -> CreRacesConfigSpec.apply(event.getConfig().getSpec()));
@@ -78,6 +82,8 @@ public class CreRacesNeoForge {
                 "creraces/creraces-client.toml");
         container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
+        container.registerConfig(ModConfig.Type.COMMON, CreRacesConfigSpec.WORLDGEN_SPEC,
+                "creraces/creraces-worldgen.toml");
 
         registerFluidTypes(modBus);
         DeferredRegister<EntityDataSerializer<?>> serializers =

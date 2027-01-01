@@ -6,6 +6,7 @@ import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.AreaShape;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -42,6 +43,7 @@ public class SmeltBlocksAction implements ActionRegistry.RaceAction {
             return false;
         }
         boolean smeltedAny = false;
+        BlockProtection protection = new BlockProtection(player);
         boolean griefing = level.getGameRules().getBoolean(ModGameRules.RULE_RACEGRIEFING);
         if (griefing) {
             for (BlockPos pos : placed.blocks()) {
@@ -50,7 +52,7 @@ public class SmeltBlocksAction implements ActionRegistry.RaceAction {
                     continue;
                 }
                 ItemStack result = SmeltItemAction.smelted(new ItemStack(state.getBlock()), level);
-                if (result.getItem() instanceof BlockItem smeltedBlock) {
+                if (result.getItem() instanceof BlockItem smeltedBlock && protection.allows(pos)) {
                     level.setBlockAndUpdate(pos, smeltedBlock.getBlock().defaultBlockState());
                     smeltedAny = true;
                 }
@@ -69,6 +71,7 @@ public class SmeltBlocksAction implements ActionRegistry.RaceAction {
         if (!griefing && !smeltedAny) {
             player.displayClientMessage(Component.translatable("msg.creraces.race_griefing_disabled"), true);
         }
+        protection.tellIfRefused();
         return smeltedAny;
     }
 

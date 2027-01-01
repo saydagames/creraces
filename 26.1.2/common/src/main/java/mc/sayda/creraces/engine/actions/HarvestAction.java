@@ -6,6 +6,7 @@ import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.AreaShape;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,16 +47,18 @@ public class HarvestAction implements ActionRegistry.RaceAction {
             return false;
         }
         boolean harvestedAny = false;
+        BlockProtection protection = new BlockProtection(player);
         for (BlockPos pos : placed.blocks()) {
             BlockState ripe = level.getBlockState(pos);
             BlockState replanted = replanted(ripe);
-            if (replanted != null) {
+            if (replanted != null && protection.allows(pos)) {
                 Block.dropResources(ripe, level, pos);
                 level.levelEvent(LevelEvent.PARTICLES_DESTROY_BLOCK, pos, Block.getId(ripe));
                 level.setBlockAndUpdate(pos, replanted);
                 harvestedAny = true;
             }
         }
+        protection.tellIfRefused();
         return harvestedAny;
     }
 

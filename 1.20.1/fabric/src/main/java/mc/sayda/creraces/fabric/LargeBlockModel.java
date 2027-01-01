@@ -43,17 +43,16 @@ public class LargeBlockModel extends ForwardingBakedModel {
             return;
         }
         LargeChunkMesh.Part part = LargeChunkMesh.partAt(blockView, pos);
-        if (part.quads().isEmpty() || part.layer() == null) {
-            return;
-        }
-        RenderMaterial material = RendererAccess.INSTANCE.getRenderer().materialFinder()
-                .blendMode(BlendMode.fromRenderLayer(part.layer()))
-                .ambientOcclusion(part.smooth() ? TriState.DEFAULT : TriState.FALSE)
-                .find();
         QuadEmitter emitter = context.getEmitter();
-        for (BakedQuad quad : part.quads()) {
-            emitter.fromVanilla(quad, material, null).emit();
-        }
+        part.quads().forEach((layer, quads) -> {
+            RenderMaterial material = RendererAccess.INSTANCE.getRenderer().materialFinder()
+                    .blendMode(BlendMode.fromRenderLayer(layer))
+                    .ambientOcclusion(part.smooth() ? TriState.DEFAULT : TriState.FALSE)
+                    .find();
+            for (BakedQuad quad : quads) {
+                emitter.fromVanilla(quad, material, null).emit();
+            }
+        });
     }
 
     // See emitBlockQuads

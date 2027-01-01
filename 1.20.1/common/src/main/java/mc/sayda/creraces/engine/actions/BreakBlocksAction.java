@@ -11,6 +11,7 @@ import mc.sayda.creraces.engine.Position;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.traits.BlockDefinitionMatcher;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -80,8 +81,9 @@ public class BreakBlocksAction implements ActionRegistry.RaceAction {
         ItemStack tool = silkTouch || fortuneLevel > 0 ? MiningTool.of(level, silkTouch, fortuneLevel)
                 : ItemStack.EMPTY;
         boolean brokeAny = false;
+        BlockProtection protection = new BlockProtection(player);
         for (BlockPos pos : blocks) {
-            if (!canBreak(level, pos, hardnessLimit)) {
+            if (!canBreak(level, pos, hardnessLimit) || !protection.allows(pos)) {
                 continue;
             }
             if (!dropItems) {
@@ -92,6 +94,7 @@ public class BreakBlocksAction implements ActionRegistry.RaceAction {
                 brokeAny |= breakWith(level, pos, player, tool);
             }
         }
+        protection.tellIfRefused();
         return brokeAny;
     }
 

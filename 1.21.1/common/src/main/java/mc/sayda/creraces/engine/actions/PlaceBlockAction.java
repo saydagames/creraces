@@ -10,6 +10,7 @@ import mc.sayda.creraces.engine.AreaShape;
 import mc.sayda.creraces.engine.Position;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import mc.sayda.creraces.util.GsonHelper;
 import mc.sayda.creraces.util.Scheduler;
 import net.minecraft.core.BlockPos;
@@ -78,6 +79,7 @@ public class PlaceBlockAction implements ActionRegistry.RaceAction {
             return false;
         }
         int ticks = lifetime != null ? (int) lifetime.evaluate(player, target, slot, interactPos) : 0;
+        BlockProtection protection = new BlockProtection(player);
 
         if (area != null) {
             AreaShape.Placed placed = area.place(player, target, slot, interactPos,
@@ -87,8 +89,9 @@ public class PlaceBlockAction implements ActionRegistry.RaceAction {
             }
             boolean placedAny = false;
             for (BlockPos pos : placed.blocks()) {
-                placedAny |= placeAt(level, pos, player, target, slot, interactPos, ticks);
+                placedAny |= placeAt(level, pos, player, target, slot, interactPos, ticks, protection);
             }
+            protection.tellIfRefused();
             return placedAny;
         }
 
@@ -101,11 +104,14 @@ public class PlaceBlockAction implements ActionRegistry.RaceAction {
             player.displayClientMessage(Component.translatable("msg.creraces.place_block_failed"), true);
             return false;
         }
-        return placeAt(level, pos, player, target, slot, interactPos, ticks);
+        boolean placedBlock = placeAt(level, pos, player, target, slot, interactPos, ticks, protection);
+        protection.tellIfRefused();
+        return placedBlock;
     }
 
     private boolean placeAt(Level level, BlockPos pos, Player player, @Nullable LivingEntity target,
-            @Nullable AbilitySlot slot, @Nullable BlockPos interactPos, int lifetimeTicks) {
+            @Nullable AbilitySlot slot, @Nullable BlockPos interactPos, int lifetimeTicks,
+            BlockProtection protection) {
         BlockState existing = level.getBlockState(pos);
         if (!overwrite && existing.is(block)) {
             return false;
@@ -115,6 +121,9 @@ public class PlaceBlockAction implements ActionRegistry.RaceAction {
         }
         // Territory roots can only be replaced by their owner or in creative
         if (existing.getBlock() instanceof RootBlock && !player.isCreative() && !RootBlock.isOwner(player, pos)) {
+            return false;
+        }
+        if (!protection.allows(pos)) {
             return false;
         }
         BlockState state = placedState();

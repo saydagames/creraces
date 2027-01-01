@@ -134,7 +134,15 @@
                     "type": "creraces:modify_value",
                     "resource": "faith",
                     "operation": "add",
-                    "value": { "base": 0, "scales_with": "config:faith_daily_decay", "factor": -1 }
+                    "value": {
+                        "base": 0,
+                        "scales_with": "config:faith_daily_decay",
+                        "factor": {
+                            "base": -1,
+                            "scales_with": "race:maiden_worked",
+                            "factor": "config:faith_maiden_decay_reduction"
+                        }
+                    }
                 }
             ]
         },

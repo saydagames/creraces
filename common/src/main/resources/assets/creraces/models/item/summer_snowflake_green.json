@@ -1,0 +1,7 @@
+{
+    "parent": "minecraft:item/generated",
+    "textures": {
+        "layer0": "creraces:block/summer_snowflake",
+        "layer1": "creraces:block/summer_snowflake_flower"
+    }
+}

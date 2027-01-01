@@ -27,7 +27,6 @@ import net.minecraft.client.resources.model.ModelBakery;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.server.level.BlockDestructionProgress;
-import net.minecraft.util.RandomSource;
 import net.minecraft.world.inventory.InventoryMenu;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
@@ -57,7 +56,7 @@ import java.util.SortedSet;
  * chunk (LargeChunkMesh), it only draws fluids, block entities and cracks.
  */
 public class SlotHolderRenderer<T extends SlotHolderEntity> implements BlockEntityRenderer<T> {
-    // bakeModel lists a model's quads by side in this order, then the ones that are never culled
+    // ModelLayers lists a model's quads by side in this order, then the ones that are never culled
     private static final Direction[] SIDES = Direction.values();
 
     public SlotHolderRenderer(BlockEntityRendererProvider.Context ctx) {
@@ -271,37 +270,32 @@ public class SlotHolderRenderer<T extends SlotHolderEntity> implements BlockEnti
             boolean fullScale = entity.isFullScale(x, y, z);
             // Full-scale slots share the mini block's seed, so the texture lines up
             long seed = fullScale ? state.getSeed(pos) : state.getSeed(pos) + kind.toIndex(x, y, z);
-            RandomSource random = RandomSource.create(seed);
-
-            RenderType rt = cached.inChunk ? ItemBlockRenderTypes.getChunkRenderType(state)
-                    : getEntityCompatibleRenderType(state);
-            List<BakedQuad> quads = cached.quadsByRenderType.computeIfAbsent(rt, k -> new ArrayList<>());
 
             // Read at the slot, for its block entity and biome
             BlockPos tintPos = SlotView.virtualPos(level, kind, pos, x, y, z);
-            List<List<BakedQuad>> faces = new ArrayList<>();
-            for (Direction dir : SIDES) {
-                faces.add(model.getQuads(state, dir, random));
-            }
-            faces.add(model.getQuads(state, null, random));
-            if (fullScale) {
-                List<List<BakedQuad>> cropped = cropToSlot(faces, x, y, z);
-                if (cropped != null) {
-                    faces = cropped;
-                }
-            }
             // The random offset of flowers and grass
             Vec3 offset = state.getOffset(level, tintPos);
             float tx = (float) (x + offset.x) * scale;
             float ty = (float) (y + offset.y) * scale;
             float tz = (float) (z + offset.z) * scale;
-            for (int i = 0; i < faces.size(); i++) {
-                // The last list holds the quads the model never culls
-                if (i < SIDES.length && !shows(level, state, pos, tintPos, x, y, z, SIDES[i])) {
-                    continue;
+            for (var layer : ModelLayers.quadsByLayer(model, state, seed).entrySet()) {
+                RenderType rt = cached.inChunk ? layer.getKey() : entityTypeFor(layer.getKey());
+                List<BakedQuad> quads = cached.quadsByRenderType.computeIfAbsent(rt, k -> new ArrayList<>());
+                List<List<BakedQuad>> faces = layer.getValue();
+                if (fullScale) {
+                    List<List<BakedQuad>> cropped = cropToSlot(faces, x, y, z);
+                    if (cropped != null) {
+                        faces = cropped;
+                    }
                 }
-                addTransformedQuads(quads, faces.get(i), tx, ty, tz, scale, state, model, level, tintPos, pos,
-                        asRealBlock);
+                for (int i = 0; i < faces.size(); i++) {
+                    // The last list holds the quads the model never culls
+                    if (i < SIDES.length && !shows(level, state, pos, tintPos, x, y, z, SIDES[i])) {
+                        continue;
+                    }
+                    addTransformedQuads(quads, faces.get(i), tx, ty, tz, scale, state, model, level, tintPos, pos,
+                            asRealBlock);
+                }
             }
         });
         if (cached.inChunk) {
@@ -506,16 +500,13 @@ public class SlotHolderRenderer<T extends SlotHolderEntity> implements BlockEnti
     }
 
     /**
-     * The entity render type for a block's layer. Chunk render types draw nothing from a block
-     * entity renderer on Fabric.
+     * The entity render type for a chunk layer. Chunk render types draw nothing from a block entity
+     * renderer on Fabric.
      */
-    private static RenderType getEntityCompatibleRenderType(BlockState state) {
-        RenderType chunk = ItemBlockRenderTypes.getChunkRenderType(state);
-        if (chunk == RenderType.translucent()) {
-            return RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS);
-        }
-        // Works for solid blocks too
-        return RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS);
+    private static RenderType entityTypeFor(RenderType layer) {
+        // Cutout works for solid blocks too
+        return layer == RenderType.translucent() ? RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS)
+                : RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS);
     }
 
     /** Draws a slot's fluid with vanilla's fluid renderer, reading its neighbours through SlotView. */
@@ -524,9 +515,7 @@ public class SlotHolderRenderer<T extends SlotHolderEntity> implements BlockEnti
             boolean inChunk) {
         FluidState fluid = state.getFluidState();
         RenderType layer = ItemBlockRenderTypes.getRenderLayer(fluid);
-        RenderType rt = inChunk ? layer : layer == RenderType.translucent()
-                ? RenderType.entityTranslucentCull(InventoryMenu.BLOCK_ATLAS)
-                : RenderType.entityCutout(InventoryMenu.BLOCK_ATLAS);
+        RenderType rt = inChunk ? layer : entityTypeFor(layer);
         List<BakedQuad> quads = quadsByRenderType.computeIfAbsent(rt, k -> new ArrayList<>());
         var blockRenderer = Minecraft.getInstance().getBlockRenderer();
         BlockPos virtual = SlotView.virtualPos(level, kind, host, x, y, z);

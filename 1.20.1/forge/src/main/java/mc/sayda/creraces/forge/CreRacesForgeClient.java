@@ -3,6 +3,7 @@ package mc.sayda.creraces.forge;
 import mc.sayda.creraces.block.FairyStairsBlock;
 import mc.sayda.creraces.client.render.LargeChunkMesh;
 import mc.sayda.creraces.client.render.MiniChunkMesh;
+import mc.sayda.creraces.client.render.ModelLayers;
 import mc.sayda.creraces.client.render.SlotShading;
 import mc.sayda.creraces.item.FairyStairsItem;
 import mc.sayda.creraces.item.SpellGlyphItem;
@@ -38,6 +39,7 @@ public final class CreRacesForgeClient {
                         OverlayTexture.NO_OVERLAY, ModelData.EMPTY, null);
             }
         };
+        ModelLayers.source = new ForgeModelLayers();
         modBus.addListener(CreRacesForgeClient::onModifyBakingResult);
         modBus.addListener((FMLClientSetupEvent event) -> event.enqueueWork(() -> {
             // Render the fluids as translucent

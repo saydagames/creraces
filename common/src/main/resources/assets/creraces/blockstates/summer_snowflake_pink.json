@@ -1,0 +1,14 @@
+{
+    "multipart": [
+        {
+            "apply": {
+                "model": "creraces:block/summer_snowflake"
+            }
+        },
+        {
+            "apply": {
+                "model": "creraces:block/summer_snowflake_flower_pink"
+            }
+        }
+    ]
+}

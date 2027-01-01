@@ -5,6 +5,7 @@ import mc.sayda.creraces.ability.AbilitySlot;
 import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.Position;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -55,6 +56,11 @@ public class UpdateBlockAction implements ActionRegistry.RaceAction {
                 return false;
             }
             level.getChunk(chunkPos.x, chunkPos.z);
+        }
+        BlockProtection protection = new BlockProtection(player);
+        if (!protection.allows(pos)) {
+            protection.tellIfRefused();
+            return false;
         }
 
         BlockState oldState = level.getBlockState(pos);

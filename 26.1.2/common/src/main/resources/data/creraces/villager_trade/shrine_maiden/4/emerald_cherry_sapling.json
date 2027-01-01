@@ -1,0 +1,12 @@
+{
+  "gives": {
+    "id": "minecraft:cherry_sapling"
+  },
+  "max_uses": 8.0,
+  "reputation_discount": 0.05,
+  "wants": {
+    "id": "minecraft:emerald",
+    "count": 5.0
+  },
+  "xp": 15.0
+}

@@ -42,6 +42,9 @@ dependencies {
     implementation "com.github.glitchfiend:TerraBlender-neoforge:${rootProject.terrablender_version}"
     implementation "maven.modrinth:curios:${rootProject.curios_version}"
     runtimeOnly "mezz.jei:jei-${rootProject.minecraft_version}-neoforge:${rootProject.jei_version}"
+    // FTB Teams' own events, for the friendly fire setting, and the library they're built on
+    compileOnly("dev.ftb.mods:ftb-teams-neoforge:${rootProject.ftb_teams_version}") { transitive = false }
+    compileOnly("dev.ftb.mods:ftb-library-neoforge:${rootProject.ftb_library_version}") { transitive = false }
 }
 
 processResources {

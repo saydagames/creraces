@@ -59,7 +59,8 @@ public class TeamRequestPacket {
     public void handle(Supplier<NetworkManager.PacketContext> contextSupplier) {
         var context = contextSupplier.get();
         context.queue(() -> {
-            if (!(context.getPlayer() instanceof ServerPlayer player))
+            // FTB Teams runs the teams when it is installed
+            if (!(context.getPlayer() instanceof ServerPlayer player) || RaceTeamManager.FTB_TEAMS)
                 return;
             switch (action) {
                 case CREATE -> {

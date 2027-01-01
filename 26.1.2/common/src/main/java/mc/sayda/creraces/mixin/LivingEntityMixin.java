@@ -308,6 +308,12 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
             ChannelingManager.onDamage(channelTarget);
         }
 
+        // Summons and servants earn their owner the kill, as a tamed wolf does
+        Player owner = CombatUtils.getRootOwner(source.getEntity());
+        if (owner != null && !(source.getEntity() instanceof Player)) {
+            ((LivingEntity) (Object) this).setLastHurtByPlayer(owner, 100);
+        }
+
         // Races with rage get it for hitting
         if (source.getEntity() instanceof Player attackerPlayer) {
             DataUtils.getVariables(attackerPlayer).ifPresent(vars -> {

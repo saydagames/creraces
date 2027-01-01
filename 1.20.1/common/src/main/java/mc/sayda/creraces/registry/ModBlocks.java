@@ -73,6 +73,8 @@ import mc.sayda.creraces.world.tree.AutumnTreeGrower;
 import mc.sayda.creraces.world.tree.DryadTreeGrower;
 import mc.sayda.creraces.world.tree.VeilWillowTreeGrower;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.item.DyeColor;
 import net.minecraft.world.level.block.*;
 import net.minecraft.world.level.block.entity.BellBlockEntity;
 import net.minecraft.world.level.block.entity.BlockEntityType;
@@ -83,6 +85,9 @@ import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
 import net.minecraft.world.level.block.state.properties.WoodType;
 import net.minecraft.world.level.material.MapColor;
 import net.minecraft.world.level.material.PushReaction;
+
+import java.util.EnumMap;
+import java.util.Map;
 
 @SuppressWarnings("null")
 public class ModBlocks {
@@ -371,6 +376,9 @@ public class ModBlocks {
                     BlockBehaviour.Properties.copy(Blocks.DANDELION).randomTicks().noLootTable()
                             .lightLevel(state -> state.getValue(
                                     ElysianVeilBloomBlock.BLOOMING) ? 8 : 0)));
+
+    /** One for each dye colour, slow falling in suspicious stew. */
+    public static final Map<DyeColor, RegistrySupplier<Block>> SUMMER_SNOWFLAKES = summerSnowflakes();
 
     // Ratkin
     /** From the Rat Tunnels ability. */
@@ -704,5 +712,15 @@ public class ModBlocks {
         });
 
         BLOCK_ENTITIES.register();
+    }
+
+    private static Map<DyeColor, RegistrySupplier<Block>> summerSnowflakes() {
+        Map<DyeColor, RegistrySupplier<Block>> flowers = new EnumMap<>(DyeColor.class);
+        for (DyeColor dye : DyeColor.values()) {
+            flowers.put(dye, BLOCKS.register("summer_snowflake_" + dye.getName(),
+                    () -> new FlowerBlock(MobEffects.SLOW_FALLING, 5,
+                            BlockBehaviour.Properties.copy(Blocks.DANDELION).mapColor(dye))));
+        }
+        return flowers;
     }
 }

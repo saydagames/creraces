@@ -4,6 +4,7 @@ import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.race.RaceRoster;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.GlobalPos;
+import net.minecraft.core.UUIDUtil;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.nbt.ListTag;
@@ -20,11 +21,13 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.UUID;
 
 /**
  * Faith data that is needed while players are offline: their faith and last day online for the
- * rank, unclaimed devotion, and their donation boxes. Saved with the server.
+ * rank, unclaimed devotion, their donation boxes, whom they follow and their work as a shrine
+ * maiden. Saved with the server.
  */
 @SuppressWarnings("null")
 public final class FaithLedger extends SavedData {
@@ -39,6 +42,16 @@ public final class FaithLedger extends SavedData {
         long lastSeenDay;
         double heldDevotion;
         final List<GlobalPos> boxes = new ArrayList<>();
+        // As an owner, the last day one of their shrine maidens worked
+        long maidenWorkedDay = -1;
+        // As a follower
+        @Nullable
+        UUID following;
+        String followingName = "";
+        @Nullable
+        GlobalPos maidenBox;
+        int daysWorked;
+        long lastWorkedDay = -1;
     }
 
     public static FaithLedger get(MinecraftServer server) {
@@ -122,6 +135,92 @@ public final class FaithLedger extends SavedData {
         return nearest;
     }
 
+    /** Null if they follow no one. */
+    @Nullable
+    public UUID following(UUID player) {
+        Entry entry = entries.get(player);
+        return entry != null ? entry.following : null;
+    }
+
+    public String followingName(UUID player) {
+        Entry entry = entries.get(player);
+        return entry != null ? entry.followingName : "";
+    }
+
+    /**
+     * Makes {@code player} follow {@code owner}, or no one when it is null. A change also ends their
+     * work as a shrine maiden, and their work days start over.
+     */
+    public void follow(UUID player, @Nullable UUID owner, String ownerName) {
+        Entry entry = entries.get(player);
+        if (entry == null ? owner == null : Objects.equals(entry.following, owner)) {
+            return;
+        }
+        entry = entry(player);
+        entry.following = owner;
+        entry.followingName = owner != null ? ownerName : "";
+        entry.maidenBox = null;
+        entry.daysWorked = 0;
+        entry.lastWorkedDay = -1;
+        setDirty();
+    }
+
+    public int followers(UUID owner) {
+        int count = 0;
+        for (Entry entry : entries.values()) {
+            if (owner.equals(entry.following)) {
+                count++;
+            }
+        }
+        return count;
+    }
+
+    /** The box a player works at as a shrine maiden, null if none. */
+    @Nullable
+    public GlobalPos maidenBox(UUID player) {
+        Entry entry = entries.get(player);
+        return entry != null ? entry.maidenBox : null;
+    }
+
+    public void setMaidenBox(UUID player, @Nullable GlobalPos box) {
+        Entry entry = entry(player);
+        if (!Objects.equals(entry.maidenBox, box)) {
+            entry.maidenBox = box;
+            setDirty();
+        }
+    }
+
+    /** Counts {@code today} as a work day once and returns the days worked. */
+    public int countWorkDay(UUID player, long today) {
+        Entry entry = entry(player);
+        if (entry.lastWorkedDay != today) {
+            entry.lastWorkedDay = today;
+            entry.daysWorked++;
+            setDirty();
+        }
+        return entry.daysWorked;
+    }
+
+    public int daysWorked(UUID player) {
+        Entry entry = entries.get(player);
+        return entry != null ? entry.daysWorked : 0;
+    }
+
+    public void recordMaidenWork(UUID owner, long day) {
+        Entry entry = entry(owner);
+        if (entry.maidenWorkedDay < day) {
+            entry.maidenWorkedDay = day;
+            setDirty();
+        }
+    }
+
+    /** Whether one of their shrine maidens worked on {@code day} or later. */
+    public boolean maidenWorkedSince(UUID owner, long day) {
+        Entry entry = entries.get(owner);
+        // -1 means never, even when asked about the day before day 0
+        return entry != null && entry.maidenWorkedDay >= 0 && entry.maidenWorkedDay >= day;
+    }
+
     /** Keeps the donation boxes, in case they return to a race with faith. */
     public void leaveRace(UUID player) {
         Entry entry = entries.get(player);
@@ -154,13 +253,17 @@ public final class FaithLedger extends SavedData {
             entry.heldDevotion = playerTag.getDoubleOr("heldDevotion", 0.0);
             ListTag boxes = playerTag.getListOrEmpty("boxes");
             for (int i = 0; i < boxes.size(); i++) {
-                CompoundTag boxTag = boxes.getCompoundOrEmpty(i);
-                Identifier dimension = Identifier.tryParse(boxTag.getStringOr("dimension", ""));
-                if (dimension != null) {
-                    entry.boxes.add(GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension),
-                            BlockPos.of(boxTag.getLongOr("pos", 0L))));
+                GlobalPos box = loadPos(boxes.getCompoundOrEmpty(i));
+                if (box != null) {
+                    entry.boxes.add(box);
                 }
             }
+            entry.maidenWorkedDay = playerTag.getLongOr("maidenWorkedDay", -1L);
+            entry.following = playerTag.read("following", UUIDUtil.CODEC).orElse(null);
+            entry.followingName = playerTag.getStringOr("followingName", "");
+            entry.maidenBox = playerTag.getCompound("maidenBox").map(FaithLedger::loadPos).orElse(null);
+            entry.daysWorked = playerTag.getIntOr("daysWorked", 0);
+            entry.lastWorkedDay = playerTag.getLongOr("lastWorkedDay", -1L);
             ledger.entries.put(uuid, entry);
         }
         return ledger;
@@ -176,15 +279,38 @@ public final class FaithLedger extends SavedData {
             playerTag.putDouble("heldDevotion", entry.heldDevotion);
             ListTag boxes = new ListTag();
             for (GlobalPos box : entry.boxes) {
-                CompoundTag boxTag = new CompoundTag();
-                boxTag.putString("dimension", box.dimension().identifier().toString());
-                boxTag.putLong("pos", box.pos().asLong());
-                boxes.add(boxTag);
+                boxes.add(savePos(box));
             }
             playerTag.put("boxes", boxes);
+            playerTag.putLong("maidenWorkedDay", entry.maidenWorkedDay);
+            if (entry.following != null) {
+                playerTag.store("following", UUIDUtil.CODEC, entry.following);
+                playerTag.putString("followingName", entry.followingName);
+            }
+            if (entry.maidenBox != null) {
+                playerTag.put("maidenBox", savePos(entry.maidenBox));
+            }
+            playerTag.putInt("daysWorked", entry.daysWorked);
+            playerTag.putLong("lastWorkedDay", entry.lastWorkedDay);
             players.put(uuid.toString(), playerTag);
         });
         tag.put("players", players);
         return tag;
+    }
+
+    private static CompoundTag savePos(GlobalPos pos) {
+        CompoundTag tag = new CompoundTag();
+        tag.putString("dimension", pos.dimension().identifier().toString());
+        tag.putLong("pos", pos.pos().asLong());
+        return tag;
+    }
+
+    @Nullable
+    private static GlobalPos loadPos(CompoundTag tag) {
+        Identifier dimension = Identifier.tryParse(tag.getStringOr("dimension", ""));
+        return dimension != null
+                ? GlobalPos.of(ResourceKey.create(Registries.DIMENSION, dimension),
+                        BlockPos.of(tag.getLongOr("pos", 0L)))
+                : null;
     }
 }

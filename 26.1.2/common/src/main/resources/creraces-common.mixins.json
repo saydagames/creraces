@@ -111,6 +111,7 @@
         "SpawnPlacementsAccessor",
         "ServerGamePacketListenerAccessor",
         "LakeFeatureMixin",
+        "WalkNodeEvaluatorMixin",
         "EntityPredicateMixin",
         "ArmadilloMixin",
         "WitherBossMixin",

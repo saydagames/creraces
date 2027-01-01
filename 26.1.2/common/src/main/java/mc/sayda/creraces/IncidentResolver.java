@@ -24,6 +24,7 @@ import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.TraitRegistry;
 import mc.sayda.creraces.engine.traits.EntitySetTrait;
 import mc.sayda.creraces.faith.Believers;
+import mc.sayda.creraces.faith.Followers;
 import mc.sayda.creraces.global.GlobalDispatcher;
 import mc.sayda.creraces.item.OmamoriItem;
 import mc.sayda.creraces.network.BoundaryHandler;
@@ -166,6 +167,7 @@ public class IncidentResolver {
             FactionLeaderManager.clear();
             PocketManager.onServerStop();
             FairyRealmTrees.onServerStop();
+            Followers.clearAll();
         });
     }
 
@@ -231,6 +233,12 @@ public class IncidentResolver {
             if (charm.is(ModItems.OMAMORI.get()) && entity instanceof LivingEntity mob && mob.is(Believers.TAG)) {
                 if (player instanceof ServerPlayer sp) {
                     OmamoriItem.offer(sp, mob, charm);
+                }
+                return EventResult.interruptTrue();
+            }
+            if (charm.is(ModItems.OMAMORI.get()) && entity instanceof Player asked) {
+                if (player instanceof ServerPlayer sp && asked instanceof ServerPlayer askedPlayer) {
+                    Followers.offer(sp, askedPlayer);
                 }
                 return EventResult.interruptTrue();
             }

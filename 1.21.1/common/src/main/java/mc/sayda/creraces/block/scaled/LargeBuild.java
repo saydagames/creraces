@@ -7,6 +7,7 @@ import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.mixin.BucketItemInvoker;
 import mc.sayda.creraces.registry.ModBlocks;
+import mc.sayda.creraces.util.BlockProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -187,6 +188,11 @@ public final class LargeBuild {
             ((BucketItemInvoker) bucket).creraces$playEmptySound(player, level, pos);
             return true;
         }
+        if (!mayChange(player, corner)) {
+            // The client has already swapped in the empty bucket
+            player.containerMenu.sendAllDataToRemote();
+            return false;
+        }
         if (holder == null) {
             holder = makeHolder(level, corner);
             if (holder == null) {
@@ -216,6 +222,9 @@ public final class LargeBuild {
         if (level.isClientSide()) {
             return InteractionResult.SUCCESS;
         }
+        if (!mayChange(real.getPlayer(), corner)) {
+            return InteractionResult.FAIL;
+        }
         LargeBlockEntity holder = makeHolder(level, corner);
         if (holder == null) {
             return InteractionResult.FAIL;
@@ -227,6 +236,18 @@ public final class LargeBuild {
             holder.removeWhole();
         }
         return result;
+    }
+
+    /**
+     * Spawn protection and FTB Chunks claims on the cell. Claims go by where a block is placed, and
+     * its own code runs in virtual space, so they'd never see it. A cell never crosses a chunk
+     * border, so its corner stands for all of it.
+     */
+    private static boolean mayChange(Player player, BlockPos corner) {
+        BlockProtection protection = new BlockProtection(player);
+        boolean allowed = protection.allows(corner);
+        protection.tellIfRefused();
+        return allowed;
     }
 
     /** See place. */

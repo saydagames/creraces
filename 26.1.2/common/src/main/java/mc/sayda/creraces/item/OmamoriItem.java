@@ -11,8 +11,6 @@ import net.minecraft.sounds.SoundEvents;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
-import net.minecraft.world.entity.npc.villager.Villager;
-import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.TooltipFlag;
@@ -23,8 +21,9 @@ import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
- * A charm to convert villagers, for races with faith. A better reputation improves the odds. Called
- * by IncidentResolver, before the villager opens its trades.
+ * A charm to convert villagers, for races with faith. A better reputation improves the odds. Given
+ * to a player, it asks them to follow the giver instead (Followers). Called by IncidentResolver,
+ * before the villager opens its trades.
  */
 @SuppressWarnings("null")
 public class OmamoriItem extends Item {
@@ -55,7 +54,7 @@ public class OmamoriItem extends Item {
         if (!player.getAbilities().instabuild) {
             stack.shrink(1);
         }
-        if (player.getRandom().nextDouble() < conversionChance(player, mob)) {
+        if (player.getRandom().nextDouble() < conversionChance(player.getUUID(), mob)) {
             Believers.convert(mob, player.getUUID());
             player.sendOverlayMessage(Component.translatable("msg.creraces.omamori.converted")
                     .withStyle(ChatFormatting.GREEN));
@@ -68,11 +67,10 @@ public class OmamoriItem extends Item {
         }
     }
 
-    /** The config's chance plus the villager's reputation bonus. */
-    public static double conversionChance(Player player, LivingEntity mob) {
-        int reputation = mob instanceof Villager villager ? villager.getPlayerReputation(player) : 0;
+    /** The config's chance plus a bonus for the mob's opinion of {@code owner}. */
+    public static double conversionChance(UUID owner, LivingEntity mob) {
         return Mth.clamp(CreRacesConfig.FAITH_CONVERSION_CHANCE.get()
-                + CreRacesConfig.FAITH_CONVERSION_REPUTATION_FACTOR.get() * reputation, 0.0, 1.0);
+                + CreRacesConfig.FAITH_CONVERSION_REPUTATION_FACTOR.get() * Believers.opinionOf(mob, owner), 0.0, 1.0);
     }
 
     @Override

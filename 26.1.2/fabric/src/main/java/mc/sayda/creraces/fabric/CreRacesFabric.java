@@ -5,6 +5,7 @@ import fuzs.forgeconfigapiport.fabric.api.v5.ConfigRegistry;
 import fuzs.forgeconfigapiport.fabric.api.v5.ModConfigEvents;
 import mc.sayda.creraces.CreRaces;
 import mc.sayda.creraces.config.CreRacesConfigSpec;
+import mc.sayda.creraces.fabric.compat.FtbTeamsFabric;
 import mc.sayda.creraces.fabric.compat.TrinketsBeltCompat;
 import mc.sayda.creraces.registry.ModDataSerializers;
 import mc.sayda.creraces.registry.ModPotions;
@@ -29,6 +30,9 @@ public class CreRacesFabric implements ModInitializer {
         // Optional dependency
         if (Platform.isModLoaded("trinkets")) {
             PlatformServices.beltFinder = TrinketsBeltCompat::findBelt;
+        }
+        if (Platform.isModLoaded("ftbteams")) {
+            FtbTeamsFabric.register();
         }
         FabricEntityDataRegistry.register(ModDataSerializers.COMPOUND_TAG_ID, ModDataSerializers.COMPOUND_TAG);
         CreRaces.init();
@@ -57,5 +61,7 @@ public class CreRacesFabric implements ModInitializer {
                 "creraces/creraces-client.toml");
         registry.register(CreRaces.MODID, ModConfig.Type.COMMON, CreRacesConfigSpec.ENTITIES_SPEC,
                 "creraces/creraces-entities.toml");
+        registry.register(CreRaces.MODID, ModConfig.Type.COMMON, CreRacesConfigSpec.WORLDGEN_SPEC,
+                "creraces/creraces-worldgen.toml");
     }
 }

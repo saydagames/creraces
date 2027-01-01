@@ -1,0 +1,59 @@
+{
+    "type": "minecraft:flower",
+    "config": {
+        "tries": 24,
+        "xz_spread": 6,
+        "y_spread": 2,
+        "feature": {
+            "feature": {
+                "type": "minecraft:simple_block",
+                "config": {
+                    "to_place": {
+                        "type": "minecraft:weighted_state_provider",
+                        "entries": [
+                            {
+                                "data": {
+                                    "Name": "creraces:summer_snowflake_white"
+                                },
+                                "weight": 1
+                            },
+                            {
+                                "data": {
+                                    "Name": "creraces:summer_snowflake_light_gray"
+                                },
+                                "weight": 1
+                            },
+                            {
+                                "data": {
+                                    "Name": "creraces:summer_snowflake_light_blue"
+                                },
+                                "weight": 1
+                            },
+                            {
+                                "data": {
+                                    "Name": "creraces:summer_snowflake_cyan"
+                                },
+                                "weight": 1
+                            },
+                            {
+                                "data": {
+                                    "Name": "creraces:summer_snowflake_blue"
+                                },
+                                "weight": 1
+                            }
+                        ]
+                    }
+                }
+            },
+            "placement": [
+                {
+                    "type": "minecraft:block_predicate_filter",
+                    "predicate": {
+                        "type": "minecraft:matching_blocks",
+                        "blocks": "minecraft:air"
+                    }
+                }
+            ]
+        }
+    }
+}

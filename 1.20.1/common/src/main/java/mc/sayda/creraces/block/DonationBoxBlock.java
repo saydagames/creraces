@@ -27,6 +27,7 @@ import net.minecraft.world.level.block.state.StateDefinition;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
 import net.minecraft.world.level.block.state.properties.DirectionProperty;
 import net.minecraft.world.level.block.state.properties.EnumProperty;
+import net.minecraft.world.level.pathfinder.PathComputationType;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.shapes.CollisionContext;
 import net.minecraft.world.phys.shapes.VoxelShape;
@@ -86,6 +87,12 @@ public class DonationBoxBlock extends BaseEntityBlock {
     public VoxelShape getShape(BlockState state, BlockGetter level, BlockPos pos, CollisionContext context) {
         Direction facing = state.getValue(FACING);
         return state.getValue(PART) == ResearchTablePart.LEFT ? LEFT_SHAPES.get(facing) : RIGHT_SHAPES.get(facing);
+    }
+
+    /** Mobs walk around it instead of into it. */
+    @Override
+    public boolean isPathfindable(BlockState state, BlockGetter level, BlockPos pos, PathComputationType type) {
+        return false;
     }
 
     @Override
@@ -173,6 +180,11 @@ public class DonationBoxBlock extends BaseEntityBlock {
             box.use(sp, player.getItemInHand(hand));
         }
         return InteractionResult.CONSUME;
+    }
+
+    /** The left half, where the block entity is, is the shrine maiden's job site. */
+    public static boolean isJobSite(BlockState state) {
+        return state.getValue(PART) == ResearchTablePart.LEFT;
     }
 
     public static BlockPos partnerPos(BlockPos pos, BlockState state) {

@@ -188,6 +188,12 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
     @Shadow
     private Optional<BlockPos> lastClimbablePos;
 
+    @Shadow
+    protected Player lastHurtByPlayer;
+
+    @Shadow
+    protected int lastHurtByPlayerTime;
+
     // True during on_hit actions, their damage is added to the hit
     @Unique
     private boolean creraces$addingToHit;
@@ -300,6 +306,13 @@ public abstract class LivingEntityMixin extends Entity implements ISleepSlotTrac
 
         if ((Object) this instanceof Player channelTarget) {
             ChannelingManager.onDamage(channelTarget);
+        }
+
+        // Summons and servants earn their owner the kill, as a tamed wolf does
+        Player owner = CombatUtils.getRootOwner(source.getEntity());
+        if (owner != null && !(source.getEntity() instanceof Player)) {
+            this.lastHurtByPlayer = owner;
+            this.lastHurtByPlayerTime = 100;
         }
 
         // Races with rage get it for hitting

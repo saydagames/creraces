@@ -6,6 +6,7 @@ import mc.sayda.creraces.capability.DataUtils;
 import mc.sayda.creraces.capability.IPlayerVariables;
 import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.Possession;
+import mc.sayda.creraces.util.BlockProtection;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.protocol.game.ClientboundBlockUpdatePacket;
 import net.minecraft.server.level.ServerPlayer;
@@ -35,8 +36,10 @@ final class MiniBuildRequests {
                     packetName, player.getName().getString(), hostPos);
             return false;
         }
-        // Spawn protection and the world border. The client may already show the change
-        if (!player.level().mayInteract(player, hostPos)) {
+        // Spawn protection, FTB Chunks claims and the world border. The client may already show the change
+        BlockProtection protection = new BlockProtection(player);
+        if (!protection.allows(hostPos)) {
+            protection.tellIfRefused();
             sendSpot(player, hostPos);
             return false;
         }

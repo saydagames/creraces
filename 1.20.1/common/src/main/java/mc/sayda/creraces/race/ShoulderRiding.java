@@ -56,8 +56,8 @@ public final class ShoulderRiding {
     // Above this share of the height it's the head
     private static final double HEAD_LINE = 0.75;
     // Relative to the carrier's height and width
-    private static final double SHOULDER_HEIGHT = 0.76;
-    private static final double SHOULDER_OUT = 0.55;
+    private static final double SHOULDER_HEIGHT = 0.73;
+    private static final double SHOULDER_OUT = 0.65;
     // Distance from the head or shoulder, relative to the carrier's height
     private static final double SEAT_LIFT = 0.06;
     private static final double REACH = 6.0;

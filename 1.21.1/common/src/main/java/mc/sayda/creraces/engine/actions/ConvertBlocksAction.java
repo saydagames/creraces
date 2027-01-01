@@ -9,6 +9,7 @@ import mc.sayda.creraces.engine.ActionRegistry;
 import mc.sayda.creraces.engine.AreaShape;
 import mc.sayda.creraces.engine.traits.BlockDefinitionMatcher;
 import mc.sayda.creraces.registry.ModGameRules;
+import mc.sayda.creraces.util.BlockProtection;
 import mc.sayda.creraces.util.GsonHelper;
 import net.minecraft.core.BlockPos;
 import net.minecraft.network.chat.Component;
@@ -72,16 +73,20 @@ public class ConvertBlocksAction implements ActionRegistry.RaceAction {
             return false;
         }
         boolean convertedAny = false;
+        BlockProtection protection = new BlockProtection(player);
         for (BlockPos pos : placed.blocks()) {
             BlockState block = level.getBlockState(pos);
             for (Conversion conversion : conversions) {
                 if (conversion.fits(block)) {
-                    level.setBlockAndUpdate(pos, conversion.to());
-                    convertedAny = true;
+                    if (protection.allows(pos)) {
+                        level.setBlockAndUpdate(pos, conversion.to());
+                        convertedAny = true;
+                    }
                     break;
                 }
             }
         }
+        protection.tellIfRefused();
         return convertedAny;
     }
 
