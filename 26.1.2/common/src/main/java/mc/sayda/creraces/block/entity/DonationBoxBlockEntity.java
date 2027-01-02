@@ -158,6 +158,11 @@ public class DonationBoxBlockEntity extends BlockEntity {
 
     private void tickPilgrimages(ServerLevel level, boolean callMore) {
         ServerPlayer ownerPlayer = activeOwner(level.getServer());
+        if (ownerPlayer == null && callMore && owner != null
+                && level.getServer().getPlayerList().getPlayer(owner) != null) {
+            // Online without faith, so their believers may have been let go, the maiden too
+            keepMaiden(level);
+        }
         long timeOfDay = Math.floorMod(level.getOverworldClockTime(), SharedConstants.TICKS_PER_GAME_DAY);
         if (ownerPlayer == null || timeOfDay < PRAYER_START || timeOfDay >= PRAYER_END) {
             pilgrims.clear();

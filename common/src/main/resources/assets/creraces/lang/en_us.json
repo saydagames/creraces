@@ -1107,6 +1107,7 @@
     "msg.creraces.follow.expired": "The offer has run out.",
     "msg.creraces.follow.now_following": "You now follow %s.",
     "msg.creraces.follow.new_follower": "%s now follows you.",
+    "msg.creraces.follow.released": "%s left their faith behind. You follow no one now.",
     "gui.creraces.follow_offer.title": "Follow",
     "gui.creraces.follow_offer.message": "%s offers you an Omamori. Will you follow them?",
     "gui.creraces.follow_offer.message_switch": "%s offers you an Omamori. Will you follow them?\nYou follow %s now, so this changes whom you believe in.",

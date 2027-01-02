@@ -30,6 +30,8 @@ public final class Believers {
     public static final TagKey<EntityType<?>> TAG = TagKey.create(Registries.ENTITY_TYPE, CreRaces.id("believers"));
     public static final String BELIEVER_OF = "creraces:believer_of";
     public static final String PRAYED_DAY = "creraces:prayed_day";
+    // The owner's believer generation when it came to believe
+    private static final String GENERATION = "creraces:believer_generation";
 
     private Believers() {
     }
@@ -39,15 +41,22 @@ public final class Believers {
         return mob.getType().is(TAG) && mob.isAlive() && !mob.isBaby();
     }
 
-    /** Null if the mob isn't a believer. */
+    /** Null if the mob isn't a believer, or its owner has let their believers go since. */
     @Nullable
     public static UUID ownerOf(Entity mob) {
         CompoundTag data = data(mob);
-        return data.hasUUID(BELIEVER_OF) ? data.getUUID(BELIEVER_OF) : null;
+        UUID owner = data.hasUUID(BELIEVER_OF) ? data.getUUID(BELIEVER_OF) : null;
+        if (owner != null && mob.level() instanceof ServerLevel level
+                && data.getInt(GENERATION) != FaithLedger.get(level.getServer()).believerGeneration(owner)) {
+            data.remove(BELIEVER_OF);
+            data.remove(GENERATION);
+            return null;
+        }
+        return owner;
     }
 
     public static void convert(LivingEntity mob, UUID owner) {
-        data(mob).putUUID(BELIEVER_OF, owner);
+        believe(mob, owner);
         if (mob.level() instanceof ServerLevel level) {
             level.sendParticles(ParticleTypes.HAPPY_VILLAGER, mob.getX(), mob.getY() + 1, mob.getZ(),
                     15, 0.4, 0.5, 0.4, 0.05);
@@ -114,7 +123,7 @@ public final class Believers {
         } else {
             return;
         }
-        data(child).putUUID(BELIEVER_OF, inherited);
+        believe(child, inherited);
     }
 
     /** For mobs that turn into others, like zombie villagers. */
@@ -124,8 +133,19 @@ public final class Believers {
         if (source.hasUUID(BELIEVER_OF)) {
             target.putUUID(BELIEVER_OF, source.getUUID(BELIEVER_OF));
         }
+        if (source.contains(GENERATION)) {
+            target.putInt(GENERATION, source.getInt(GENERATION));
+        }
         if (source.contains(PRAYED_DAY)) {
             target.putLong(PRAYED_DAY, source.getLong(PRAYED_DAY));
+        }
+    }
+
+    private static void believe(Entity mob, UUID owner) {
+        CompoundTag data = data(mob);
+        data.putUUID(BELIEVER_OF, owner);
+        if (mob.level() instanceof ServerLevel level) {
+            data.putInt(GENERATION, FaithLedger.get(level.getServer()).believerGeneration(owner));
         }
     }
 

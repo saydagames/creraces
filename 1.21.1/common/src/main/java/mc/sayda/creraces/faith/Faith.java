@@ -6,8 +6,11 @@ import mc.sayda.creraces.config.CreRacesConfig;
 import mc.sayda.creraces.engine.WorldState;
 import mc.sayda.creraces.race.RaceFaith;
 import mc.sayda.creraces.race.RaceRoster;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
+
+import java.util.UUID;
 
 /**
  * Faith for races with creraces:faith. Believers and visitors give devotion, counted in prayers,
@@ -45,6 +48,19 @@ public final class Faith {
             kanakoGatherFaith(player, held);
         }
         ledger.record(player.getUUID(), vars.getFaith(), today(player.server));
+    }
+
+    /** They picked a race without faith, so everyone who believed in them is let go. */
+    public static void releaseBelievers(ServerPlayer owner) {
+        Followers.withdrawOffers(owner.getUUID());
+        MinecraftServer server = owner.server;
+        for (UUID follower : FaithLedger.get(server).releaseBelievers(owner.getUUID())) {
+            ServerPlayer player = server.getPlayerList().getPlayer(follower);
+            if (player != null) {
+                player.displayClientMessage(Component.translatable("msg.creraces.follow.released",
+                        owner.getDisplayName()), false);
+            }
+        }
     }
 
     /** From 1 for the most faith in their race, 0 if it has none. */

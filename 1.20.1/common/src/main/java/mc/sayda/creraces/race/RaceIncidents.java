@@ -9,6 +9,7 @@ import mc.sayda.creraces.engine.BodyManager;
 import mc.sayda.creraces.engine.ScalingValue;
 import mc.sayda.creraces.engine.TraitDispatch;
 import mc.sayda.creraces.engine.actions.MorphAction;
+import mc.sayda.creraces.faith.Faith;
 import mc.sayda.creraces.faith.FaithLedger;
 import mc.sayda.creraces.network.BoundaryHandler;
 import mc.sayda.creraces.registry.ModAttributes;
@@ -160,6 +161,10 @@ public class RaceIncidents {
         BodyManager.removeBodies(player);
         // Donation boxes stay, for when they get faith again
         FaithLedger.get(player.server).leaveRace(player.getUUID());
+        // A reset waits for the race they pick next
+        if (newRace != null && newRace.faith() == null) {
+            Faith.releaseBelievers(player);
+        }
         // Might still be waiting for the old race's spot
         FairyRealmTrees.cancelArrival(player);
     }

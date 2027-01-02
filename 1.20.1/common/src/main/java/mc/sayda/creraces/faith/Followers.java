@@ -114,6 +114,11 @@ public final class Followers {
         }
     }
 
+    /** For an owner who can no longer be followed. */
+    public static void withdrawOffers(UUID owner) {
+        OFFERS.values().removeIf(offer -> offer.owner().equals(owner));
+    }
+
     /** Offers count server ticks, which start over in the next world. */
     public static void clearAll() {
         OFFERS.clear();

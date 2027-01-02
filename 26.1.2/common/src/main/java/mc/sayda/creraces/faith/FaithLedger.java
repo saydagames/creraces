@@ -44,6 +44,8 @@ public final class FaithLedger extends SavedData {
         final List<GlobalPos> boxes = new ArrayList<>();
         // As an owner, the last day one of their shrine maidens worked
         long maidenWorkedDay = -1;
+        // Goes up each time they let their believers go
+        int believerGeneration;
         // As a follower
         @Nullable
         UUID following;
@@ -206,6 +208,31 @@ public final class FaithLedger extends SavedData {
         return entry != null ? entry.daysWorked : 0;
     }
 
+    /** Believers keep the generation they came to believe in, and no longer count once it's behind. */
+    public int believerGeneration(UUID owner) {
+        Entry entry = entries.get(owner);
+        return entry != null ? entry.believerGeneration : 0;
+    }
+
+    /**
+     * Lets everyone who believed in {@code owner} go: their followers at once, and their believing
+     * mobs when next seen. Returns the followers.
+     */
+    public List<UUID> releaseBelievers(UUID owner) {
+        entry(owner).believerGeneration++;
+        List<UUID> followers = new ArrayList<>();
+        entries.forEach((player, entry) -> {
+            if (owner.equals(entry.following)) {
+                followers.add(player);
+            }
+        });
+        for (UUID follower : followers) {
+            follow(follower, null, "");
+        }
+        setDirty();
+        return followers;
+    }
+
     public void recordMaidenWork(UUID owner, long day) {
         Entry entry = entry(owner);
         if (entry.maidenWorkedDay < day) {
@@ -259,6 +286,7 @@ public final class FaithLedger extends SavedData {
                 }
             }
             entry.maidenWorkedDay = playerTag.getLongOr("maidenWorkedDay", -1L);
+            entry.believerGeneration = playerTag.getIntOr("believerGeneration", 0);
             entry.following = playerTag.read("following", UUIDUtil.CODEC).orElse(null);
             entry.followingName = playerTag.getStringOr("followingName", "");
             entry.maidenBox = playerTag.getCompound("maidenBox").map(FaithLedger::loadPos).orElse(null);
@@ -283,6 +311,7 @@ public final class FaithLedger extends SavedData {
             }
             playerTag.put("boxes", boxes);
             playerTag.putLong("maidenWorkedDay", entry.maidenWorkedDay);
+            playerTag.putInt("believerGeneration", entry.believerGeneration);
             if (entry.following != null) {
                 playerTag.store("following", UUIDUtil.CODEC, entry.following);
                 playerTag.putString("followingName", entry.followingName);
